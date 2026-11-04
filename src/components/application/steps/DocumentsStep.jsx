@@ -1,0 +1,55 @@
+import { useWatch } from 'react-hook-form'
+import FormSection from '../fields/FormSection'
+import DocumentUpload from '../fields/DocumentUpload'
+import { BUSINESS_DOCUMENT_KEYS, PERSONAL_DOCUMENT_KEYS } from '../../../constants/lending'
+import { needsBusinessDocuments } from '../../../services/applicationMapper'
+
+export default function DocumentsStep({ t }) {
+  const values = useWatch()
+  const hasCollateral = values?.collateral?.hasCollateral
+  const includeGuarantor = values?.guarantor?.included
+  const showBusiness = needsBusinessDocuments(values)
+
+  return (
+    <FormSection title={t('sections.documents')} description={t('sections.documentsHint')}>
+      <div className="grid gap-4">
+        {PERSONAL_DOCUMENT_KEYS.map((doc) => (
+          <DocumentUpload
+            key={doc.key}
+            name={`documents.files.${doc.key}`}
+            label={t(`docs.${doc.key}`)}
+            required={doc.required}
+            t={t}
+          />
+        ))}
+        {showBusiness
+          ? BUSINESS_DOCUMENT_KEYS.map((doc) => (
+              <DocumentUpload
+                key={doc.key}
+                name={`documents.files.${doc.key}`}
+                label={t(`docs.${doc.key}`)}
+                required={doc.required}
+                t={t}
+              />
+            ))
+          : null}
+        {hasCollateral === 'yes' ? (
+          <DocumentUpload
+            name="documents.files.collateralDocs"
+            label={t('docs.collateralDocs')}
+            required
+            t={t}
+          />
+        ) : null}
+        {includeGuarantor === 'yes' ? (
+          <DocumentUpload
+            name="documents.files.guarantorDocs"
+            label={t('docs.guarantorDocs')}
+            required
+            t={t}
+          />
+        ) : null}
+      </div>
+    </FormSection>
+  )
+}

@@ -1,0 +1,315 @@
+import { useMemo, useState } from 'react'
+import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
+import { formatDateTime } from '../../../utils/money'
+import {
+  Alert,
+  Card,
+  Field,
+  PrimaryButton,
+  SecondaryButton,
+  inputClass,
+  textareaClass,
+} from '../../portal/ui'
+
+function asList(value) {
+  if (Array.isArray(value)) return value
+  if (Array.isArray(value?.content)) return value.content
+  if (Array.isArray(value?.items)) return value.items
+  if (Array.isArray(value?.requests)) return value.requests
+  return []
+}
+
+const ITEM_TYPES = [
+  { value: 'DOCUMENT', label: 'Document' },
+  { value: 'INFORMATION', label: 'Information' },
+]
+
+export default function InformationRequestsPanel({
+  requests,
+  documents = [],
+  canDefer = false,
+  canStaffRespond = false,
+  busy,
+  onCreate,
+  onStaffRespond,
+  onReturn,
+  onResolve,
+  onReload,
+}) {
+  const rows = asList(requests)
+  const [explanation, setExplanation] = useState('')
+  const [itemType, setItemType] = useState('DOCUMENT')
+  const [documentType, setDocumentType] = useState('PROOF_OF_INCOME')
+  const [itemDescription, setItemDescription] = useState('')
+  const [actionDrafts, setActionDrafts] = useState({})
+
+  const openRows = useMemo(
+    () =>
+      rows.filter((row) => {
+        const status = String(row.status || '').toUpperCase()
+        return !status || ['OPEN', 'PENDING', 'AWAITING_RESPONSE', 'RETURNED', 'RESPONDED'].includes(status)
+      }),
+    [rows],
+  )
+
+  const create = async (event) => {
+    event.preventDefault()
+    if (!onCreate) return
+    const items = []
+    if (itemDescription.trim() || itemType === 'DOCUMENT') {
+      items.push({
+        type: itemType,
+        documentType: itemType === 'DOCUMENT' ? documentType : undefined,
+        description: itemDescription.trim() || undefined,
+      })
+    }
+    await onCreate({
+      explanation: explanation.trim(),
+      items,
+    })
+    setExplanation('')
+    setItemDescription('')
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold">Information requests</h2>
+            <p className="mt-1 text-[13px] text-[#68736C]">
+              Structured requests (create / return / resolve / cancel). Prefer this over the legacy
+              notes-only deferral.
+            </p>
+          </div>
+          {onReload ? (
+            <SecondaryButton type="button" onClick={onReload} disabled={Boolean(busy)}>
+              Refresh
+            </SecondaryButton>
+          ) : null}
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="mt-4 text-[14.5px] text-[#68736C]">No information requests yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-[#E4E9E6]">
+            {rows.map((item) => {
+              const id = item.id || item.requestId
+              const draft = actionDrafts[id] || {
+                notes: '',
+                message: '',
+                receivedVia: 'IN_PERSON',
+                documentIds: [],
+                reason: '',
+              }
+              const status = String(item.status || 'OPEN').toUpperCase()
+              const canAct = ['OPEN', 'PENDING', 'AWAITING_RESPONSE', 'RETURNED', 'RESPONDED'].includes(
+                status,
+              )
+              return (
+                <li key={id || item.createdAt} className="py-4">
+                  <p className="text-[14.5px] font-medium">
+                    {item.explanation || item.notes || 'Information request'}{' '}
+                    <span className="text-[12.5px] font-semibold text-[#68736C]">{status}</span>
+                  </p>
+                  <p className="mt-1 text-[12.5px] text-[#9AA59E]">
+                    {item.createdAt ? formatDateTime(item.createdAt) : ''}
+                    {item.roundStartedAt ? ` · Round ${formatDateTime(item.roundStartedAt)}` : ''}
+                  </p>
+                  {Array.isArray(item.items) && item.items.length ? (
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-[#3D4A44]">
+                      {item.items.map((row, index) => (
+                        <li key={row.id || index}>
+                          {row.type}
+                          {row.documentType ? ` · ${DOCUMENT_TYPE_LABELS[row.documentType] || row.documentType}` : ''}
+                          {row.description ? ` — ${row.description}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  {canAct && id ? (
+                    <div className="mt-3 grid gap-3 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3">
+                      {canStaffRespond ? (
+                        <>
+                          <Field label="Staff response message">
+                            <textarea
+                              className={textareaClass}
+                              rows={2}
+                              value={draft.message}
+                              onChange={(event) =>
+                                setActionDrafts((current) => ({
+                                  ...current,
+                                  [id]: { ...draft, message: event.target.value },
+                                }))
+                              }
+                            />
+                          </Field>
+                          <Field label="Received via">
+                            <select
+                              className={inputClass}
+                              value={draft.receivedVia}
+                              onChange={(event) =>
+                                setActionDrafts((current) => ({
+                                  ...current,
+                                  [id]: { ...draft, receivedVia: event.target.value },
+                                }))
+                              }
+                            >
+                              <option value="IN_PERSON">In person</option>
+                              <option value="WHATSAPP">WhatsApp</option>
+                              <option value="EMAIL">Email</option>
+                              <option value="PHONE">Phone</option>
+                              <option value="OTHER">Other</option>
+                            </select>
+                          </Field>
+                          <Field label="Link borrower/staff documents">
+                            <select
+                              className={inputClass}
+                              multiple
+                              value={draft.documentIds}
+                              onChange={(event) => {
+                                const selected = [...event.target.selectedOptions].map((opt) => opt.value)
+                                setActionDrafts((current) => ({
+                                  ...current,
+                                  [id]: { ...draft, documentIds: selected },
+                                }))
+                              }}
+                            >
+                              {documents.map((doc) => (
+                                <option key={doc.id} value={doc.id}>
+                                  {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType} ·{' '}
+                                  {doc.originalFileName || doc.id}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                          <PrimaryButton
+                            type="button"
+                            disabled={Boolean(busy)}
+                            onClick={() =>
+                              onStaffRespond?.(id, {
+                                receivedVia: draft.receivedVia,
+                                message: draft.message.trim() || undefined,
+                                documentIds: draft.documentIds,
+                              })
+                            }
+                          >
+                            {busy === `info-staff-${id}` ? 'Saving…' : 'Record borrower response'}
+                          </PrimaryButton>
+                        </>
+                      ) : null}
+
+                      {canDefer ? (
+                        <>
+                          <Field label="Action notes / reason">
+                            <textarea
+                              className={textareaClass}
+                              rows={2}
+                              value={draft.notes}
+                              onChange={(event) =>
+                                setActionDrafts((current) => ({
+                                  ...current,
+                                  [id]: { ...draft, notes: event.target.value },
+                                }))
+                              }
+                            />
+                          </Field>
+                          <div className="flex flex-wrap gap-2">
+                            <SecondaryButton
+                              type="button"
+                              disabled={Boolean(busy) || !draft.notes.trim()}
+                              onClick={() => onReturn?.(id, { notes: draft.notes.trim() })}
+                            >
+                              {busy === `info-return-${id}` ? '…' : 'Return (need more)'}
+                            </SecondaryButton>
+                            <SecondaryButton
+                              type="button"
+                              disabled={Boolean(busy)}
+                              onClick={() => onResolve?.(id, { notes: draft.notes.trim() || undefined })}
+                            >
+                              {busy === `info-resolve-${id}` ? '…' : 'Resolve'}
+                            </SecondaryButton>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        {openRows.length > 0 ? (
+          <div className="mt-3">
+            <Alert tone="warning">
+              There {openRows.length === 1 ? 'is' : 'are'} {openRows.length} open information request
+              {openRows.length === 1 ? '' : 's'}.
+            </Alert>
+          </div>
+        ) : null}
+      </Card>
+
+      {canDefer && onCreate ? (
+        <Card>
+          <h2 className="text-[16px] font-semibold">Create information request</h2>
+          <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={create}>
+            <div className="md:col-span-2">
+              <Field label="Explanation for borrower">
+                <textarea
+                  className={textareaClass}
+                  rows={3}
+                  value={explanation}
+                  onChange={(event) => setExplanation(event.target.value)}
+                  required
+                />
+              </Field>
+            </div>
+            <Field label="Item type">
+              <select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)}>
+                {ITEM_TYPES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {itemType === 'DOCUMENT' ? (
+              <Field label="Document type">
+                <select
+                  className={inputClass}
+                  value={documentType}
+                  onChange={(event) => setDocumentType(event.target.value)}
+                >
+                  {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <div />
+            )}
+            <div className="md:col-span-2">
+              <Field label="Item description">
+                <input
+                  className={inputClass}
+                  value={itemDescription}
+                  onChange={(event) => setItemDescription(event.target.value)}
+                  placeholder="Optional detail for this item"
+                />
+              </Field>
+            </div>
+            <div className="md:col-span-2">
+              <PrimaryButton type="submit" disabled={Boolean(busy) || !explanation.trim()}>
+                {busy === 'info-create' ? 'Creating…' : 'Create information request'}
+              </PrimaryButton>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+    </div>
+  )
+}

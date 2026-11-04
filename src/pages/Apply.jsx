@@ -1,0 +1,520 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FormProvider, useForm } from 'react-hook-form'
+import { Check } from 'lucide-react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { dictionaries, translate } from '../i18n/application'
+import { defaultApplication, createLiability } from '../types/loanApplication'
+import { STEPS } from '../utils/applicationConfig'
+import { clearDraft, loadDraft, saveDraft } from '../utils/applicationDraft'
+import { applyIntentToDefaults, clearApplyIntent, loadApplyIntent } from '../utils/applyIntent'
+import { loadPriorApplication, prefillPersonalDetails } from '../utils/applicationPrefill'
+import {
+  applyZodErrors,
+  createStepSchema,
+  validateAllApplicationSteps,
+} from '../schemas/loanApplicationSchema'
+import {
+  DraftConflictError,
+  discardServerDraft,
+  submitLoanApplication,
+  syncApplicationDraft,
+} from '../services/applicationService'
+import { ensureApplicationDraft } from '../services/draftService'
+import { draftHasSeededContent, mapDraftToFormValues } from '../services/draftMapper'
+import { isKycRequiredError, isUncertainMutationError, userMessageFromError } from '../api/errors'
+import { BYPASS_KYC } from '../constants/featureFlags'
+import { diagnoseBorrowerLending, formatLendingFailure } from '../utils/diagnoseBorrowerLending'
+import { useAuth } from '../auth/AuthContext'
+import { homePathFor, isBorrowerUser } from '../auth/roles'
+import ApplicationHeader from '../components/application/ApplicationHeader'
+import GetStartedForm from '../components/application/GetStartedForm'
+import LeaveApplicationGuard from '../components/application/LeaveApplicationGuard'
+import ApplicationProgress from '../components/application/ApplicationProgress'
+import FormNavigation from '../components/application/FormNavigation'
+import PersonalDetailsStep from '../components/application/steps/PersonalDetailsStep'
+import WorkMoneyStep from '../components/application/steps/WorkMoneyStep'
+import LoanSecurityStep from '../components/application/steps/LoanSecurityStep'
+import DocsReviewStep from '../components/application/steps/DocsReviewStep'
+import PortalShell from '../components/portal/PortalShell'
+import BrandLoader from '../components/portal/BrandLoader'
+
+const STEP_COMPONENTS = [PersonalDetailsStep, WorkMoneyStep, LoanSecurityStep, DocsReviewStep]
+
+function focusFirst(path) {
+  const escaped = path.replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+  const el =
+    document.getElementById(path) ||
+    document.querySelector(`[name="${escaped}"]`) ||
+    document.querySelector(`[name="${path}"]`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  if (typeof el.focus === 'function') el.focus({ preventScroll: true })
+}
+
+function buildInitialValues(userId, user, priorApplication = null) {
+  const pointer = userId ? loadDraft(userId) : null
+  const intent = loadApplyIntent()
+  let values = defaultApplication
+  values = applyIntentToDefaults(values, intent)
+  values = prefillPersonalDetails(values, { user, priorApplication })
+  const step = pointer ? Math.min(Number(pointer.step) || 0, STEPS.length - 1) : 0
+  return { values, step, lang: pointer?.lang || 'en', hasPointer: Boolean(pointer) }
+}
+
+export default function Apply() {
+  const { user, loading, isAuthenticated } = useAuth()
+
+  if (loading) {
+    return <BrandLoader fullScreen />
+  }
+
+  if (!isAuthenticated) {
+    return <GetStartedForm />
+  }
+
+  if (!isBorrowerUser(user)) {
+    return <Navigate to={homePathFor(user)} replace />
+  }
+
+  return (
+    <PortalShell>
+      <ApplyWizard user={user} />
+    </PortalShell>
+  )
+}
+
+function ApplyWizard({ user }) {
+  const navigate = useNavigate()
+  const userId = user?.id || user?.userId || null
+  const userRef = useRef(user)
+  userRef.current = user
+  const initial = useMemo(() => buildInitialValues(userId, user), [userId, user])
+  const [lang, setLang] = useState(initial.lang)
+  const [step, setStep] = useState(initial.step)
+  const [showDraft, setShowDraft] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [saveStatus, setSaveStatus] = useState('idle')
+  const [conflict, setConflict] = useState(null)
+  const [result, setResult] = useState(null)
+  const [serverDraft, setServerDraft] = useState(null)
+  const serverDraftRef = useRef(null)
+  const bootstrappedForUserRef = useRef(null)
+  const submittingRef = useRef(false)
+
+  const dict = dictionaries[lang]
+  const t = (key, vars) => translate(dict, key, vars)
+
+  const methods = useForm({
+    defaultValues: initial.values,
+    shouldUnregister: false,
+    mode: 'onSubmit',
+  })
+
+  // Once per borrower — auth refresh must not wipe filled loan fields via reset.
+  useEffect(() => {
+    if (!userId) return
+    if (bootstrappedForUserRef.current === userId) return
+    bootstrappedForUserRef.current = userId
+    let cancelled = false
+    const currentUser = userRef.current
+    const next = buildInitialValues(userId, currentUser)
+    methods.reset(next.values)
+    setLang(next.lang)
+    setStep(next.step)
+    setShowDraft(false)
+    setResult(null)
+    setSubmitError('')
+    setConflict(null)
+    setSaveStatus('idle')
+
+    ;(async () => {
+      const priorApplication = await loadPriorApplication()
+      if (cancelled) return
+
+      try {
+        // POST /application-drafts — create or resume (doc §3).
+        const draft = await ensureApplicationDraft()
+        if (cancelled || !draft?.id) {
+          if (!cancelled) {
+            methods.reset(
+              prefillPersonalDetails(methods.getValues(), {
+                user: userRef.current,
+                priorApplication,
+              }),
+            )
+          }
+          return
+        }
+        serverDraftRef.current = draft
+        setServerDraft(draft)
+        saveDraft({ userId, lang: next.lang, step: next.step, serverDraftId: draft.id })
+        if (draftHasSeededContent(draft)) {
+          const fromDraft = mapDraftToFormValues(draft, methods.getValues())
+          methods.reset(
+            prefillPersonalDetails(fromDraft, {
+              user: userRef.current,
+              priorApplication,
+            }),
+          )
+          setShowDraft(true)
+        } else {
+          methods.reset(
+            prefillPersonalDetails(methods.getValues(), {
+              user: userRef.current,
+              priorApplication,
+            }),
+          )
+        }
+        setSaveStatus('saved')
+      } catch {
+        if (!cancelled) {
+          methods.reset(
+            prefillPersonalDetails(methods.getValues(), {
+              user: userRef.current,
+              priorApplication,
+            }),
+          )
+          setSaveStatus('error')
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [userId, methods])
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'rw' ? 'rw' : 'en'
+    return () => {
+      document.documentElement.lang = 'en'
+    }
+  }, [lang])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [step])
+
+  useEffect(() => {
+    if (!userId) return
+    saveDraft({
+      userId,
+      lang,
+      step,
+      serverDraftId: serverDraftRef.current?.id || serverDraft?.id,
+    })
+  }, [userId, lang, step, serverDraft])
+
+  const StepView = STEP_COMPONENTS[step]
+  const isLast = step === STEPS.length - 1
+
+  const goNext = async () => {
+    methods.clearErrors()
+    setSubmitError('')
+    const values = methods.getValues()
+    if (values.hasLiabilities === 'yes' && !(values.liabilities || []).length) {
+      methods.setValue('liabilities', [createLiability()], { shouldDirty: true })
+    }
+    const parsed = createStepSchema(STEPS[step].id, t).safeParse(methods.getValues())
+    if (!parsed.success) {
+      const paths = applyZodErrors(parsed, methods.setError)
+      setSubmitError(t('errors.formIncomplete'))
+      requestAnimationFrame(() => focusFirst(paths[0] || ''))
+      return
+    }
+    if (isLast) {
+      if (submittingRef.current) return
+      const all = validateAllApplicationSteps(methods.getValues(), t)
+      if (!all.success) {
+        const paths = applyZodErrors(all.result, methods.setError)
+        setStep(all.stepIndex)
+        setSubmitError(t('errors.formIncomplete'))
+        requestAnimationFrame(() => focusFirst(paths[0] || ''))
+        return
+      }
+      await onSubmit()
+      return
+    }
+    if (STEPS[step + 1]?.id === 'docsReview') {
+      const name = methods.getValues('personal.fullName')
+      if (name && !methods.getValues('declaration.signedName')) {
+        methods.setValue('declaration.signedName', name)
+      }
+      if (!methods.getValues('declaration.signedDate')) {
+        methods.setValue('declaration.signedDate', new Date().toISOString().slice(0, 10))
+      }
+    }
+    const draft = serverDraftRef.current
+    if (draft?.id) {
+      setSaveStatus('saving')
+      try {
+        const updated = await syncApplicationDraft(methods.getValues(), draft)
+        serverDraftRef.current = updated
+        setServerDraft(updated)
+        saveDraft({
+          userId,
+          lang,
+          step: step + 1,
+          serverDraftId: updated?.id,
+        })
+        setConflict(null)
+        setSaveStatus('saved')
+      } catch (error) {
+        if (error instanceof DraftConflictError) {
+          setConflict(error)
+          setSaveStatus('error')
+          return
+        }
+        // PATCH blocked — keep going locally; final submit uses POST /loans/apply.
+        setSaveStatus('error')
+      }
+    }
+    setStep((s) => s + 1)
+  }
+
+  const onSubmit = async () => {
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitError('')
+    setSubmitting(true)
+    try {
+      const response = await submitLoanApplication(methods.getValues())
+      clearDraft(userId)
+      clearApplyIntent()
+      serverDraftRef.current = null
+      setServerDraft(null)
+      setResult(response)
+    } catch (error) {
+      if (error instanceof DraftConflictError) {
+        setConflict(error)
+        setSubmitError(t('conflictBody'))
+        return
+      }
+      if (isUncertainMutationError(error)) {
+        setSubmitError(userMessageFromError(error, t('uncertainSubmit')))
+        return
+      }
+      if (isKycRequiredError(error) && !BYPASS_KYC) {
+        setSubmitError(
+          userMessageFromError(
+            error,
+            'Identity verification is required before you can submit this application.',
+          ),
+        )
+        navigate(`/kyc?next=${encodeURIComponent('/apply')}&reason=kyc-required`)
+        return
+      }
+      if (isKycRequiredError(error) && BYPASS_KYC) {
+        setSubmitError(
+          userMessageFromError(
+            error,
+            'Identity check was skipped for now (KYC bypass). If submit still failed, the server may still require KYC.',
+          ),
+        )
+        return
+      }
+      if (error?.status === 403 || error?.code === 'ACCESS_DENIED') {
+        try {
+          const diagnosis = await diagnoseBorrowerLending()
+          setSubmitError(formatLendingFailure(error, diagnosis))
+        } catch {
+          setSubmitError(userMessageFromError(error, t('submitError')))
+        }
+        return
+      }
+      setSubmitError(userMessageFromError(error, t('submitError')))
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+  }
+
+  const resolveConflictKeep = async () => {
+    if (!conflict) return
+    setSaveStatus('saving')
+    try {
+      const draft = {
+        ...(conflict.serverDraft || serverDraftRef.current || {}),
+        version: conflict.currentVersion,
+      }
+      const updated = await syncApplicationDraft(methods.getValues(), draft, { overwrite: true })
+      serverDraftRef.current = updated
+      setServerDraft(updated)
+      setConflict(null)
+      setSaveStatus('saved')
+    } catch (error) {
+      setSaveStatus('error')
+      setSubmitError(userMessageFromError(error, t('saveError')))
+    }
+  }
+
+  const resolveConflictServer = () => {
+    if (!conflict?.serverDraft) return
+    const merged = mapDraftToFormValues(conflict.serverDraft, methods.getValues())
+    methods.reset(merged)
+    serverDraftRef.current = conflict.serverDraft
+    setServerDraft(conflict.serverDraft)
+    setConflict(null)
+    setSaveStatus('saved')
+  }
+
+  const startOver = async () => {
+    const draftId = serverDraftRef.current?.id || serverDraft?.id
+    clearDraft(userId)
+    if (draftId) {
+      try {
+        await discardServerDraft(draftId)
+      } catch {
+        // Ignore discard failures; form still resets locally.
+      }
+    }
+    serverDraftRef.current = null
+    setServerDraft(null)
+    const intent = loadApplyIntent()
+    const priorApplication = await loadPriorApplication()
+    let values = applyIntentToDefaults(defaultApplication, intent)
+    values = prefillPersonalDetails(values, { user, priorApplication })
+    methods.reset(values)
+    setStep(0)
+    setShowDraft(false)
+    setResult(null)
+    try {
+      const draft = await ensureApplicationDraft()
+      serverDraftRef.current = draft
+      setServerDraft(draft)
+    } catch {
+      // Offline / drafts unavailable.
+    }
+  }
+
+  if (result?.success) {
+    return (
+      <div>
+        <ApplicationHeader lang={lang} onLangChange={setLang} t={t} />
+        <div className="mx-auto max-w-[560px] py-10 text-center">
+          <span className="inline-flex size-14 items-center justify-center rounded-full bg-[#E9F8EF] text-[#0F6B4F]">
+            <Check className="size-7" aria-hidden="true" />
+          </span>
+          <h2 className="mt-5 text-[26px] font-semibold tracking-[-0.04em]">{t('successTitle')}</h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-[#68736C]">{t('successBody')}</p>
+          {result.applicationReference ? (
+            <div className="mt-6 rounded-[16px] border border-[#E4E9E6] bg-white px-5 py-4 text-left">
+              <p className="text-[12px] uppercase tracking-[0.08em] text-[#68736C]">{t('successRefLabel')}</p>
+              <p className="mt-1 text-[20px] font-semibold tracking-[-0.03em] text-[#073D2D]">
+                {result.applicationReference}
+              </p>
+              <p className="mt-2 text-[13px] text-[#68736C]">{t('successRefHelp')}</p>
+            </div>
+          ) : null}
+          {result.failedUploads?.length ? (
+            <p className="mt-4 text-[13.5px] leading-relaxed text-[#7A5B00]">
+              Some documents could not be uploaded. You can add them from the application page.
+            </p>
+          ) : null}
+          <div className="mt-8 flex flex-col items-center gap-3">
+            {result.loanId ? (
+              <Link
+                to={`/loans/${result.loanId}`}
+                className="inline-flex min-h-12 items-center rounded-full bg-[#073D2D] px-6 text-[14.5px] font-semibold text-white"
+              >
+                View application
+              </Link>
+            ) : null}
+            <Link
+              to="/loans"
+              className="inline-flex min-h-12 items-center rounded-full border border-[#DDE4DF] px-6 text-[14.5px] font-semibold"
+            >
+              {t('returnHome')}
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <LeaveApplicationGuard when={!result?.success && !submitting} t={t} />
+      <ApplicationHeader lang={lang} onLangChange={setLang} t={t} />
+      <div>
+        {conflict ? (
+          <div className="mb-6 rounded-[16px] border border-[#F3D9A4] bg-[#FFF8E8] px-4 py-4">
+            <p className="text-[15px] font-semibold text-[#7A5B00]">{t('conflictTitle')}</p>
+            <p className="mt-1 text-[13.5px] text-[#7A5B00]">{t('conflictBody')}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="min-h-11 rounded-full bg-[#073D2D] px-4 text-[13.5px] font-semibold text-white"
+                onClick={resolveConflictKeep}
+              >
+                {t('conflictKeep')}
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-[#DDE4DF] bg-white px-4 text-[13.5px] font-semibold"
+                onClick={resolveConflictServer}
+              >
+                {t('conflictServer')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {showDraft ? (
+          <div className="mb-6 flex flex-col gap-3 rounded-[16px] border border-[#E4E9E6] bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[15px] font-semibold">{t('draftTitle')}</p>
+              <p className="mt-1 text-[13.5px] text-[#68736C]">{t('draftBody')}</p>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="min-h-11 rounded-full bg-[#073D2D] px-4 text-[13.5px] font-semibold text-white"
+                onClick={() => setShowDraft(false)}
+              >
+                {t('continueDraft')}
+              </button>
+              <button
+                type="button"
+                className="min-h-11 rounded-full border border-[#DDE4DF] px-4 text-[13.5px] font-semibold"
+                onClick={startOver}
+              >
+                {t('startOver')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+          <ApplicationProgress step={step} t={t} onSelect={setStep} />
+          <div className="min-w-0 flex-1">
+            <FormProvider {...methods}>
+              <form
+                className="rounded-[24px] border border-[#E4E9E6] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(17,24,20,0.18)] md:p-8"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  goNext()
+                }}
+                noValidate
+              >
+                <StepView t={t} onEdit={setStep} />
+                {submitError ? (
+                  <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>
+                ) : null}
+                <FormNavigation
+                  step={step}
+                  isLast={isLast}
+                  submitting={submitting}
+                  saveStatus={saveStatus}
+                  t={t}
+                  onBack={() => setStep((s) => Math.max(0, s - 1))}
+                />
+              </form>
+            </FormProvider>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

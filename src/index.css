@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@theme {
+  /* KREDIX green ecosystem */
+  --color-forest: #073D2D;
+  --color-kredix: #0F6B4F;
+  --color-fresh: #43D17A;
+  --color-bright: #8CF5A8;
+  --color-mint: #DDFBE7;
+  --color-pale: #F1FBF4;
+  --color-cream: #FAFAF6;
+  --color-ink: #101512;
+  --color-lime: #DDFB72;
+  --color-white: #FFFFFF;
+
+  /* Semantic aliases used across components */
+  --color-green: #8CF5A8;
+  --color-green-bright: #43D17A;
+  --color-green-soft: #DDFBE7;
+  --color-green-dark: #0F6B4F;
+  --color-black: #101512;
+  --color-muted: #5C6B63;
+  --color-line: #D6E8DD;
+  --color-soft: #F1FBF4;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --breakpoint-nav: 900px;
+
+  --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --shadow-card: 0 1px 2px rgba(7, 61, 45, 0.04), 0 14px 36px -18px rgba(7, 61, 45, 0.16);
+  --shadow-float: 0 24px 60px -24px rgba(6, 50, 36, 0.28);
+  --shadow-phone: 0 50px 100px rgba(6, 50, 36, 0.18), 0 20px 40px -20px rgba(6, 50, 36, 0.25);
+}
+
+:root {
+  --kredix-forest: #073D2D;
+  --kredix-green: #0F6B4F;
+  --kredix-fresh: #43D17A;
+  --kredix-bright: #8CF5A8;
+  --kredix-mint: #DDFBE7;
+  --kredix-pale: #F1FBF4;
+  --cream: #FAFAF6;
+  --ink: #101512;
+  --border: #D6E8DD;
+  --surface: #ffffff;
+  --surface-muted: #f7f9f8;
+  --text-secondary: #5c6b64;
+  --text-tertiary: #8a938c;
+  --danger: #b42318;
+  --warning: #7a5b00;
+  --info: #1849a9;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
+  --shadow-quiet: 0 1px 2px rgba(7, 61, 45, 0.04), 0 10px 28px -20px rgba(7, 61, 45, 0.18);
+  --motion-fast: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.04em;
+    font-weight: 500;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--kredix-green);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: var(--kredix-bright);
+    color: var(--kredix-forest);
+  }
+}
+
+/* Range slider */
+.k-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--kredix-green) 0%,
+    var(--kredix-green) var(--progress, 50%),
+    var(--border) var(--progress, 50%),
+    var(--border) 100%
+  );
+  outline: none;
+}
+
+.k-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--kredix-forest);
+  border: 4px solid var(--kredix-bright);
+  box-shadow: 0 4px 12px rgba(7, 61, 45, 0.25);
+  cursor: grab;
+  transition: transform 150ms ease;
+}
+
+.k-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+}
+
+.k-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--kredix-forest);
+  border: 4px solid var(--kredix-bright);
+  box-shadow: 0 4px 12px rgba(7, 61, 45, 0.25);
+  cursor: grab;
+}
+
+.k-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+/* Soft grid texture for graphic language */
+.k-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 107, 79, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 107, 79, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.k-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.k-hide-scrollbar {
+  scrollbar-width: none;
+}
+.k-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Quiet portal surfaces */
+.k-surface {
+  background: var(--surface);
+  border: 1px solid #e4e9e6;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-quiet);
+}
+
+.k-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--kredix-green);
+}
+
+.k-tabular {
+  font-variant-numeric: tabular-nums;
+}

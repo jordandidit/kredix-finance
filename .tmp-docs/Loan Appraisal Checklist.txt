@@ -1,0 +1,292 @@
+﻿KREDIX FINANCE LTD - LOAN APPRAISAL, PROCESSING & APPROVAL CHECKLIST
+CLIENT INFORMATION
+Client Name: _____________________________________________
+Loan Reference Number: ___________________________________
+Loan Product Type: _______________________________________
+Loan Amount Requested (FRW): ______________________________
+Loan Officer: ____________________________________________
+Date of Assessment: ______________________________________
+1. LOAN REQUEST INITIATION
+Checklist Item
+Yes
+No
+Remarks
+Loan application form fully completed and signed
+☐
+☐
+Requested loan amount falls within approved product limits
+☐
+☐
+Loan purpose clearly defined and acceptable
+☐
+☐
+Proposed loan tenor complies with product guidelines
+☐
+☐
+Loan product selected correctly
+☐
+☐
+Client informed of applicable interest rates and fees
+☐
+☐
+2. CLIENT IDENTIFICATION & PROFILING
+Checklist Item
+Yes
+No
+Remarks
+Valid National ID or Passport obtained
+☐
+☐
+Proof of physical residence provided
+☐
+☐
+Passport photo attached
+☐
+☐
+Personal references obtained
+☐
+☐
+Business references obtained (if applicable)
+☐
+☐
+Client contact details verified
+☐
+☐
+TIN certificate obtained (if applicable)
+☐
+☐
+Marital status verified
+☐
+☐
+Spousal consent obtained (where required)
+☐
+☐
+3. INCOME & REPAYMENT CAPACITY VERIFICATION
+A. Salaried Clients
+Checklist Item
+Yes
+No
+Remarks
+Recent salary slips obtained
+☐
+☐
+Employment contract / appointment letter obtained
+☐
+☐
+Employer confirmation completed
+☐
+☐
+Bank statements reviewed
+☐
+☐
+Net income verified
+☐
+☐
+Existing deductions reviewed
+☐
+☐
+B. Self-Employed / Business Clients
+Checklist Item
+Yes
+No
+Remarks
+Business registration certificate obtained
+☐
+☐
+Operating license obtained (if applicable)
+☐
+☐
+Bank statements reviewed
+☐
+☐
+Financial statements / cash flow records reviewed
+☐
+☐
+Business activity verified
+☐
+☐
+Site visit conducted (if necessary)
+☐
+☐
+4. CREDIT RISK EVALUATION
+Checklist Item
+Yes
+No
+Remarks
+Credit Reference Bureau (CRB) report obtained
+☐
+☐
+Existing liabilities analyzed
+☐
+☐
+Debt servicing capacity calculated
+☐
+☐
+Income consistency assessed
+☐
+☐
+Repayment history reviewed
+☐
+☐
+Client reputation and character checked
+☐
+☐
+Client affordability assessment completed
+☐
+☐
+Risk rating assigned
+☐
+☐
+5. SECURITY / COLLATERAL REVIEW (WHERE APPLICABLE)
+Checklist Item
+Yes
+No
+Remarks
+Collateral description documented
+☐
+☐
+Ownership verified
+☐
+☐
+Supporting ownership documents attached
+☐
+☐
+Valuation report obtained or market value confirmed
+☐
+☐
+Legal enforceability assessed
+☐
+☐
+Collateral insurance confirmed (if applicable)
+☐
+☐
+Security registration initiated
+☐
+☐
+Guarantor assessed (if applicable)
+☐
+☐
+6. COMPLIANCE & RISK CONTROLS
+Checklist Item
+Yes
+No
+Remarks
+Loan complies with KREDIX lending policy
+☐
+☐
+KYC procedures completed
+☐
+☐
+AML/CFT screening completed
+☐
+☐
+Politically Exposed Person (PEP) screening completed
+☐
+☐
+Client risk profile categorized
+☐
+☐
+Transaction within approved risk limits
+☐
+☐
+Regulatory compliance confirmed
+☐
+☐
+Required approvals obtained
+☐
+☐
+7. INTERNAL APPROVAL WORKFLOW
+Checklist Item
+Yes
+No
+Remarks
+Supporting documents attached
+☐
+☐
+Loan recommendation recorded
+☐
+☐
+Repayment analysis attached
+☐
+☐
+Collateral review completed
+☐
+☐
+Approval Authority
+Approval Level
+Approved
+Declined
+Signature
+Credit Officer
+☐
+☐
+Management Approval
+☐
+☐
+Credit Committee Approval (if applicable)
+☐
+☐
+8. CONTRACTING & DISBURSEMENT
+Checklist Item
+Yes
+No
+Remarks
+Loan agreement prepared
+☐
+☐
+Loan agreement signed
+☐
+☐
+Repayment schedule issued to client
+☐
+☐
+Key Facts Statement provided
+☐
+☐
+Security agreements executed
+☐
+☐
+Disbursement method confirmed
+☐
+☐
+Client account verified
+☐
+☐
+Disbursement Mode
+☐ Bank Transfer☐ Mobile Money☐ Cheque
+9. FILE COMPLETION & RECORD MANAGEMENT
+Checklist Item
+Yes
+No
+Remarks
+Client file fully compiled
+☐
+☐
+All approvals documented
+☐
+☐
+System records updated
+☐
+☐
+Signed agreements filed
+☐
+☐
+Collateral records filed
+☐
+☐
+File archived for audit and inspection
+☐
+☐
+FINAL RECOMMENDATION
+☐ Recommended for Approval☐ Recommended for Decline☐ Deferred Pending Additional Information
+Comments / Conditions
+PREPARED BY
+Name: _________________________________________________
+Position: ______________________________________________
+Signature: _____________________________________________
+Date: __________________________________________________
+REVIEWED / APPROVED BY
+Name: _________________________________________________
+Position: ______________________________________________
+Signature: _____________________________________________
+Date: __________________________________________________

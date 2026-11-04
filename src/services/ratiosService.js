@@ -1,0 +1,30 @@
+import { api } from '../api/http'
+
+/**
+ * RATIOS 5 Cs staff pilot. Every call requires APPRAISE_LOAN_SECURITY (reads included).
+ * Scores, grade, installment and collateral values are computed by the server only.
+ */
+const base = (loanId) => `/api/lending/admin/loans/${loanId}/ratios`
+
+export function getRatiosAppraisal(loanId) {
+  return api.get(base(loanId))
+}
+
+/** Call only when no inputs are saved yet and the loan is editable. Stores nothing. */
+export function getRatiosPrefill(loanId) {
+  return api.get(`${base(loanId)}/prefill`)
+}
+
+/** Body: `{ version, inputs }` — version is null on the first save. */
+export function saveRatiosInputs(loanId, { version, inputs }) {
+  return api.put(`${base(loanId)}/inputs`, { version: version ?? null, inputs })
+}
+
+export function evaluateRatios(loanId) {
+  return api.post(`${base(loanId)}/evaluate`)
+}
+
+/** Stored results, newest first. */
+export function listRatiosResults(loanId) {
+  return api.get(`${base(loanId)}/results`)
+}

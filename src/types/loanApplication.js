@@ -1,0 +1,120 @@
+export const emptyAddress = {
+  village: '',
+  cell: '',
+  sector: '',
+  district: '',
+  province: '',
+}
+
+export const emptyLiability = {
+  id: '',
+  lender: '',
+  originalAmount: '',
+  outstandingBalance: '',
+  monthlyInstallment: '',
+}
+
+export const defaultApplication = {
+  personal: {
+    fullName: '',
+    gender: '',
+    dateOfBirth: '',
+    nationality: '',
+    maritalStatus: '',
+    nationalId: '',
+    tin: '',
+    telephone: '',
+    altTelephone: '',
+    email: '',
+  },
+  residentialAddress: {
+    ...emptyAddress,
+    yearsAtResidence: '',
+  },
+  employment: {
+    status: '',
+    employerName: '',
+    position: '',
+    otherBusinessType: '',
+    duration: '',
+    monthlyIncome: '',
+    otherIncome: '',
+    otherIncomeSource: '',
+  },
+  workAddress: {
+    sameAsResidential: false,
+    ...emptyAddress,
+    telephone: '',
+  },
+  financing: {
+    amount: '',
+    purpose: '',
+    otherPurpose: '',
+    productType: '',
+    otherProduct: '',
+    period: '',
+    repaymentMode: '',
+    disbursementMethod: 'bank',
+    bankName: '',
+    accountHolderName: '',
+    accountNumber: '',
+    mobileMoneyNumber: '',
+    mobileMoneyName: '',
+  },
+  financialPosition: {
+    salaryIncome: '',
+    otherIncome: '',
+    rent: '',
+    utilities: '',
+    schoolFees: '',
+    food: '',
+    transport: '',
+    existingLoanRepayments: '',
+    otherExpenses: '',
+  },
+  hasLiabilities: '',
+  liabilities: [],
+  collateral: {
+    hasCollateral: '',
+    type: '',
+    marketValue: '',
+    description: '',
+    ownershipStatus: '',
+    ownershipProof: '',
+    insurance: '',
+  },
+  guarantor: {
+    included: '',
+    fullName: '',
+    gender: '',
+    dateOfBirth: '',
+    nationalId: '',
+    telephone: '',
+    email: '',
+    occupation: '',
+    employerName: '',
+    village: '',
+    cell: '',
+    sector: '',
+    district: '',
+    province: '',
+    relationship: '',
+    declarationAck: false,
+  },
+  documents: {
+    applicantType: '',
+    files: {},
+  },
+  declaration: {
+    acknowledged: false,
+    signedName: '',
+    signedDate: '',
+  },
+}
+
+export function createLiability() {
+  return {
+    ...emptyLiability,
+    id: `liab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  }
+}

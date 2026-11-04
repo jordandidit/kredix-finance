@@ -1,0 +1,52 @@
+import { useWatch } from 'react-hook-form'
+import FormSection from '../fields/FormSection'
+import FormInput from '../fields/FormInput'
+import RadioGroup, { CheckboxField } from '../fields/RadioGroup'
+import AddressFields from '../fields/AddressFields'
+import { GENDERS, YES_NO } from '../../../utils/applicationConfig'
+
+export default function GuarantorStep({ t }) {
+  const included = useWatch({ name: 'guarantor.included' })
+
+  return (
+    <FormSection title={t('sections.guarantor')}>
+      <RadioGroup
+        name="guarantor.included"
+        label={t('fields.includeGuarantor')}
+        required
+        options={YES_NO.map((value) => ({ value, label: t(value) }))}
+      />
+      {included === 'yes' ? (
+        <div className="mt-6 space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <FormInput name="guarantor.fullName" label={t('fields.fullName')} required />
+            </div>
+            <RadioGroup
+              name="guarantor.gender"
+              label={t('fields.gender')}
+              required
+              options={GENDERS.map((value) => ({ value, label: t(`options.${value}`) }))}
+              columns={3}
+            />
+            <FormInput name="guarantor.dateOfBirth" label={t('fields.dateOfBirth')} type="date" required />
+            <FormInput name="guarantor.nationalId" label={t('fields.nationalId')} required />
+            <FormInput name="guarantor.telephone" label={t('fields.telephone')} type="tel" required />
+            <FormInput name="guarantor.email" label={t('fields.email')} type="email" optionalLabel={t('optional')} />
+            <FormInput name="guarantor.occupation" label={t('fields.occupation')} required />
+            <FormInput name="guarantor.employerName" label={t('fields.employerOrBusiness')} optionalLabel={t('optional')} />
+            <FormInput name="guarantor.relationship" label={t('fields.relationship')} required />
+          </div>
+          <AddressFields prefix="guarantor" t={t} />
+          <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
+            <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('guarantorDeclaration')}</p>
+            <p className="mt-3 text-[13px] leading-relaxed text-[#68736C]">{t('guarantorNote')}</p>
+            <div className="mt-4">
+              <CheckboxField name="guarantor.declarationAck" label={t('fields.guarantorDeclarationAck')} />
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </FormSection>
+  )
+}
