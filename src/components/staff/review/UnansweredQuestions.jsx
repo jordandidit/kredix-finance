@@ -1,5 +1,9 @@
 import { CircleHelp } from 'lucide-react'
-import { collectUnansweredQuestions, normalizeInputKey, questionForInput } from './ratiosForm'
+import {
+  collectUnansweredQuestions,
+  questionForInput,
+  resolveAppraisalJumpPath,
+} from './ratiosForm'
 
 export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInput }) {
   const groups = collectUnansweredQuestions(result)
@@ -8,7 +12,7 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
   const canJump = Boolean(onJumpToInput || onReviewFacts)
 
   const goTo = (input) => {
-    const path = normalizeInputKey(input) || input
+    const path = resolveAppraisalJumpPath(input) || input
     if (onJumpToInput) onJumpToInput(path)
     else if (onReviewFacts) onReviewFacts(path)
   }
@@ -42,12 +46,23 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {groups.map((group) => (
-          <div key={group.key} className="rounded-[14px] border border-[#F3D9A4] bg-white px-4 py-3">
+        {groups.map((group) => {
+          const incomplete = String(group.status || '').toUpperCase() === 'INCOMPLETE'
+          return (
+          <div
+            key={group.key}
+            className={`rounded-[14px] border bg-white px-4 py-3 ${
+              incomplete ? 'border-[#EF4444] ring-1 ring-[#F0C7C3]' : 'border-[#F3D9A4]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13.5px] font-semibold text-[#111814]">{group.name}</p>
               {group.status ? (
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#9A7A32]">
+                <span
+                  className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${
+                    incomplete ? 'text-[#B42318]' : 'text-[#9A7A32]'
+                  }`}
+                >
                   {String(group.status).replaceAll('_', ' ')}
                 </span>
               ) : null}
@@ -83,7 +98,8 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
               })}
             </ul>
           </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

@@ -12,6 +12,7 @@ import { formatDateTime, formatMoney } from '../../../utils/money'
 import { staffNextStep } from '../../../utils/staffNextStep'
 import { NextActionCard, PrimaryButton, StatusBadge } from '../../portal/ui'
 import CreditScoreSummary from './CreditScoreSummary'
+import OfficerAttentionBanner from './OfficerAttentionBanner'
 import { assessmentNotesForDisplay } from './display'
 
 export default function ApplicationHero({
@@ -21,6 +22,7 @@ export default function ApplicationHero({
   loanId = null,
   canRecommend = false,
   onOpenTab = null,
+  attentionItems = [],
 }) {
   const personal = loan?.application?.personal || {}
   const request = loan?.application?.loanRequest || {}
@@ -59,6 +61,8 @@ export default function ApplicationHero({
           {product || 'Financing'} · Application #{reference}
         </p>
       </div>
+
+      <OfficerAttentionBanner items={attentionItems} onOpenTab={onOpenTab} />
 
       {next ? (
         <NextActionCard tone={next.tone} title={next.title} body={next.body} action={nextAction} />

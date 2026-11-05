@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Field, PrimaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { Field, PrimaryButton, SecondaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 
 export const GUARANTOR_ASSESSMENT_STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
@@ -78,13 +79,15 @@ export default function GuarantorAssessmentForm({
 
   return (
     <div className="mt-3">
-      <button
+      <SecondaryButton
         type="button"
-        className="text-[13px] font-semibold text-[#0F6B4F]"
+        data-appraisal-toggle="true"
+        aria-expanded={open}
+        className="min-h-10 px-4 text-[13.5px]"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? 'Hide appraisal' : 'Staff guarantor appraisal'}
-      </button>
+      </SecondaryButton>
       {open ? (
         <form
           className="mt-3 grid gap-3 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3 md:grid-cols-2"
@@ -94,7 +97,7 @@ export default function GuarantorAssessmentForm({
             Verifying a document is not the same as accepting the guarantor. This form does not replace
             a signed guarantee.
           </p>
-          <Field label="Status">
+          <Field label="Status" required>
             <select className={inputClass} value={form.status} onChange={set('status')} required>
               {GUARANTOR_ASSESSMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -147,6 +150,7 @@ export default function GuarantorAssessmentForm({
             <PrimaryButton type="submit" disabled={Boolean(busy)}>
               {busy === `guarantor-${guarantorId}` ? 'Saving…' : 'Save guarantor appraisal'}
             </PrimaryButton>
+            <ActionFeedback action={`guarantor-${guarantorId}`} />
           </div>
         </form>
       ) : null}

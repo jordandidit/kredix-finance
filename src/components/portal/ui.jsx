@@ -55,10 +55,17 @@ export function Alert({ tone = 'error', children }) {
   )
 }
 
-export function Field({ label, children, hint }) {
+export function Field({ label, children, hint, required = false }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[14px] font-medium text-[#111814]">{label}</span>
+      <span className="mb-1.5 block text-[14px] font-medium text-[#111814]">
+        {label}
+        {required ? (
+          <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+      </span>
       {children}
       {hint ? <span className="mt-1.5 block text-[12.5px] text-[#68736C]">{hint}</span> : null}
     </label>

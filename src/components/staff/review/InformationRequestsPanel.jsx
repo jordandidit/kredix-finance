@@ -10,6 +10,7 @@ import {
   inputClass,
   textareaClass,
 } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 
 function asList(value) {
   if (Array.isArray(value)) return value
@@ -197,6 +198,7 @@ export default function InformationRequestsPanel({
                           >
                             {busy === `info-staff-${id}` ? 'Saving…' : 'Record borrower response'}
                           </PrimaryButton>
+                          <ActionFeedback action={`info-staff-${id}`} />
                         </>
                       ) : null}
 
@@ -231,6 +233,8 @@ export default function InformationRequestsPanel({
                               {busy === `info-resolve-${id}` ? '…' : 'Resolve'}
                             </SecondaryButton>
                           </div>
+                          <ActionFeedback action={`info-return-${id}`} />
+                          <ActionFeedback action={`info-resolve-${id}`} />
                         </>
                       ) : null}
                     </div>
@@ -256,7 +260,7 @@ export default function InformationRequestsPanel({
           <h2 className="text-[16px] font-semibold">Create information request</h2>
           <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={create}>
             <div className="md:col-span-2">
-              <Field label="Explanation for borrower">
+              <Field label="Explanation for borrower" required>
                 <textarea
                   className={textareaClass}
                   rows={3}
@@ -266,8 +270,8 @@ export default function InformationRequestsPanel({
                 />
               </Field>
             </div>
-            <Field label="Item type">
-              <select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)}>
+            <Field label="Item type" required>
+              <select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)} required>
                 {ITEM_TYPES.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -276,11 +280,12 @@ export default function InformationRequestsPanel({
               </select>
             </Field>
             {itemType === 'DOCUMENT' ? (
-              <Field label="Document type">
+              <Field label="Document type" required>
                 <select
                   className={inputClass}
                   value={documentType}
                   onChange={(event) => setDocumentType(event.target.value)}
+                  required
                 >
                   {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
@@ -306,6 +311,7 @@ export default function InformationRequestsPanel({
               <PrimaryButton type="submit" disabled={Boolean(busy) || !explanation.trim()}>
                 {busy === 'info-create' ? 'Creating…' : 'Create information request'}
               </PrimaryButton>
+              <ActionFeedback action="info-create" />
             </div>
           </form>
         </Card>

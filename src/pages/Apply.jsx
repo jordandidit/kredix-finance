@@ -516,6 +516,12 @@ function ApplyWizard({ user }) {
                 }}
                 noValidate
               >
+                <p className="mb-5 text-[13px] leading-relaxed text-[#68736C]">
+                  <span className="font-semibold text-[#B42318]" aria-hidden="true">
+                    *
+                  </span>{' '}
+                  {t('requiredFieldsHint')}
+                </p>
                 <StepView t={t} onEdit={setStep} />
                 {submitError ? (
                   <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>

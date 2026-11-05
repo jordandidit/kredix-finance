@@ -11,6 +11,7 @@ import {
   formatFraction,
   plainDriverCopy,
   questionForInput,
+  resolveAppraisalJumpPath,
 } from './ratiosForm'
 
 const RECOMMENDATION_TONES = {
@@ -128,7 +129,7 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
                   <button
                     type="button"
                     className="text-left font-medium text-[#B42318] underline-offset-2 hover:underline"
-                    onClick={() => onJumpToInput(name)}
+                    onClick={() => onJumpToInput(resolveAppraisalJumpPath(name) || name)}
                   >
                     {questionForInput(name)}
                   </button>

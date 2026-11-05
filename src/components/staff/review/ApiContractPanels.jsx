@@ -3,6 +3,7 @@ import { Alert, Card, DefinitionList, Field, PrimaryButton, inputClass, textarea
 import { humanizeIdentifier } from '../../../api/errors'
 import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { formatDateTime } from '../../../utils/money'
+import { ActionFeedback } from './ActionFeedback'
 import { valueOrMissing } from './display'
 
 function asList(value) {
@@ -76,7 +77,7 @@ function ConditionUpdateForm({ condition, documents, busy, onUpdate, canWaive = 
       </button>
       {open ? (
         <form className="mt-3 grid gap-3 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3 md:grid-cols-2" onSubmit={submit}>
-          <Field label="Status">
+          <Field label="Status" required>
             <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)} required>
               {statusOptions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -107,12 +108,13 @@ function ConditionUpdateForm({ condition, documents, busy, onUpdate, canWaive = 
               placeholder="External ref / ticket"
             />
           </Field>
-          <Field label="Waiver reason">
+          <Field label="Waiver reason" required={status === 'WAIVED'}>
             <input
               className={inputClass}
               value={waiverReason}
               onChange={(event) => setWaiverReason(event.target.value)}
               placeholder="Required when status is Waived"
+              required={status === 'WAIVED'}
             />
           </Field>
           <div className="md:col-span-2">
@@ -131,6 +133,8 @@ function ConditionUpdateForm({ condition, documents, busy, onUpdate, canWaive = 
                 ? 'Saving…'
                 : 'Save condition update'}
             </PrimaryButton>
+            <ActionFeedback action={`condition-${condition.id}`} />
+            <ActionFeedback action="condition-update" />
           </div>
         </form>
       ) : null}
@@ -224,6 +228,7 @@ export function ConditionsPanel({
                     >
                       {busy === `guarantee-${item.id}` ? 'Confirming…' : 'Confirm guarantee execution'}
                     </PrimaryButton>
+                    <ActionFeedback action={`guarantee-${item.id}`} />
                   </div>
                 ) : null}
               </li>
@@ -236,7 +241,7 @@ export function ConditionsPanel({
         <Card>
           <h2 className="text-[16px] font-semibold">Add condition</h2>
           <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={submit}>
-            <Field label="Type">
+            <Field label="Type" required>
               <select className={inputClass} value={type} onChange={(event) => setType(event.target.value)} required>
                 {CONDITION_TYPE_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -245,7 +250,7 @@ export function ConditionsPanel({
                 ))}
               </select>
             </Field>
-            <Field label="Required before">
+            <Field label="Required before" required>
               <select
                 className={inputClass}
                 value={requiredBefore}
@@ -260,7 +265,7 @@ export function ConditionsPanel({
               </select>
             </Field>
             <div className="md:col-span-2">
-              <Field label="Description">
+              <Field label="Description" required>
                 <textarea
                   className={textareaClass}
                   rows={3}
@@ -282,6 +287,7 @@ export function ConditionsPanel({
               <PrimaryButton type="submit" disabled={Boolean(busy) || !description.trim()}>
                 {busy === 'condition' ? 'Saving…' : 'Create condition'}
               </PrimaryButton>
+              <ActionFeedback action="condition" />
             </div>
           </form>
         </Card>
@@ -389,10 +395,12 @@ export function GovernanceDecisionsPanel({
   const submit = async (event) => {
     event.preventDefault()
     if (!onCreate) return
+    const reference = decisionReference.trim()
+    if (!reference) return
     await onCreate({
       authorityLevel,
       decision,
-      decisionReference: decisionReference.trim() || undefined,
+      decisionReference: reference,
       meetingReference: meetingReference.trim() || undefined,
       decisionDate: decisionDate || undefined,
       notes: notes.trim() || undefined,
@@ -447,7 +455,13 @@ export function GovernanceDecisionsPanel({
         <Card>
           <h2 className="text-[16px] font-semibold">Record governance evidence</h2>
           <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={submit}>
-            <Field label="Authority level">
+            <p className="md:col-span-2 text-[13px] leading-relaxed text-[#68736C]">
+              <span className="font-semibold text-[#B42318]" aria-hidden="true">
+                *
+              </span>{' '}
+              Fields marked with * are required.
+            </p>
+            <Field label="Authority level" required>
               <select
                 className={inputClass}
                 value={authorityLevel}
@@ -461,7 +475,7 @@ export function GovernanceDecisionsPanel({
                 ))}
               </select>
             </Field>
-            <Field label="Decision">
+            <Field label="Decision" required>
               <select
                 className={inputClass}
                 value={decision}
@@ -475,11 +489,12 @@ export function GovernanceDecisionsPanel({
                 ))}
               </select>
             </Field>
-            <Field label="Decision reference">
+            <Field label="Decision reference" required>
               <input
                 className={inputClass}
                 value={decisionReference}
                 onChange={(event) => setDecisionReference(event.target.value)}
+                required
               />
             </Field>
             <Field label="Meeting reference">
@@ -525,9 +540,10 @@ export function GovernanceDecisionsPanel({
               </Field>
             </div>
             <div className="md:col-span-2">
-              <PrimaryButton type="submit" disabled={Boolean(busy)}>
+              <PrimaryButton type="submit" disabled={Boolean(busy) || !decisionReference.trim()}>
                 {busy === 'governance' ? 'Saving…' : 'Save governance evidence'}
               </PrimaryButton>
+              <ActionFeedback action="governance" />
             </div>
           </form>
         </Card>

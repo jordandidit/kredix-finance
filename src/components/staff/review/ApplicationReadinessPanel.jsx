@@ -74,9 +74,16 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     {
       id: 'crb',
       label: 'CRB',
-      value: CRB_STATUS_LABELS[crb] || crb || 'Not provided',
-      tone: crb === 'FLAGGED' ? 'bad' : crb === 'CLEAR' ? 'ok' : 'muted',
-      blocking: false,
+      value: CRB_STATUS_LABELS[crb] || crb || 'Not checked',
+      tone:
+        crb === 'FLAGGED'
+          ? 'bad'
+          : crb === 'CLEAR'
+            ? 'ok'
+            : crb === 'NOT_CHECKED' || crb === 'PENDING' || !crb
+              ? 'warn'
+              : 'muted',
+      blocking: crb === 'NOT_CHECKED' || crb === 'PENDING' || !crb,
     },
     {
       id: 'collateral',
@@ -104,11 +111,13 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     },
   ]
 
+  const crbOpen = crb === 'FLAGGED' || crb === 'NOT_CHECKED' || crb === 'PENDING' || !crb
   const hasOutstanding =
     !docsComplete ||
     outcome === 'MORE_INFORMATION_REQUIRED' ||
     missing.length > 0 ||
-    !hasFinancial
+    !hasFinancial ||
+    crbOpen
 
   const unverifiedLabels = unverified.map((doc) => {
     const type = DOCUMENT_TYPE_LABELS[doc.documentType || doc.type] || doc.documentType || doc.type || 'Document'

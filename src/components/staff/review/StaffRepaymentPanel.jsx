@@ -10,6 +10,7 @@ import {
   inputClass,
   textareaClass,
 } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 
 function emptyForm() {
   return {
@@ -115,7 +116,7 @@ export default function StaffRepaymentPanel({
 
         {canRecord ? (
           <form className="mt-5 grid gap-3 md:grid-cols-2" onSubmit={submit}>
-            <Field label="Amount received (RWF)">
+            <Field label="Amount received (RWF)" required>
               <input
                 className={inputClass}
                 type="number"
@@ -127,14 +128,14 @@ export default function StaffRepaymentPanel({
                 disabled={Boolean(busy)}
               />
             </Field>
-            <Field label="Method">
-              <select className={inputClass} value={form.method} onChange={set('method')} disabled={Boolean(busy)}>
+            <Field label="Method" required>
+              <select className={inputClass} value={form.method} onChange={set('method')} required disabled={Boolean(busy)}>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="MOBILE_MONEY">Mobile money</option>
               </select>
             </Field>
             {form.method === 'BANK_TRANSFER' ? (
-              <Field label="Bank name">
+              <Field label="Bank name" required>
                 <input
                   className={inputClass}
                   value={form.bankName}
@@ -144,7 +145,7 @@ export default function StaffRepaymentPanel({
                 />
               </Field>
             ) : null}
-            <Field label="Transaction reference">
+            <Field label="Transaction reference" required>
               <input
                 className={inputClass}
                 value={form.transactionReference}
@@ -153,7 +154,7 @@ export default function StaffRepaymentPanel({
                 disabled={Boolean(busy)}
               />
             </Field>
-            <Field label="Paid at">
+            <Field label="Paid at" required>
               <input
                 className={inputClass}
                 type="datetime-local"
@@ -178,6 +179,7 @@ export default function StaffRepaymentPanel({
               <PrimaryButton type="submit" disabled={Boolean(busy) || !formReady}>
                 {busy === 'repay' ? 'Confirming…' : 'Confirm repayment'}
               </PrimaryButton>
+              <ActionFeedback action="repay" />
             </div>
           </form>
         ) : (
@@ -223,6 +225,7 @@ export default function StaffRepaymentPanel({
               >
                 {busy === 'settle' ? 'Settling…' : 'Confirm early settlement'}
               </PrimaryButton>
+              <ActionFeedback action="settle" />
               {!settleReady ? (
                 <p className="mt-2 text-[12.5px] text-[#7A5B00]">
                   Complete bank name, transaction reference, and paid-at above before settling.

@@ -63,7 +63,7 @@ export default function RadioGroup({ name, label, required = false, options, col
   )
 }
 
-export function CheckboxField({ name, label }) {
+export function CheckboxField({ name, label, required = false }) {
   const {
     register,
     formState: { errors },
@@ -81,7 +81,10 @@ export function CheckboxField({ name, label }) {
           aria-describedby={error?.message ? errorId : undefined}
           {...register(name, { valueAsBoolean: true })}
         />
-        <span>{label}</span>
+        <span>
+          {label}
+          {required ? <RequiredMark /> : null}
+        </span>
       </label>
       <FieldError id={errorId} message={error?.message} />
     </div>

@@ -1,5 +1,6 @@
 import { formatDateTime } from '../../../utils/money'
 import { Alert, Card, Field, PrimaryButton, textareaClass } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 import { humanizeIdentifier } from '../../../api/errors'
 
 /**
@@ -78,6 +79,7 @@ export default function CommitteeReferralCard({
           <PrimaryButton disabled={Boolean(busy) || !creditReview?.id} onClick={onRefer}>
             {busy === 'committee' ? 'Referring…' : 'Refer to committee'}
           </PrimaryButton>
+          <ActionFeedback action="committee" />
           {!creditReview?.id ? (
             <p className="text-[12.5px] text-[#9AA59E]">
               Waiting for a recommendation review id from the loan officer.

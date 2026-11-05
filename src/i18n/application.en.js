@@ -78,6 +78,7 @@ const en = {
   edit: 'Edit',
   optional: 'Optional',
   required: 'Required',
+  requiredFieldsHint: 'Fields marked with * are required to continue.',
   yes: 'Yes',
   no: 'No',
   notApplicable: 'Not Applicable',

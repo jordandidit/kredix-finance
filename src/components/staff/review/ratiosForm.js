@@ -993,17 +993,71 @@ export const INPUT_QUESTIONS = {
   'expenses.otherRepayments': 'What is other monthly repayments?',
 }
 
+/**
+ * Server / workbook phrases and derived figure keys → real form field or `section.*`.
+ * Used so unanswered "Go" jumps land on an editable control.
+ */
+const APPRAISAL_JUMP_ALIASES = {
+  totalassets: 'section.capital',
+  totalliabilities: 'section.capital',
+  equity: 'section.capital',
+  balancesheet: 'section.capital',
+  'total assets': 'section.capital',
+  'total assets (balance sheet)': 'section.capital',
+  'total liabilities': 'section.capital',
+  'total liabilities (balance sheet)': 'section.capital',
+  householdmembers: 'householdComposition',
+  householdcomposition: 'householdComposition',
+  'household members': 'householdComposition',
+  'household members (age band and sex of each)': 'householdComposition',
+  'who lives in the household (each member by age band and sex, including the applicant)?':
+    'householdComposition',
+  incomestability: 'incomeStability',
+  'income stability': 'incomeStability',
+  'stability of main income': 'incomeStability',
+  'how stable is the applicant’s income?': 'incomeStability',
+  'how stable is the applicant\'s income?': 'incomeStability',
+}
+
 export function normalizeInputKey(name) {
   const raw = String(name || '').trim()
   if (!raw) return ''
   if (INPUT_QUESTIONS[raw] || FIELD_LABELS[raw]) return raw
-  const needle = raw.toLowerCase()
+  const needle = raw.toLowerCase().replace(/\s+/g, ' ')
+  const compact = needle.replace(/[^a-z0-9]+/g, '')
+  const alias = APPRAISAL_JUMP_ALIASES[needle] || APPRAISAL_JUMP_ALIASES[compact]
+  if (alias && !alias.startsWith('section.')) return alias
   const fromLabel = Object.keys(FIELD_LABELS).find((key) => String(FIELD_LABELS[key]).toLowerCase() === needle)
   if (fromLabel) return fromLabel
   const fromQuestion = Object.keys(INPUT_QUESTIONS).find((key) => INPUT_QUESTIONS[key].toLowerCase() === needle)
   if (fromQuestion) return fromQuestion
-  const loose = Object.keys(FIELD_LABELS).find((key) => needle.includes(String(FIELD_LABELS[key]).toLowerCase()))
+  const loose = Object.keys(FIELD_LABELS).find((key) => {
+    const label = String(FIELD_LABELS[key]).toLowerCase()
+    return needle.includes(label) || label.includes(needle)
+  })
   return loose || raw
+}
+
+/**
+ * Resolve an unanswered-question name to a `data-ratios-field` path or `section.*` target.
+ */
+export function resolveAppraisalJumpPath(name) {
+  const raw = String(name || '').trim()
+  if (!raw) return ''
+  if (raw.startsWith('section.')) return raw
+  const needle = raw.toLowerCase().replace(/\s+/g, ' ')
+  const compact = needle.replace(/[^a-z0-9]+/g, '')
+  const alias = APPRAISAL_JUMP_ALIASES[needle] || APPRAISAL_JUMP_ALIASES[compact]
+  if (alias) return alias
+  const normalized = normalizeInputKey(raw)
+  if (normalized && (INPUT_QUESTIONS[normalized] || FIELD_LABELS[normalized] || normalized.includes('.'))) {
+    return normalized
+  }
+  if (normalized === 'householdMembers') return 'householdComposition'
+  if (normalized === 'totalAssets' || normalized === 'totalLiabilities' || normalized === 'equity') {
+    return 'section.capital'
+  }
+  return normalized || raw
 }
 
 export function questionForInput(name) {
@@ -1012,6 +1066,14 @@ export function questionForInput(name) {
   const key = normalizeInputKey(raw)
   if (INPUT_QUESTIONS[key]) return INPUT_QUESTIONS[key]
   if (INPUT_QUESTIONS[raw]) return INPUT_QUESTIONS[raw]
+  const jump = resolveAppraisalJumpPath(raw)
+  if (jump && INPUT_QUESTIONS[jump]) return INPUT_QUESTIONS[jump]
+  if (FIGURE_LABELS[key] || FIGURE_LABELS[raw]) {
+    const figure = FIGURE_LABELS[key] || FIGURE_LABELS[raw]
+    return key === 'totalAssets' || raw.toLowerCase().includes('total assets')
+      ? 'Total assets (balance sheet)'
+      : figure
+  }
   const labelled = labelForPath(key === raw ? raw : key)
   if (raw.endsWith('?')) return raw
   return labelled && labelled !== raw ? labelled : raw
@@ -1059,9 +1121,61 @@ export function collectUnansweredInputKeys(result) {
   const keys = new Set()
   for (const group of collectUnansweredQuestions(result)) {
     for (const item of group.questions) {
-      const path = normalizeInputKey(item.input) || item.input
-      if (path) keys.add(path)
+      const path = resolveAppraisalJumpPath(item.input) || normalizeInputKey(item.input) || item.input
+      if (!path) continue
+      keys.add(path)
+      // Keep original key too so field-level missing styles still match server names.
+      const normalized = normalizeInputKey(item.input)
+      if (normalized && normalized !== path) keys.add(normalized)
+      if (item.input && item.input !== path) keys.add(item.input)
     }
   }
   return keys
+}
+
+/** True when any unanswered path belongs to this appraisal C section. */
+export function isAppraisalSectionIncomplete(sectionKey, missingFields) {
+  if (!sectionKey || !missingFields) return false
+  const missing = missingFields instanceof Set ? missingFields : new Set(missingFields)
+  if (missing.has(`section.${sectionKey}`)) return true
+  for (const raw of missing) {
+    const path = resolveAppraisalJumpPath(raw) || String(raw)
+    if (path === `section.${sectionKey}`) return true
+    if (sectionKey === 'character') {
+      if (
+        [
+          'residenceMonths',
+          'employment',
+          'currentJobMonths',
+          'borrowedBefore',
+          'worstDaysPastDue24Months',
+          'bureauStatus',
+          'references',
+          'statementActivity',
+        ].includes(path)
+      ) {
+        return true
+      }
+    }
+    if (sectionKey === 'capital' && (path.startsWith('assets.') || path.startsWith('liabilities.'))) {
+      return true
+    }
+    if (
+      sectionKey === 'capacity' &&
+      (path.startsWith('income.') ||
+        path.startsWith('expenses.') ||
+        path === 'householdComposition' ||
+        path === 'householdMembers' ||
+        path.startsWith('householdComposition.'))
+    ) {
+      return true
+    }
+    if (sectionKey === 'conditions' && ['incomeStability', 'sales', 'cashFlow', 'market'].includes(path)) {
+      return true
+    }
+    if (sectionKey === 'collateral' && ['securityRequired', 'collateralEaseOfSale'].includes(path)) {
+      return true
+    }
+  }
+  return false
 }

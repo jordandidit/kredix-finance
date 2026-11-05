@@ -61,6 +61,7 @@ export default function SecuritySection({
 
   return (
     <div className="space-y-4">
+      <div id="officer-security-collateral" className="scroll-mt-24">
       <Card>
         <h2 className="text-[16px] font-semibold">Collateral</h2>
         <p className="mt-1 text-[13px] text-[#68736C]">
@@ -74,7 +75,11 @@ export default function SecuritySection({
               const collateralId = item.id || item.collateralId
               const existing = findCollateralAssessment(collateralReviews, collateralId)
               return (
-                <li key={collateralId || index} className="rounded-[12px] border border-[#E4E9E6] p-4">
+                <li
+                  key={collateralId || index}
+                  id={collateralId ? `officer-collateral-${collateralId}` : undefined}
+                  className="scroll-mt-24 rounded-[12px] border border-[#E4E9E6] p-4"
+                >
                   <p className="text-[13px] font-semibold text-[#0F6B4F]">Collateral {index + 1}</p>
                   <div className="mt-3">
                     <DefinitionList
@@ -129,6 +134,7 @@ export default function SecuritySection({
           </ul>
         )}
       </Card>
+      </div>
 
       <Card>
         <h2 className="text-[16px] font-semibold">Collateral assessments</h2>
@@ -145,6 +151,7 @@ export default function SecuritySection({
         )}
       </Card>
 
+      <div id="officer-security-guarantors" className="scroll-mt-24">
       <Card>
         <h2 className="text-[16px] font-semibold">Guarantors</h2>
         <p className="mt-1 text-[13px] text-[#68736C]">
@@ -159,7 +166,11 @@ export default function SecuritySection({
               const guarantorId = item.id || item.guarantorId
               const existing = findGuarantorAssessment(guarantorReviews, guarantorId)
               return (
-                <li key={guarantorId || index} className="rounded-[12px] border border-[#E4E9E6] p-4">
+                <li
+                  key={guarantorId || index}
+                  id={guarantorId ? `officer-guarantor-${guarantorId}` : undefined}
+                  className="scroll-mt-24 rounded-[12px] border border-[#E4E9E6] p-4"
+                >
                   <p className="text-[13px] font-semibold text-[#0F6B4F]">Guarantor {index + 1}</p>
                   <div className="mt-3">
                     <DefinitionList
@@ -210,6 +221,7 @@ export default function SecuritySection({
           </ul>
         )}
       </Card>
+      </div>
 
       <Card>
         <h2 className="text-[16px] font-semibold">Guarantor assessments</h2>

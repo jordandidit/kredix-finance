@@ -8,6 +8,7 @@ import {
   saveRatiosInputs,
 } from '../../../services/ratiosService'
 import { Alert, Card, Field, LoadingScreen, PrimaryButton, SecondaryButton, inputClass } from '../../portal/ui'
+import { LocalActionFeedback } from './ActionFeedback'
 import { PRODUCT_TYPE_LABELS } from '../../../constants/lending'
 import RatiosResult from './RatiosResult'
 import {
@@ -28,12 +29,14 @@ import {
   formatFraction,
   formatWholeRwf,
   inputsFromForm,
+  isAppraisalSectionIncomplete,
   isRatiosEditableStatus,
   isResultStale,
   labelForPath,
   newGuarantorForm,
   newHouseholdMemberForm,
   ratiosFormWarnings,
+  resolveAppraisalJumpPath,
   saveThenEvaluate,
   validateRatiosForm,
 } from './ratiosForm'
@@ -116,13 +119,17 @@ function TriStateSelect({ label, value, onChange, fieldKey, missing }) {
   )
 }
 
-function Section({ title, description, children, sectionKey }) {
+function Section({ title, description, children, sectionKey, incomplete = false }) {
   return (
     <div
       data-ratios-section={sectionKey || undefined}
       className={sectionKey ? 'scroll-mt-24 rounded-[18px]' : undefined}
     >
-      <Card>
+      <Card
+        className={
+          incomplete ? '!border-[#EF4444] ring-1 ring-[#F0C7C3] bg-[#FFFBFB]' : undefined
+        }
+      >
         <h3 className="text-[15px] font-semibold text-[#073D2D]">{title}</h3>
         {description ? <p className="mt-1 text-[13px] leading-relaxed text-[#68736C]">{description}</p> : null}
         <div className="mt-4 grid gap-4 md:grid-cols-2">{children}</div>
@@ -153,15 +160,17 @@ function highlightRatiosTarget(el, { tone = 'missing' } = {}) {
 
 /** Scroll/focus an appraisal control (`data-ratios-field`) or C section (`section.capacity`). */
 export function focusRatiosField(path) {
-  const raw = String(path || '').trim()
-  if (!raw) return false
+  const resolved = resolveAppraisalJumpPath(path) || String(path || '').trim()
+  if (!resolved) return false
 
-  if (raw.startsWith('section.')) {
-    const key = raw.slice('section.'.length)
+  if (resolved.startsWith('section.')) {
+    const key = resolved.slice('section.'.length)
     const el = document.querySelector(`[data-ratios-section="${escapeFieldSelector(key)}"]`)
     if (!el) return false
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    const focusable = el.querySelector?.('input, select, textarea, button')
+    const focusable = el.querySelector?.(
+      'input:not([type="hidden"]), select, textarea, button:not([disabled])',
+    )
     if (focusable && typeof focusable.focus === 'function') {
       try {
         focusable.focus({ preventScroll: true })
@@ -173,15 +182,17 @@ export function focusRatiosField(path) {
     return true
   }
 
-  const candidates = [raw]
+  const candidates = [resolved, String(path || '').trim()].filter(Boolean)
   // Household headcount maps to the composition editor.
-  if (raw === 'householdMembers') candidates.push('householdComposition')
-  // Prefer first member row when composition itself is missing.
-  if (raw === 'householdComposition') {
+  if (resolved === 'householdMembers' || resolved === 'householdComposition') {
     candidates.push('householdComposition.0.ageBand', 'householdComposition')
   }
+  // Capital aggregate → first asset line as a concrete control.
+  if (resolved === 'section.capital') {
+    candidates.push('assets.cashAndDeposits')
+  }
   let el = null
-  for (const candidate of candidates) {
+  for (const candidate of [...new Set(candidates)]) {
     el = document.querySelector(`[data-ratios-field="${escapeFieldSelector(candidate)}"]`)
     if (el) break
   }
@@ -235,6 +246,7 @@ export default function RatiosAppraisalPanel({
   const [baseInputs, setBaseInputs] = useState(null)
   const [lock, setLock] = useState(null)
   const [banner, setBanner] = useState(null)
+  const [actionFeedback, setActionFeedback] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [serverFieldErrors, setServerFieldErrors] = useState([])
   const [conflict, setConflict] = useState(null)
@@ -242,6 +254,7 @@ export default function RatiosAppraisalPanel({
   const [selectedResultId, setSelectedResultId] = useState(null)
   const resultRef = useRef(null)
   const aliveRef = useRef(true)
+  const actionKeyRef = useRef('')
 
   useEffect(() => {
     aliveRef.current = true
@@ -371,7 +384,12 @@ export default function RatiosAppraisalPanel({
         })
       }
     }
-    setBanner({ tone: 'error', message: context ? `${context}: ${described.message}` : described.message })
+    const text = context ? `${context}: ${described.message}` : described.message
+    setActionFeedback({
+      action: actionKeyRef.current || 'saveEvaluate',
+      tone: 'error',
+      text,
+    })
     return described
   }
 
@@ -380,12 +398,18 @@ export default function RatiosAppraisalPanel({
     setFieldErrors(errors)
     setServerFieldErrors([])
     if (Object.keys(errors).length) {
-      setBanner({ tone: 'error', message: 'Fix the highlighted fields before saving.' })
+      actionKeyRef.current = 'saveEvaluate'
+      setActionFeedback({
+        action: 'saveEvaluate',
+        tone: 'error',
+        text: 'Fix the highlighted fields before saving.',
+      })
       requestAnimationFrame(() => scrollToFirstFieldError(errors))
       return
     }
     setBusy('saveEvaluate')
-    setBanner(null)
+    actionKeyRef.current = 'saveEvaluate'
+    setActionFeedback(null)
     try {
       const outcome = await saveThenEvaluate({
         save: (body) => saveRatiosInputs(loanId, body),
@@ -405,7 +429,11 @@ export default function RatiosAppraisalPanel({
         const nextView = { ...(saved || {}), latestResult: outcome.evaluated }
         setView((current) => ({ ...(current || saved), latestResult: outcome.evaluated }))
         setSelectedResultId(null)
-        setBanner({ tone: 'success', message: 'Inputs saved and analysis completed.' })
+        setActionFeedback({
+          action: 'saveEvaluate',
+          tone: 'success',
+          text: 'Inputs saved and analysis completed.',
+        })
         onAppraisalChange?.(nextView)
         onAnalysisComplete?.(nextView)
         if (!inputsOnly) {
@@ -415,7 +443,11 @@ export default function RatiosAppraisalPanel({
       } else if (outcome.evaluateError) {
         applyServerFailure(outcome.evaluateError, 'Inputs saved, but the analysis did not run')
       } else {
-        setBanner({ tone: 'success', message: `Inputs saved (version ${saved?.version ?? '—'}).` })
+        setActionFeedback({
+          action: 'saveEvaluate',
+          tone: 'success',
+          text: `Inputs saved (version ${saved?.version ?? '—'}).`,
+        })
         onAppraisalChange?.(saved)
       }
     } catch (error) {
@@ -426,7 +458,7 @@ export default function RatiosAppraisalPanel({
           const server = await getRatiosAppraisal(loanId)
           if (!aliveRef.current) return
           setConflict({ server, paths: diffInputPaths(currentInputs, server?.inputs ?? null) })
-          setBanner({ tone: 'warning', message: described.message })
+          setActionFeedback({ action: 'saveEvaluate', tone: 'warning', text: described.message })
         } catch (reloadError) {
           applyServerFailure(reloadError, 'Could not reload the server copy')
         }
@@ -440,7 +472,8 @@ export default function RatiosAppraisalPanel({
 
   const evaluateOnly = async () => {
     setBusy('evaluate')
-    setBanner(null)
+    actionKeyRef.current = 'evaluate'
+    setActionFeedback(null)
     try {
       const evaluated = await evaluateRatios(loanId)
       if (!aliveRef.current) return
@@ -448,9 +481,10 @@ export default function RatiosAppraisalPanel({
       setView(nextView)
       onAppraisalChange?.(nextView)
       setSelectedResultId(null)
-      setBanner({
+      setActionFeedback({
+        action: 'evaluate',
         tone: 'success',
-        message: 'Analysis re-run from saved inputs (for example after collateral changes).',
+        text: 'Analysis re-run from saved inputs (for example after collateral changes).',
       })
       if (!inputsOnly) {
         await refreshHistory()
@@ -513,19 +547,29 @@ export default function RatiosAppraisalPanel({
   useEffect(() => {
     if (loading || !jumpToField) return
     const path = jumpToField
-    const tryFocus = () => {
-      if (focusRatiosField(path)) {
-        onJumpHandled?.()
-        return true
-      }
-      return false
+    let cleared = false
+    const finish = (ok) => {
+      if (cleared) return
+      cleared = true
+      if (ok) onJumpHandled?.()
+      else onJumpHandled?.()
     }
-    if (tryFocus()) return undefined
-    const timer = window.setTimeout(() => {
-      tryFocus()
-      onJumpHandled?.()
-    }, 120)
-    return () => window.clearTimeout(timer)
+    const tryFocus = () => focusRatiosField(path)
+    if (tryFocus()) {
+      finish(true)
+      return undefined
+    }
+    const timers = [50, 150, 350, 700].map((ms) =>
+      window.setTimeout(() => {
+        if (cleared) return
+        if (tryFocus()) finish(true)
+        else if (ms === 700) finish(false)
+      }, ms),
+    )
+    return () => {
+      cleared = true
+      timers.forEach((id) => window.clearTimeout(id))
+    }
   }, [loading, jumpToField, onJumpHandled])
 
   if (loading) return <LoadingScreen label="Loading credit scoring" />
@@ -656,6 +700,7 @@ export default function RatiosAppraisalPanel({
               <Field
                 label={FIELD_LABELS.ratiosProduct}
                 hint={productOptions.length ? undefined : 'Enter the scoring product name for this loan.'}
+                required
               >
                 {productOptions.length ? (
                 <select
@@ -704,6 +749,7 @@ export default function RatiosAppraisalPanel({
               sectionKey="character"
               title="C1 Character"
               description="Stability, credit history and references."
+              incomplete={isAppraisalSectionIncomplete('character', missingSet)}
             >
               <AmountInput
                 label={FIELD_LABELS.residenceMonths}
@@ -764,7 +810,12 @@ export default function RatiosAppraisalPanel({
               />
             </Section>
 
-            <Section sectionKey="capital" title="C2 Capital" description="Balances in RWF.">
+            <Section
+              sectionKey="capital"
+              title="C2 Capital"
+              description="Balances in RWF."
+              incomplete={isAppraisalSectionIncomplete('capital', missingSet)}
+            >
               {AMOUNT_GROUPS.assets.map((key) => (
                 <AmountInput
                   key={`assets.${key}`}
@@ -793,6 +844,7 @@ export default function RatiosAppraisalPanel({
               sectionKey="capacity"
               title="C3 Capacity to pay"
               description="Monthly amounts in RWF."
+              incomplete={isAppraisalSectionIncomplete('capacity', missingSet)}
             >
               {AMOUNT_GROUPS.income.map((key) => (
                 <AmountInput
@@ -907,6 +959,7 @@ export default function RatiosAppraisalPanel({
               sectionKey="conditions"
               title="C4 Conditions"
               description="Sales, cash flow and market are needed only for a business loan or when business profit is over 30% of income."
+              incomplete={isAppraisalSectionIncomplete('conditions', missingSet)}
             >
               <EnumSelect
                 name="incomeStability"
@@ -928,6 +981,7 @@ export default function RatiosAppraisalPanel({
               sectionKey="collateral"
               title="C5 Collateral"
               description="Collateral value is the sum of forced-sale values on accepted collateral assessments (computed by the server). C5 is not part of the total score."
+              incomplete={isAppraisalSectionIncomplete('collateral', missingSet)}
             >
               <EnumSelect
                 name="securityRequired"
@@ -1027,6 +1081,8 @@ export default function RatiosAppraisalPanel({
                   </SecondaryButton>
                 ) : null}
               </div>
+              <LocalActionFeedback action="saveEvaluate" feedback={actionFeedback} />
+              <LocalActionFeedback action="evaluate" feedback={actionFeedback} />
             </Card>
           ) : null}
         </form>

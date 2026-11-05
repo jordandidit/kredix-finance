@@ -78,6 +78,7 @@ const rw = {
   edit: 'Hindura',
   optional: 'Ntibisabwa',
   required: 'Bisabwa',
+  requiredFieldsHint: 'Imirima ifite * niyo isabwa kugira ngo ukomeze.',
   yes: 'Yego',
   no: 'Oya',
   notApplicable: 'Ntibikenewe',

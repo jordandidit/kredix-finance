@@ -40,12 +40,16 @@ export default function GuarantorStep({ t }) {
             <FormInput name="guarantor.employerName" label={t('fields.employerOrBusiness')} optionalLabel={t('optional')} />
             <FormInput name="guarantor.relationship" label={t('fields.relationship')} required />
           </div>
-          <AddressFields prefix="guarantor" t={t} />
+          <AddressFields prefix="guarantor" t={t} required={false} />
           <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
             <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('guarantorDeclaration')}</p>
             <p className="mt-3 text-[13px] leading-relaxed text-[#68736C]">{t('guarantorNote')}</p>
             <div className="mt-4">
-              <CheckboxField name="guarantor.declarationAck" label={t('fields.guarantorDeclarationAck')} />
+              <CheckboxField
+                name="guarantor.declarationAck"
+                label={t('fields.guarantorDeclarationAck')}
+                required
+              />
             </div>
           </div>
         </div>

@@ -12,6 +12,7 @@ import { borrowerFullName, borrowerLabel } from '../../../utils/borrower'
 import { formatDateTime } from '../../../utils/money'
 import { productLabel, productTypeOf } from '../../../utils/displayLabels'
 import { Alert, LoadingScreen, PrimaryButton, SecondaryButton } from '../../portal/ui'
+import { LocalActionFeedback } from './ActionFeedback'
 import CreditScoreBoard from './CreditScoreBoard'
 import RatiosAppraisalPanel from './RatiosAppraisalPanel'
 import RatiosResult from './RatiosResult'
@@ -111,9 +112,13 @@ export default function CreditScoringStudio({
   const openAppraisalFacts = (fieldPath) => {
     const path = fieldPath ? String(fieldPath).trim() : ''
     setShowInputs(true)
-    setJumpToField(path || null)
+    // Re-trigger jump even when the same field is clicked twice.
+    setJumpToField(null)
     window.requestAnimationFrame(() => {
-      inputsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setJumpToField(path || null)
+      if (!path) {
+        inputsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
     })
   }
 
@@ -329,7 +334,6 @@ export default function CreditScoringStudio({
         </div>
       ) : null}
 
-      {banner ? <Alert tone={banner.tone}>{banner.message}</Alert> : null}
       {lockMessage ? <Alert tone="warning">{lockMessage}</Alert> : null}
 
       {latest ? (
@@ -348,21 +352,36 @@ export default function CreditScoringStudio({
             Kredix pre-fills what it can from the application, then runs the 5 Cs analysis when you ask for it.
           </p>
           {editable ? (
-            <PrimaryButton className="mt-5" disabled={Boolean(busy)} onClick={runAutomated}>
-              {busy === 'run' ? 'Running analysis…' : 'Run automated analysis'}
-            </PrimaryButton>
+            <div className="mt-5">
+              <PrimaryButton disabled={Boolean(busy)} onClick={runAutomated}>
+                {busy === 'run' ? 'Running analysis…' : 'Run automated analysis'}
+              </PrimaryButton>
+              <LocalActionFeedback
+                className="mx-auto mt-3 max-w-[520px] text-left"
+                action="run"
+                feedback={
+                  banner ? { action: 'run', tone: banner.tone, text: banner.message } : null
+                }
+              />
+            </div>
           ) : null}
         </div>
       )}
 
       {editable && latest ? (
-        <div className="flex flex-wrap gap-2">
-          <PrimaryButton disabled={Boolean(busy)} onClick={runAutomated}>
-            {busy === 'run' ? 'Running…' : 'Run analysis again'}
-          </PrimaryButton>
-          <SecondaryButton onClick={() => (showInputs ? setShowInputs(false) : openAppraisalFacts())}>
-            {showInputs ? 'Hide appraisal facts' : 'Review appraisal facts'}
-          </SecondaryButton>
+        <div>
+          <div className="flex flex-wrap gap-2">
+            <PrimaryButton disabled={Boolean(busy)} onClick={runAutomated}>
+              {busy === 'run' ? 'Running…' : 'Run analysis again'}
+            </PrimaryButton>
+            <SecondaryButton onClick={() => (showInputs ? setShowInputs(false) : openAppraisalFacts())}>
+              {showInputs ? 'Hide appraisal facts' : 'Review appraisal facts'}
+            </SecondaryButton>
+          </div>
+          <LocalActionFeedback
+            action="run"
+            feedback={banner ? { action: 'run', tone: banner.tone, text: banner.message } : null}
+          />
         </div>
       ) : null}
 

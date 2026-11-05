@@ -90,7 +90,12 @@ export default function FinancingRequestStep({ t }) {
             options={REPAYMENT_MODES.map((value) => ({ value, label: t(`options.${value}`) }))}
           />
           <div className="rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
-            <p className="text-[14px] font-medium text-[#1A2420]">{t('fields.disbursementMethod')}</p>
+            <p className="text-[14px] font-medium text-[#1A2420]">
+              {t('fields.disbursementMethod')}
+              <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+                *
+              </span>
+            </p>
             <p className="mt-1 text-[13px] text-[#68736C]">{t('hints.bankTransferOnly')}</p>
             <p className="mt-2 text-[14.5px] font-semibold text-[#0F6B4F]">{t('options.bank')}</p>
           </div>

@@ -23,19 +23,38 @@ import {
   textareaClass,
 } from '../components/portal/ui'
 
+/** Hide null/empty/invite-placeholder values from profile display for all roles. */
+function profileValue(value) {
+  if (value == null) return null
+  const text = String(value).trim()
+  if (!text || text === '—' || text === '-') return null
+  if (text.startsWith('INVITE_')) return null
+  return text
+}
+
 function formFromUser(user) {
   return {
-    firstname: user?.firstname || '',
-    lastname: user?.lastname || '',
-    email: user?.email || '',
-    phoneNumber: user?.phoneNumber || '',
-    tinNumber: user?.tinNumber || '',
-    gender: user?.gender || '',
-    province: user?.province || '',
-    district: user?.district || '',
-    sector: user?.sector || '',
-    locationDescription: user?.locationDescription || '',
+    firstname: profileValue(user?.firstname) || '',
+    lastname: profileValue(user?.lastname) || '',
+    email: profileValue(user?.email) || '',
+    phoneNumber: profileValue(user?.phoneNumber) || '',
+    tinNumber: profileValue(user?.tinNumber) || '',
+    gender: profileValue(user?.gender) || '',
+    province: profileValue(user?.province) || '',
+    district: profileValue(user?.district) || '',
+    sector: profileValue(user?.sector) || '',
+    locationDescription: profileValue(user?.locationDescription) || '',
   }
+}
+
+function profileRows(entries) {
+  return entries
+    .map(([label, value, wide]) => {
+      const display = profileValue(value)
+      if (display == null) return null
+      return { label, value: display, wide: Boolean(wide) }
+    })
+    .filter(Boolean)
 }
 
 export default function Profile() {
@@ -276,22 +295,18 @@ export default function Profile() {
           ) : (
             <div className="mt-5">
               <DefinitionList
-                items={[
-                  { label: 'First name', value: user.firstname || '—' },
-                  { label: 'Last name', value: user.lastname || '—' },
-                  { label: 'Email', value: user.email || '—' },
-                  { label: 'Phone', value: user.phoneNumber || '—' },
-                  { label: 'TIN', value: user.tinNumber || '—' },
-                  { label: 'Gender', value: user.gender || '—' },
-                  { label: 'Province', value: provinceLabel(user.province) || user.province || '—' },
-                  { label: 'District', value: user.district || '—' },
-                  { label: 'Sector', value: user.sector || '—' },
-                  {
-                    label: 'Location',
-                    value: user.locationDescription || '—',
-                    wide: true,
-                  },
-                ]}
+                items={profileRows([
+                  ['First name', user.firstname],
+                  ['Last name', user.lastname],
+                  ['Email', user.email],
+                  ['Phone', user.phoneNumber],
+                  ['TIN', user.tinNumber],
+                  ['Gender', user.gender],
+                  ['Province', provinceLabel(user.province) || user.province],
+                  ['District', user.district],
+                  ['Sector', user.sector],
+                  ['Location', user.locationDescription, true],
+                ])}
               />
             </div>
           )}
@@ -302,16 +317,16 @@ export default function Profile() {
             <h2 className="text-[17px] font-semibold tracking-[-0.03em]">Account</h2>
             <div className="mt-5">
               <DefinitionList
-                items={[
-                  { label: 'Username', value: user.username || '—' },
-                  { label: 'Account status', value: user.accountStatus || '—' },
-                  { label: 'Roles', value: roles },
-                  {
-                    label: 'Identity',
-                    value: user.kycVerified ? 'Verified' : 'Not verified',
-                  },
-                  { label: 'User id', value: user.id || user.userId || '—', wide: true },
-                ]}
+                items={profileRows([
+                  ['Username', user.username],
+                  ['Account status', user.accountStatus],
+                  ['Roles', roles],
+                  [
+                    'Identity',
+                    user.kycVerified == null ? null : user.kycVerified ? 'Verified' : 'Not verified',
+                  ],
+                  ['User id', user.id || user.userId, true],
+                ])}
               />
             </div>
             <div className="mt-5 flex flex-wrap gap-3">

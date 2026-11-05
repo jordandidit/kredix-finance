@@ -170,7 +170,7 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
           <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('declaration')}</p>
         </div>
         <div className="mt-5 space-y-4">
-          <CheckboxField name="declaration.acknowledged" label={t('fields.declarationAck')} />
+          <CheckboxField name="declaration.acknowledged" label={t('fields.declarationAck')} required />
           <div className="grid gap-4 md:grid-cols-2">
             <FormInput name="declaration.signedName" label={t('fields.signedName')} required />
             <FormInput name="declaration.signedDate" label={t('fields.signedDate')} type="date" required />

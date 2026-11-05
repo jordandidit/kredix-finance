@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import {
   humanizeIdentifier,
   isUncertainMutationError,
@@ -24,8 +24,6 @@ import {
   canUpdateConditions,
   canUploadStaffLoanDocument,
   canViewAllLoans,
-  isLoanOfficer,
-  isManagingDirector,
 } from '../../auth/roles'
 import { getRatiosAppraisal } from '../../services/ratiosService'
 import {
@@ -33,7 +31,9 @@ import {
   isResultStale,
   RECOMMENDATION_LABELS,
 } from '../../components/staff/review/ratiosForm'
-import { REPAYMENT_FREQUENCY_LABELS, REPAYABLE_STATUSES } from '../../constants/lending'
+import { getDecisionWorkspace } from '../../utils/decisionWorkspace'
+import StaffDecisionWorkspace from '../../components/staff/review/decision/StaffDecisionWorkspace'
+import { REPAYABLE_STATUSES } from '../../constants/lending'
 import {
   approveLoan,
   confirmGuaranteeExecution,
@@ -86,20 +86,15 @@ import {
   inputClass,
   textareaClass,
 } from '../../components/portal/ui'
+import { ActionFeedback, ActionFeedbackProvider } from '../../components/staff/review/ActionFeedback'
 import ApplicationReadinessPanel from '../../components/staff/review/ApplicationReadinessPanel'
-import {
-  ApprovalAuthorityPanel,
-  BackendReadinessBanner,
-  CONDITION_TYPE_OPTIONS,
-  ConditionsPanel,
-  GovernanceDecisionsPanel,
-} from '../../components/staff/review/ApiContractPanels'
+import { BackendReadinessBanner } from '../../components/staff/review/ApiContractPanels'
 import DocumentsSection from '../../components/staff/review/DocumentsSection'
 import InformationRequestsPanel from '../../components/staff/review/InformationRequestsPanel'
 import FinancialAssessmentSection from '../../components/staff/review/FinancialAssessmentSection'
-import OfferEvidenceSection from '../../components/staff/review/OfferEvidenceSection'
 import ApplicationHero from '../../components/staff/review/ApplicationHero'
 import OverviewSection from '../../components/staff/review/OverviewSection'
+import { buildOfficerAttentionItems } from '../../utils/officerAttention'
 import PreDisbursementChecklist, {
   buildPreDisbursementChecklist,
 } from '../../components/staff/review/PreDisbursementChecklist'
@@ -109,10 +104,7 @@ import StaffKycStatusCard from '../../components/staff/review/StaffKycStatusCard
 import { BYPASS_KYC } from '../../constants/featureFlags'
 import UnderwritingSection from '../../components/staff/review/UnderwritingSection'
 import StaffRepaymentPanel from '../../components/staff/review/StaffRepaymentPanel'
-import CommitteeReferralCard from '../../components/staff/review/CommitteeReferralCard'
 import DecisionTimeline from '../../components/staff/review/DecisionTimeline'
-import MdDecisionBrief from '../../components/staff/review/MdDecisionBrief'
-import { approvalReviewSummary, creditDecisionLabel } from '../../components/staff/review/creditDecision'
 
 const DISBURSEMENT_WARNING =
   'Confirm that the bank transfer has already been completed before recording the loan as disbursed.'
@@ -204,10 +196,13 @@ export default function StaffApplicationDetail() {
   const [repaymentHistory, setRepaymentHistory] = useState([])
   const [scoringView, setScoringView] = useState(null)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [actionFeedback, setActionFeedback] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [tab, setTab] = useState('overview')
+  const openTab = (nextTab, _anchor = null) => {
+    setTab(nextTab)
+  }
   const [infoNotes, setInfoNotes] = useState('')
   const [committeeNotes, setCommitteeNotes] = useState('')
   const [recommend, setRecommend] = useState({
@@ -393,23 +388,23 @@ export default function StaffApplicationDetail() {
 
   const run = async (label, action, successMessage) => {
     setBusy(label)
-    setError('')
-    setMessage('')
+    setActionFeedback(null)
     try {
       await action()
       await load()
-      if (successMessage) setMessage(successMessage)
+      if (successMessage) {
+        setActionFeedback({ action: label, tone: 'success', text: successMessage })
+      }
       return true
     } catch (err) {
+      const text = userMessageFromError(err)
+      setActionFeedback({ action: label, tone: 'error', text })
       if (isUncertainMutationError(err)) {
-        setError(userMessageFromError(err))
         try {
           await load()
         } catch {
           /* reconcile best-effort */
         }
-      } else {
-        setError(userMessageFromError(err))
       }
       return false
     } finally {
@@ -458,9 +453,6 @@ export default function StaffApplicationDetail() {
   const scoringCompleted = Boolean(latestScoring?.result)
   const scoringStale = scoringCompleted ? isResultStale(scoringView, latestScoring) : false
   const hasActiveRecommendation = Boolean(loan.currentRecommendation || creditReview) && !staleRecommendation
-  const showCommitteeOnReview = canReferToCommittee(user) || isManagingDirector(user)
-  const hideCommitteeForLoanOfficer = isLoanOfficer(user) && !canReferToCommittee(user)
-  const mdUser = isManagingDirector(user) || canApprove(user)
   const scoringSummaryText = scoringCompleted
     ? [
         latestScoring.result.gradeLabel ||
@@ -476,6 +468,29 @@ export default function StaffApplicationDetail() {
         .filter(Boolean)
         .join(' · ')
     : null
+  const decisionWorkspace = getDecisionWorkspace({
+    loan,
+    user,
+    creditReview,
+    committeeReferral,
+    governanceDecisions,
+    approvalAuthority,
+  })
+  const attentionItems = buildOfficerAttentionItems({
+    loan,
+    assessment,
+    documents,
+    scoringView,
+    collateralAssessments,
+    guarantorAssessments,
+    creditReview,
+    scoringHref,
+    canRecordCrb: canRecordCrb(user),
+    canPatchDocuments: canPatchDocuments(user),
+    canAppraiseSecurity: canAppraiseSecurity(user),
+    canRecommend: canRecommend(user),
+    canUploadDocuments: canUploadStaffLoanDocument(user),
+  })
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -483,7 +498,7 @@ export default function StaffApplicationDetail() {
     { id: 'security', label: 'Security' },
     { id: 'documents', label: 'Documents', badge: documents.length || undefined },
     { id: 'review', label: 'Review' },
-    { id: 'decision', label: 'Decision' },
+    ...(decisionWorkspace.showTab ? [{ id: 'decision', label: 'Decision' }] : []),
     ...(showDisbursementTab ? [{ id: 'disbursement', label: 'Disbursement' }] : []),
     ...(showRepaymentTab ? [{ id: 'repayments', label: 'Repayments' }] : []),
   ]
@@ -491,6 +506,7 @@ export default function StaffApplicationDetail() {
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'overview'
 
   return (
+    <ActionFeedbackProvider feedback={actionFeedback}>
     <div>
       <ApplicationHero
         loan={loan}
@@ -498,21 +514,17 @@ export default function StaffApplicationDetail() {
         assessment={assessment}
         scoringHref={scoringHref}
         canRecommend={canRecommend(user)}
-        onOpenTab={setTab}
+        onOpenTab={openTab}
+        attentionItems={attentionItems}
       />
       {error ? (
         <div className="mb-4">
           <Alert>{error}</Alert>
         </div>
       ) : null}
-      {message ? (
-        <div className="mb-4">
-          <Alert tone="success">{message}</Alert>
-        </div>
-      ) : null}
 
       <div className="mb-5">
-        <ReviewTabs tabs={tabs} activeId={activeTab} onChange={setTab} />
+        <ReviewTabs tabs={tabs} activeId={activeTab} onChange={openTab} />
       </div>
 
       {activeTab === 'overview' ? (
@@ -523,6 +535,7 @@ export default function StaffApplicationDetail() {
       ) : null}
       {activeTab === 'financial' ? (
         <div className="space-y-4">
+          <div id="officer-financial" className="scroll-mt-24 space-y-4">
           <FinancialAssessmentSection
             loan={loan}
             assessment={assessment}
@@ -532,6 +545,7 @@ export default function StaffApplicationDetail() {
               run('crb', () => updateAdminLoanCrb(loanId, payload), 'CRB check result saved.')
             }
           />
+          </div>
           <UnderwritingSection underwriting={underwriting} />
         </div>
       ) : null}
@@ -577,8 +591,7 @@ export default function StaffApplicationDetail() {
             const list = Array.isArray(docs) ? docs.filter((doc) => doc?.id) : []
             if (!list.length) return false
             setBusy('doc-bulk')
-            setError('')
-            setMessage('')
+            setActionFeedback(null)
             try {
               const results = await Promise.allSettled(
                 list.map((doc) => updateDocumentStatus(loanId, doc.id, { status: 'VERIFIED' })),
@@ -587,19 +600,33 @@ export default function StaffApplicationDetail() {
               const verifiedCount = list.length - failed.length
               await load()
               if (verifiedCount === 0) {
-                setError(userMessageFromError(failed[0]?.reason, 'Could not verify the selected documents.'))
+                setActionFeedback({
+                  action: 'doc-bulk',
+                  tone: 'error',
+                  text: userMessageFromError(failed[0]?.reason, 'Could not verify the selected documents.'),
+                })
                 return false
               }
               if (failed.length) {
-                setError(
-                  `${verifiedCount} verified, ${failed.length} failed. Select the remaining unverified files and try again.`,
-                )
+                setActionFeedback({
+                  action: 'doc-bulk',
+                  tone: 'warning',
+                  text: `${verifiedCount} verified, ${failed.length} failed. Select the remaining unverified files and try again.`,
+                })
                 return false
               }
-              setMessage(verifiedCount === 1 ? 'Document verified.' : `${verifiedCount} documents verified.`)
+              setActionFeedback({
+                action: 'doc-bulk',
+                tone: 'success',
+                text: verifiedCount === 1 ? 'Document verified.' : `${verifiedCount} documents verified.`,
+              })
               return true
             } catch (err) {
-              setError(userMessageFromError(err, 'Could not verify the selected documents.'))
+              setActionFeedback({
+                action: 'doc-bulk',
+                tone: 'error',
+                text: userMessageFromError(err, 'Could not verify the selected documents.'),
+              })
               try {
                 await load()
               } catch {
@@ -678,12 +705,13 @@ export default function StaffApplicationDetail() {
               <p className="mt-1 text-[13px] text-[#68736C]">
                 Notes-only message to the borrower. Prefer the structured request panel above.
               </p>
-              <Field label="Message to borrower">
+              <Field label="Message to borrower" required>
                 <textarea
                   className={`${textareaClass} mt-2`}
                   rows={3}
                   value={infoNotes}
                   onChange={(event) => setInfoNotes(event.target.value)}
+                  required
                 />
               </Field>
               <PrimaryButton
@@ -695,213 +723,20 @@ export default function StaffApplicationDetail() {
               >
                 {busy === 'info' ? 'Sending…' : 'Request information (legacy)'}
               </PrimaryButton>
+              <ActionFeedback action="info" />
             </Card>
           ) : null}
 
-          {pending && canRecommend(user) ? (
+          {pending && canRecommend(user) && decisionWorkspace.showTab ? (
             <Card>
               <h2 className="text-[16px] font-semibold">Credit recommendation</h2>
               <p className="mt-1 text-[13.5px] text-[#68736C]">
-                A recommendation is not a decision. The loan stays Pending until the committee approves or
-                rejects.
+                Submit or view your recommendation on the Decision tab — one place for the current
+                decision action.
               </p>
-              {hasActiveRecommendation ? (
-                <div className="mt-4 space-y-3">
-                  <Alert tone="success">
-                    Recommendation submitted
-                    {creditReview?.createdAt ? ` · ${formatDateTime(creditReview.createdAt)}` : ''}
-                    {creditReview?.createdByName || creditReview?.officerName
-                      ? ` · ${creditReview.createdByName || creditReview.officerName}`
-                      : ''}
-                  </Alert>
-                  <DefinitionList
-                    items={[
-                      {
-                        label: 'Outcome',
-                        value:
-                          humanizeIdentifier(
-                            typeof loan.currentRecommendation === 'string'
-                              ? loan.currentRecommendation
-                              : loan.currentRecommendation?.recommendation ||
-                                  loan.currentRecommendation?.decision ||
-                                  creditReview?.recommendation ||
-                                  creditReview?.decision,
-                          ) || 'Recorded',
-                      },
-                      {
-                        label: 'Recommended amount',
-                        value:
-                          creditReview?.recommendedAmount != null
-                            ? formatMoney(creditReview.recommendedAmount, loan.currency || 'RWF')
-                            : null,
-                      },
-                      {
-                        label: 'Notes',
-                        value: creditReview?.notes || loan.currentRecommendation?.notes || null,
-                        wide: true,
-                      },
-                    ]}
-                  />
-                  <p className="text-[13px] text-[#68736C]">
-                    This recommendation is read-only. Re-open only if it becomes stale after an information
-                    request.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {staleRecommendation ? (
-                    <div className="mt-3">
-                      <Alert tone="warning">
-                        The earlier recommendation is stale after an information request. Recommend again
-                        before the file can move to committee.
-                      </Alert>
-                    </div>
-                  ) : null}
-                  {!scoringCompleted || scoringStale ? (
-                    <div className="mt-3">
-                      <Alert tone="warning">
-                        Credit scoring must be completed
-                        {scoringStale ? ' again (inputs changed)' : ''} before submitting a recommendation.
-                        {scoringHref ? (
-                          <div className="mt-3">
-                            <Link to={scoringHref}>
-                              <PrimaryButton type="button">Run credit scoring</PrimaryButton>
-                            </Link>
-                          </div>
-                        ) : null}
-                      </Alert>
-                    </div>
-                  ) : null}
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <Field label="Recommendation">
-                      <select
-                        className={inputClass}
-                        value={recommend.recommendation}
-                        disabled={!scoringCompleted || scoringStale}
-                        onChange={(event) =>
-                          setRecommend((current) => ({ ...current, recommendation: event.target.value }))
-                        }
-                      >
-                        <option value="RECOMMEND_APPROVAL">Recommend approval</option>
-                        <option value="RECOMMEND_DECLINE">Recommend decline</option>
-                      </select>
-                    </Field>
-                    <Field label="Notes">
-                      <input
-                        className={inputClass}
-                        value={recommend.notes}
-                        disabled={!scoringCompleted || scoringStale}
-                        onChange={(event) =>
-                          setRecommend((current) => ({ ...current, notes: event.target.value }))
-                        }
-                      />
-                    </Field>
-                    {recommend.recommendation === 'RECOMMEND_APPROVAL' ? (
-                      <>
-                        <Field label="Recommended amount">
-                          <input
-                            className={inputClass}
-                            type="number"
-                            value={recommend.recommendedAmount}
-                            disabled={!scoringCompleted || scoringStale}
-                            onChange={(event) =>
-                              setRecommend((current) => ({
-                                ...current,
-                                recommendedAmount: event.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <Field label="Recommended interest rate (% per month)">
-                          <input
-                            className={inputClass}
-                            type="number"
-                            step="0.01"
-                            value={recommend.recommendedInterestRate}
-                            disabled={!scoringCompleted || scoringStale}
-                            onChange={(event) =>
-                              setRecommend((current) => ({
-                                ...current,
-                                recommendedInterestRate: event.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <Field label="Tenure (months)">
-                          <input
-                            className={inputClass}
-                            type="number"
-                            value={recommend.recommendedTenureMonths}
-                            disabled={!scoringCompleted || scoringStale}
-                            onChange={(event) =>
-                              setRecommend((current) => ({
-                                ...current,
-                                recommendedTenureMonths: event.target.value,
-                              }))
-                            }
-                          />
-                        </Field>
-                        <Field label="Frequency">
-                          <select
-                            className={inputClass}
-                            value={recommend.recommendedRepaymentFrequency}
-                            disabled={!scoringCompleted || scoringStale}
-                            onChange={(event) =>
-                              setRecommend((current) => ({
-                                ...current,
-                                recommendedRepaymentFrequency: event.target.value,
-                              }))
-                            }
-                          >
-                            {Object.entries(REPAYMENT_FREQUENCY_LABELS).map(([value, label]) => (
-                              <option key={value} value={value}>
-                                {label}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                      </>
-                    ) : null}
-                  </div>
-                  <PrimaryButton
-                    className="mt-4"
-                    disabled={Boolean(busy) || !scoringCompleted || scoringStale}
-                    onClick={() => {
-                      if (!scoringCompleted || scoringStale) {
-                        setError('Credit scoring must be completed before submitting a recommendation.')
-                        return
-                      }
-                      run(
-                        'recommend',
-                        () =>
-                          recommendLoan(loanId, {
-                            recommendation: recommend.recommendation,
-                            notes: recommend.notes,
-                            recommendedAmount:
-                              recommend.recommendation === 'RECOMMEND_APPROVAL'
-                                ? Number(recommend.recommendedAmount)
-                                : undefined,
-                            recommendedInterestRate:
-                              recommend.recommendation === 'RECOMMEND_APPROVAL'
-                                ? Number(recommend.recommendedInterestRate)
-                                : undefined,
-                            recommendedTenureMonths:
-                              recommend.recommendation === 'RECOMMEND_APPROVAL'
-                                ? Number(recommend.recommendedTenureMonths)
-                                : undefined,
-                            recommendedRepaymentFrequency:
-                              recommend.recommendation === 'RECOMMEND_APPROVAL'
-                                ? recommend.recommendedRepaymentFrequency
-                                : undefined,
-                          }),
-                        'Recommendation saved.',
-                      )
-                    }}
-                  >
-                    {busy === 'recommend' ? 'Saving…' : 'Submit recommendation'}
-                  </PrimaryButton>
-                </>
-              )}
+              <PrimaryButton className="mt-4" type="button" onClick={() => setTab('decision')}>
+                Open Decision tab
+              </PrimaryButton>
             </Card>
           ) : null}
 
@@ -937,493 +772,149 @@ export default function StaffApplicationDetail() {
               </p>
             ) : null}
           </Card>
-
-          {showCommitteeOnReview && !hideCommitteeForLoanOfficer ? (
-            <CommitteeReferralCard
-              committeeReferral={committeeReferral}
-              creditReview={creditReview}
-              canRefer={canReferToCommittee(user)}
-              pending={pending}
-              notes={committeeNotes}
-              onNotesChange={setCommitteeNotes}
-              busy={busy}
-              onRefer={() =>
-                run(
-                  'committee',
-                  async () => {
-                    await referLoanToCommittee(loanId, {
-                      reviewId: creditReview.id,
-                      notes: committeeNotes.trim() || undefined,
-                    })
-                    setCommitteeReferral(await getCommitteeReferral(loanId))
-                  },
-                  'Referred to committee.',
-                )
-              }
-            />
-          ) : null}
         </div>
       ) : null}
 
-      {activeTab === 'decision' ? (
-        <div className="space-y-4">
-          {mdUser ? (
-            <MdDecisionBrief
-              loan={loan}
-              assessment={assessment}
-              documents={documents}
-              creditReview={creditReview}
-              committeeReferral={committeeReferral}
-              scoringHref={scoringHref}
-              scoringSummary={scoringSummaryText}
-              onGoApprove={canApprove(user) ? () => {
-                document.getElementById('md-approve-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              } : null}
-              onGoReject={canReject(user) ? () => {
-                document.getElementById('md-approve-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              } : null}
-            />
-          ) : null}
-          {pending && !mdUser ? (
-            <ApplicationReadinessPanel loan={loan} assessment={assessment} documents={documents} />
-          ) : null}
-          {!hideCommitteeForLoanOfficer ? (
-            <CommitteeReferralCard
-              committeeReferral={committeeReferral}
-              creditReview={creditReview}
-              canRefer={canReferToCommittee(user)}
-              pending={pending}
-              notes={committeeNotes}
-              onNotesChange={setCommitteeNotes}
-              busy={busy}
-              onRefer={() =>
-                run(
-                  'committee',
-                  async () => {
-                    await referLoanToCommittee(loanId, {
-                      reviewId: creditReview.id,
-                      notes: committeeNotes.trim() || undefined,
-                    })
-                    setCommitteeReferral(await getCommitteeReferral(loanId))
-                  },
-                  'Referred to committee.',
-                )
-              }
-            />
-          ) : null}
-          <ConditionsPanel
-            conditions={conditions}
-            documents={documents}
-            canCreate={canCreateConditions(user)}
-            canUpdate={canUpdateConditions(user)}
-            canWaive={canUpdateConditions(user)}
-            canConfirmGuarantee={canConfirmGuarantee(user)}
-            busy={busy}
-            onCreate={(payload) =>
-              run('condition', () => createLoanCondition(loanId, payload), 'Condition created.')
+      {activeTab === 'decision' && decisionWorkspace.showTab ? (
+        <div id="officer-decision-action" className="scroll-mt-24">
+        <StaffDecisionWorkspace
+          user={user}
+          loan={loan}
+          loanId={loanId}
+          documents={documents}
+          assessment={assessment}
+          reviews={reviews}
+          creditReview={creditReview}
+          committeeReferral={committeeReferral}
+          governanceDecisions={governanceDecisions}
+          approvalAuthority={approvalAuthority}
+          conditions={conditions}
+          agreement={agreement}
+          keyFacts={keyFacts}
+          scoringSummary={scoringSummaryText}
+          scoringHref={scoringHref}
+          scoringCompleted={scoringCompleted}
+          scoringStale={scoringStale}
+          hasActiveRecommendation={hasActiveRecommendation}
+          staleRecommendation={staleRecommendation}
+          recommend={recommend}
+          setRecommend={setRecommend}
+          approve={approve}
+          setApprove={setApprove}
+          rejectNotes={rejectNotes}
+          setRejectNotes={setRejectNotes}
+          committeeNotes={committeeNotes}
+          setCommitteeNotes={setCommitteeNotes}
+          busy={busy}
+          lockApproveTerms={lockApproveTerms}
+          canCreateConditions={canCreateConditions(user)}
+          canUpdateConditions={canUpdateConditions(user)}
+          canConfirmGuarantee={canConfirmGuarantee(user)}
+          canRecordGovernance={canRecordGovernance(user)}
+          canApproveLoan={canApprove(user)}
+          canRejectLoan={canReject(user)}
+          canRefer={canReferToCommittee(user)}
+          onOpenDisbursement={() => setTab('disbursement')}
+          onRecommend={() => {
+            if (!scoringCompleted || scoringStale) {
+              setActionFeedback({
+                action: 'recommend',
+                tone: 'error',
+                text: 'Credit scoring must be completed before submitting a recommendation.',
+              })
+              return
             }
-            onUpdate={(conditionId, payload) =>
-              run(
-                'condition-update',
-                () => updateLoanCondition(loanId, conditionId, payload),
-                'Condition updated.',
-              )
-            }
-            onConfirmGuarantee={(conditionId, payload) =>
-              run(
-                `guarantee-${conditionId}`,
-                () => confirmGuaranteeExecution(loanId, conditionId, payload),
-                'Guarantee execution confirmed.',
-              )
-            }
-          />
-          <ApprovalAuthorityPanel authority={approvalAuthority} />
-          <GovernanceDecisionsPanel
-            decisions={governanceDecisions}
-            documents={documents}
-            canCreate={canRecordGovernance(user)}
-            busy={busy}
-            onCreate={(payload) =>
-              run(
-                'governance',
-                () => createGovernanceDecision(loanId, payload),
-                'Governance evidence recorded. Loan remains PENDING until final approval.',
-              )
-            }
-          />
-
-          {pending && (canApprove(user) || canReject(user)) ? (
-            <div id="md-approve-panel" className="grid scroll-mt-24 gap-4 lg:grid-cols-2">
-              {canApprove(user) ? (
-                <Card>
-                  <h2 className="text-[16px] font-semibold">Final approve</h2>
-                  <p className="mt-1 text-[13.5px] text-[#68736C]">
-                    Issues an offer to the borrower. Amount, rate, tenure and frequency must match the
-                    committee recommendation. Rate is percent per month (3.0 = 3% / month).
-                  </p>
-                  {lockApproveTerms ? (
-                    <div className="mt-3">
-                      <Alert tone="info">
-                        Amount, rate, tenure and frequency are filled from the referral and are read-only.
-                        Changing terms needs a new referral and new committee evidence.
-                      </Alert>
-                    </div>
-                  ) : null}
-                  {assessment?.outcome === 'MORE_INFORMATION_REQUIRED' ? (
-                    <div className="mt-3">
-                      <Alert tone="warning">
-                        Assessment still needs more information before an offer can be issued.
-                      </Alert>
-                    </div>
-                  ) : null}
-                  {approvalAuthority && approvalAuthority.canCurrentActorApprove === false ? (
-                    <div className="mt-3">
-                      <Alert tone="warning">
-                        {humanizeIdentifier(approvalAuthority.reason) || 'You cannot approve this file yet.'}
-                        {approvalAuthority.requiredAuthority
-                          ? ` Required level: ${humanizeIdentifier(approvalAuthority.requiredAuthority)}.`
-                          : ''}
-                      </Alert>
-                    </div>
-                  ) : null}
-                  <div className="mt-4 grid gap-3">
-                    <Field label="Decision">
-                      <select
-                        className={inputClass}
-                        value={approve.decision}
-                        onChange={(event) =>
-                          setApprove((current) => ({ ...current, decision: event.target.value }))
-                        }
-                      >
-                        <option value="APPROVED">Approved</option>
-                        <option value="APPROVED_WITH_CONDITIONS">Approved with conditions</option>
-                      </select>
-                    </Field>
-                    <Field label="Approved amount">
-                      <input
-                        className={inputClass}
-                        type="number"
-                        readOnly={lockApproveTerms}
-                        value={approve.approvedAmount}
-                        onChange={(event) =>
-                          setApprove((current) => ({ ...current, approvedAmount: event.target.value }))
-                        }
-                      />
-                    </Field>
-                    <Field label="Interest rate (% per month)">
-                      <input
-                        className={inputClass}
-                        type="number"
-                        step="0.01"
-                        readOnly={lockApproveTerms}
-                        value={approve.interestRate}
-                        onChange={(event) =>
-                          setApprove((current) => ({ ...current, interestRate: event.target.value }))
-                        }
-                      />
-                    </Field>
-                    <Field label="Tenure (months)">
-                      <input
-                        className={inputClass}
-                        type="number"
-                        readOnly={lockApproveTerms}
-                        value={approve.tenureMonths}
-                        onChange={(event) =>
-                          setApprove((current) => ({ ...current, tenureMonths: event.target.value }))
-                        }
-                      />
-                    </Field>
-                    <Field label="Frequency">
-                      <select
-                        className={inputClass}
-                        value={approve.repaymentFrequency}
-                        disabled={lockApproveTerms}
-                        onChange={(event) =>
-                          setApprove((current) => ({ ...current, repaymentFrequency: event.target.value }))
-                        }
-                      >
-                        {Object.entries(REPAYMENT_FREQUENCY_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    <Field label="Notes">
-                      <textarea
-                        className={textareaClass}
-                        rows={3}
-                        value={approve.notes}
-                        onChange={(event) => setApprove((current) => ({ ...current, notes: event.target.value }))}
-                      />
-                    </Field>
-                    <Field label="Governance decision reference (optional)">
-                      <input
-                        className={inputClass}
-                        value={approve.governanceDecisionReference}
-                        onChange={(event) =>
-                          setApprove((current) => ({
-                            ...current,
-                            governanceDecisionReference: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field label="Governance meeting reference (optional)">
-                      <input
-                        className={inputClass}
-                        value={approve.governanceMeetingReference}
-                        onChange={(event) =>
-                          setApprove((current) => ({
-                            ...current,
-                            governanceMeetingReference: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Field label="Governance decision date (optional)">
-                      <input
-                        className={inputClass}
-                        type="date"
-                        value={approve.governanceDecisionDate}
-                        onChange={(event) =>
-                          setApprove((current) => ({
-                            ...current,
-                            governanceDecisionDate: event.target.value,
-                          }))
-                        }
-                      />
-                    </Field>
-                    {approve.decision === 'APPROVED_WITH_CONDITIONS' ? (
-                      <div className="rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3">
-                        <p className="text-[13px] font-semibold text-[#3D4A44]">Conditions at approval</p>
-                        {approve.conditions.length ? (
-                          <ul className="mt-2 space-y-1 text-[13px]">
-                            {approve.conditions.map((item, index) => (
-                              <li key={`${item.type}-${index}`} className="flex justify-between gap-2">
-                                <span>
-                                  {item.type}: {item.description}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="text-[#8B2E2E]"
-                                  onClick={() =>
-                                    setApprove((current) => ({
-                                      ...current,
-                                      conditions: current.conditions.filter((_, i) => i !== index),
-                                    }))
-                                  }
-                                >
-                                  Remove
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="mt-2 text-[12.5px] text-[#7A5B00]">
-                            Add at least one condition for APPROVED_WITH_CONDITIONS.
-                          </p>
-                        )}
-                        <div className="mt-3 grid gap-2">
-                          <select
-                            className={inputClass}
-                            value={approve.conditionType}
-                            onChange={(event) =>
-                              setApprove((current) => ({ ...current, conditionType: event.target.value }))
-                            }
-                          >
-                            {CONDITION_TYPE_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            className={inputClass}
-                            placeholder="Condition description"
-                            value={approve.conditionDescription}
-                            onChange={(event) =>
-                              setApprove((current) => ({
-                                ...current,
-                                conditionDescription: event.target.value,
-                              }))
-                            }
-                          />
-                          <SecondaryButton
-                            type="button"
-                            disabled={!approve.conditionDescription.trim()}
-                            onClick={() =>
-                              setApprove((current) => ({
-                                ...current,
-                                conditions: [
-                                  ...current.conditions,
-                                  {
-                                    type: current.conditionType,
-                                    description: current.conditionDescription.trim(),
-                                    mandatory: true,
-                                    requiredBefore: 'BEFORE_DISBURSEMENT',
-                                  },
-                                ],
-                                conditionDescription: '',
-                              }))
-                            }
-                          >
-                            Add condition
-                          </SecondaryButton>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                  <PrimaryButton
-                    className="mt-4"
-                    disabled={
-                      Boolean(busy) ||
-                      (approve.decision === 'APPROVED_WITH_CONDITIONS' && approve.conditions.length === 0)
-                    }
-                    onClick={() =>
-                      run(
-                        'approve',
-                        () =>
-                          approveLoan(loanId, {
-                            decision: approve.decision,
-                            notes: approve.notes || undefined,
-                            approvedAmount: Number(approve.approvedAmount),
-                            interestRate: Number(approve.interestRate),
-                            tenureMonths: Number(approve.tenureMonths),
-                            repaymentFrequency: approve.repaymentFrequency,
-                            governanceDecisionReference:
-                              approve.governanceDecisionReference.trim() || undefined,
-                            governanceMeetingReference:
-                              approve.governanceMeetingReference.trim() || undefined,
-                            governanceDecisionDate: approve.governanceDecisionDate || undefined,
-                            governanceEvidenceDocumentId:
-                              approve.governanceEvidenceDocumentId.trim() || undefined,
-                            conditions:
-                              approve.decision === 'APPROVED_WITH_CONDITIONS'
-                                ? approve.conditions
-                                : [],
-                          }),
-                        'Loan offered to the borrower.',
-                      )
-                    }
-                  >
-                    {busy === 'approve' ? 'Approving…' : 'Approve and offer'}
-                  </PrimaryButton>
-                </Card>
-              ) : null}
-              {canReject(user) ? (
-                <Card>
-                  <h2 className="text-[16px] font-semibold">Final decline</h2>
-                  <Field label="Notes">
-                    <textarea
-                      className={`${textareaClass} mt-2`}
-                      rows={4}
-                      value={rejectNotes}
-                      onChange={(event) => setRejectNotes(event.target.value)}
-                    />
-                  </Field>
-                  <SecondaryButton
-                    className="mt-4"
-                    disabled={Boolean(busy) || !rejectNotes.trim()}
-                    onClick={() =>
-                      run('reject', () => rejectLoan(loanId, { notes: rejectNotes }), 'Application declined.')
-                    }
-                  >
-                    {busy === 'reject' ? 'Declining…' : 'Decline application'}
-                  </SecondaryButton>
-                </Card>
-              ) : null}
-            </div>
-          ) : (
-            <Card>
-              <h2 className="text-[16px] font-semibold">Decision</h2>
-              <p className="mt-1 text-[13px] text-[#68736C]">
-                Credit decision is separate from lifecycle status. OFFERED means approval already
-                happened; there is no APPROVED status.
-              </p>
-              <div className="mt-4">
-                <DefinitionList
-                  items={[
-                    { label: 'Credit decision', value: creditDecisionLabel(loan) },
-                    { label: 'Loan status', value: loan.status },
-                    {
-                      label: 'Requested principal',
-                      value:
-                        loan.requestedAmount != null || loan.principal
-                          ? formatMoney(
-                              loan.requestedAmount ?? loan.principal,
-                              loan.currency || 'RWF',
-                            )
-                          : 'Not provided',
-                    },
-                    {
-                      label: 'Interest rate',
-                      value: loan.interestRate != null ? `${loan.interestRate}%` : 'Not provided',
-                    },
-                    {
-                      label: 'Tenure',
-                      value: loan.tenureMonths != null ? `${loan.tenureMonths} months` : 'Not provided',
-                    },
-                    {
-                      label: 'Approved by',
-                      value: approvalReviewSummary(reviews)?.by || 'Not provided',
-                    },
-                    {
-                      label: 'Approved at',
-                      value: approvalReviewSummary(reviews)?.at
-                        ? formatDateTime(approvalReviewSummary(reviews).at)
-                        : 'Not provided',
-                    },
-                    {
-                      label: 'Decline reason',
-                      value: loan.declineReason || 'Not provided',
-                      wide: true,
-                    },
-                  ]}
-                />
-              </div>
-            </Card>
-          )}
-
-          <OfferEvidenceSection
-            agreement={agreement}
-            keyFacts={keyFacts}
-            currency={loan.currency || 'RWF'}
-          />
-
-          {schedule.length ? (
-            <Card className="overflow-x-auto">
-              <h2 className="text-[16px] font-semibold">Schedule</h2>
-              <table className="mt-4 w-full min-w-[720px] text-left text-[13.5px]">
-                <thead className="text-[#68736C]">
-                  <tr>
-                    <th className="pb-2 font-medium">#</th>
-                    <th className="pb-2 font-medium">Due</th>
-                    <th className="pb-2 font-medium">Principal</th>
-                    <th className="pb-2 font-medium">Interest</th>
-                    <th className="pb-2 font-medium">Total</th>
-                    <th className="pb-2 font-medium">Paid</th>
-                    <th className="pb-2 font-medium">Remaining</th>
-                    <th className="pb-2 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schedule.map((row) => (
-                    <tr key={row.id || row.sequence} className="border-t border-[#E4E9E6]">
-                      <td className="py-3">{row.sequence}</td>
-                      <td>{formatDate(row.dueDate)}</td>
-                      <td>{formatMoney(row.principalDue, loan.currency)}</td>
-                      <td>{formatMoney(row.interestDue, loan.currency)}</td>
-                      <td>{formatMoney(row.amountDue, loan.currency)}</td>
-                      <td>{formatMoney(row.amountPaid, loan.currency)}</td>
-                      <td>{formatMoney(row.remainingAmount, loan.currency)}</td>
-                      <td>{row.status || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          ) : null}
+            run(
+              'recommend',
+              () =>
+                recommendLoan(loanId, {
+                  recommendation: recommend.recommendation,
+                  notes: recommend.notes,
+                  recommendedAmount:
+                    recommend.recommendation === 'RECOMMEND_APPROVAL'
+                      ? Number(recommend.recommendedAmount)
+                      : undefined,
+                  recommendedInterestRate:
+                    recommend.recommendation === 'RECOMMEND_APPROVAL'
+                      ? Number(recommend.recommendedInterestRate)
+                      : undefined,
+                  recommendedTenureMonths:
+                    recommend.recommendation === 'RECOMMEND_APPROVAL'
+                      ? Number(recommend.recommendedTenureMonths)
+                      : undefined,
+                  recommendedRepaymentFrequency:
+                    recommend.recommendation === 'RECOMMEND_APPROVAL'
+                      ? recommend.recommendedRepaymentFrequency
+                      : undefined,
+                }),
+              'Recommendation submitted. Awaiting management review.',
+            )
+          }}
+          onRefer={() =>
+            run(
+              'committee',
+              async () => {
+                await referLoanToCommittee(loanId, {
+                  reviewId: creditReview.id,
+                  notes: committeeNotes.trim() || undefined,
+                })
+                setCommitteeReferral(await getCommitteeReferral(loanId))
+              },
+              'Referred to credit committee.',
+            )
+          }
+          onCreateGovernance={(payload) =>
+            run(
+              'governance',
+              () => createGovernanceDecision(loanId, payload),
+              'Governance evidence recorded. Final decision pending.',
+            )
+          }
+          onCreateCondition={(payload) =>
+            run('condition', () => createLoanCondition(loanId, payload), 'Condition created.')
+          }
+          onUpdateCondition={(conditionId, payload) =>
+            run(
+              'condition-update',
+              () => updateLoanCondition(loanId, conditionId, payload),
+              'Condition updated.',
+            )
+          }
+          onConfirmGuarantee={(conditionId, payload) =>
+            run(
+              `guarantee-${conditionId}`,
+              () => confirmGuaranteeExecution(loanId, conditionId, payload),
+              'Guarantee execution confirmed.',
+            )
+          }
+          onApprove={() =>
+            run(
+              'approve',
+              () =>
+                approveLoan(loanId, {
+                  decision: approve.decision,
+                  notes: approve.notes || undefined,
+                  approvedAmount: Number(approve.approvedAmount),
+                  interestRate: Number(approve.interestRate),
+                  tenureMonths: Number(approve.tenureMonths),
+                  repaymentFrequency: approve.repaymentFrequency,
+                  governanceDecisionReference:
+                    approve.governanceDecisionReference.trim() || undefined,
+                  governanceMeetingReference:
+                    approve.governanceMeetingReference.trim() || undefined,
+                  governanceDecisionDate: approve.governanceDecisionDate || undefined,
+                  governanceEvidenceDocumentId:
+                    approve.governanceEvidenceDocumentId.trim() || undefined,
+                  conditions:
+                    approve.decision === 'APPROVED_WITH_CONDITIONS' ? approve.conditions : [],
+                }),
+              'Loan approved — awaiting borrower acceptance.',
+            )
+          }
+          onReject={() =>
+            run('reject', () => rejectLoan(loanId, { notes: rejectNotes }), 'Application declined.')
+          }
+        />
         </div>
       ) : null}
 
@@ -1463,26 +954,28 @@ export default function StaffApplicationDetail() {
                 disbursement.
               </p>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <Field label="Method">
+                <Field label="Method" required>
                   <input className={inputClass} value="Bank transfer" disabled readOnly />
                 </Field>
-                <Field label="Bank name">
+                <Field label="Bank name" required>
                   <input
                     className={inputClass}
                     value={disburse.bankName}
                     onChange={(event) => setDisburse((current) => ({ ...current, bankName: event.target.value }))}
+                    required
                   />
                 </Field>
-                <Field label="Transaction reference">
+                <Field label="Transaction reference" required>
                   <input
                     className={inputClass}
                     value={disburse.transactionReference}
                     onChange={(event) =>
                       setDisburse((current) => ({ ...current, transactionReference: event.target.value }))
                     }
+                    required
                   />
                 </Field>
-                <Field label="Paid at (UTC)">
+                <Field label="Paid at (UTC)" required>
                   <input
                     className={inputClass}
                     type="datetime-local"
@@ -1490,6 +983,7 @@ export default function StaffApplicationDetail() {
                     onChange={(event) =>
                       setDisburse((current) => ({ ...current, externalPaidAt: event.target.value }))
                     }
+                    required
                   />
                 </Field>
                 <Field label="Destination account (masked)">
@@ -1537,6 +1031,7 @@ export default function StaffApplicationDetail() {
               >
                 {busy === 'disburse' ? 'Recording…' : 'Confirm bank transfer already made'}
               </PrimaryButton>
+              <ActionFeedback action="disburse" />
               {!disburseChecklist.ready ? (
                 <p className="mt-2 text-[12.5px] text-[#7A5B00]">
                   Resolve pre-disbursement checklist items before confirming.
@@ -1599,5 +1094,6 @@ export default function StaffApplicationDetail() {
         />
       ) : null}
     </div>
+    </ActionFeedbackProvider>
   )
 }

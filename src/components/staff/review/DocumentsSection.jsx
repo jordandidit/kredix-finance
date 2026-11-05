@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Upload } from 'lucide-react'
 import {
   DOCUMENT_RECEIVED_VIA,
   DOCUMENT_RECEIVED_VIA_LABELS,
@@ -20,6 +21,7 @@ import {
   SecondaryButton,
   inputClass,
 } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 
 const STATUS_COPY = {
   verified: { label: 'Verified', className: 'bg-[#E9F8EF] text-[#0F6B4F]' },
@@ -124,6 +126,8 @@ export default function DocumentsSection({
   const [queue, setQueue] = useState([])
   const [uploadProgress, setUploadProgress] = useState('')
   const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [fileDragOver, setFileDragOver] = useState(false)
+  const fileInputRef = useRef(null)
 
   const selectableIds = useMemo(() => new Set(unverified.map((doc) => doc.id).filter(Boolean)), [unverified])
   const selectedDocs = useMemo(
@@ -205,7 +209,7 @@ export default function DocumentsSection({
   }
 
   return (
-    <div className="space-y-4">
+    <div id="officer-documents" className="scroll-mt-24 space-y-4">
       <Card>
         <h2 className="text-[16px] font-semibold">Document checklist</h2>
         <p className="mt-1 text-[13.5px] text-[#68736C]">
@@ -276,6 +280,7 @@ export default function DocumentsSection({
         ) : null}
       </Card>
 
+      <div id="officer-documents-list" className="scroll-mt-24">
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -305,6 +310,8 @@ export default function DocumentsSection({
             </div>
           ) : null}
         </div>
+        <ActionFeedback action="doc-bulk" />
+        <ActionFeedback action="doc" />
         {viewError ? (
           <div className="mt-3">
             <Alert>{viewError}</Alert>
@@ -367,6 +374,7 @@ export default function DocumentsSection({
           <p className="mt-3 text-[14.5px] text-[#68736C]">No documents uploaded.</p>
         ) : null}
       </Card>
+      </div>
 
       {canUpload && onUpload ? (
         <Card>
@@ -375,7 +383,7 @@ export default function DocumentsSection({
             Add one or more files, then submit them together. Scans from WhatsApp or email are fine.
           </p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <Field label="Document type" hint={documentHint(docType)}>
+            <Field label="Document type" hint={documentHint(docType)} required>
               <select className={inputClass} value={docType} onChange={(event) => setDocType(event.target.value)}>
                 {Object.entries(DOCUMENT_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -384,7 +392,7 @@ export default function DocumentsSection({
                 ))}
               </select>
             </Field>
-            <Field label="Received via">
+            <Field label="Received via" required>
               <select
                 className={inputClass}
                 value={receivedVia}
@@ -398,17 +406,62 @@ export default function DocumentsSection({
               </select>
             </Field>
             <div className="md:col-span-2">
-              <Field label="Files" hint="PDF, JPG, JPEG, PNG, or GIF. You can select multiple.">
-                <input
-                  type="file"
-                  multiple
-                  accept=".pdf,.jpg,.jpeg,.png,.gif"
-                  onChange={(event) => {
-                    addFiles(event.target.files)
-                    event.target.value = ''
-                  }}
-                />
-              </Field>
+              <p className="mb-1.5 text-[14px] font-medium text-[#111814]">
+                Choose files to upload
+                <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+                  *
+                </span>
+              </p>
+              <button
+                type="button"
+                disabled={Boolean(busy) || Boolean(uploadProgress)}
+                onClick={() => fileInputRef.current?.click()}
+                onDragEnter={(event) => {
+                  event.preventDefault()
+                  setFileDragOver(true)
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setFileDragOver(true)
+                }}
+                onDragLeave={() => setFileDragOver(false)}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  setFileDragOver(false)
+                  addFiles(event.dataTransfer.files)
+                }}
+                className={`flex min-h-[132px] w-full flex-col items-center justify-center rounded-[14px] border-2 border-dashed px-4 py-6 text-center transition-colors ${
+                  fileDragOver
+                    ? 'border-[#0F6B4F] bg-[#E9F8EF]'
+                    : 'border-[#C5CDC8] bg-[#FAFBFA] hover:border-[#0F6B4F]/55 hover:bg-[#F3F8F5]'
+                } disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <span className="inline-flex size-11 items-center justify-center rounded-full bg-[#E9F8EF] text-[#0F6B4F]">
+                  <Upload className="size-5" aria-hidden />
+                </span>
+                <span className="mt-3 text-[15px] font-semibold text-[#073D2D]">
+                  {queue.length
+                    ? `Add more files · ${queue.length} ready`
+                    : 'Drop files here or click to browse'}
+                </span>
+                <span className="mt-1 max-w-[420px] text-[13px] leading-relaxed text-[#68736C]">
+                  PDF, JPG, JPEG, PNG, or GIF. You can select multiple files.
+                </span>
+                <span className="mt-4 inline-flex min-h-10 items-center rounded-[12px] border border-[#DDE4DF] bg-white px-4 text-[13.5px] font-semibold text-[#073D2D]">
+                  Browse files
+                </span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.jpg,.jpeg,.png,.gif"
+                className="sr-only"
+                onChange={(event) => {
+                  addFiles(event.target.files)
+                  event.target.value = ''
+                }}
+              />
             </div>
           </div>
           {queue.length ? (
@@ -443,6 +496,7 @@ export default function DocumentsSection({
                 ? `Upload ${queue.length} file${queue.length === 1 ? '' : 's'}`
                 : 'Upload documents'}
           </PrimaryButton>
+          <ActionFeedback action="upload-doc" />
         </Card>
       ) : null}
     </div>

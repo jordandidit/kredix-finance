@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Field, PrimaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { Field, PrimaryButton, SecondaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 
 export const COLLATERAL_ASSESSMENT_STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
@@ -125,13 +126,15 @@ export default function CollateralAssessmentForm({
 
   return (
     <div className="mt-3">
-      <button
+      <SecondaryButton
         type="button"
-        className="text-[13px] font-semibold text-[#0F6B4F]"
+        data-appraisal-toggle="true"
+        aria-expanded={open}
+        className="min-h-10 px-4 text-[13.5px]"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? 'Hide appraisal' : 'Staff collateral appraisal'}
-      </button>
+      </SecondaryButton>
       {open ? (
         <form
           className="mt-3 grid gap-3 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3 md:grid-cols-2"
@@ -140,7 +143,7 @@ export default function CollateralAssessmentForm({
           <p className="md:col-span-2 text-[12.5px] text-[#68736C]">
             Verifying a document is not the same as accepting the collateral. Record your appraisal here.
           </p>
-          <Field label="Status">
+          <Field label="Status" required>
             <select className={inputClass} value={form.status} onChange={set('status')} required>
               {COLLATERAL_ASSESSMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -268,6 +271,8 @@ export default function CollateralAssessmentForm({
                 ? 'Saving…'
                 : 'Save collateral appraisal'}
             </PrimaryButton>
+            <ActionFeedback action={`collateral-${collateralId}`} />
+            <ActionFeedback action="collateral-assessment" />
           </div>
         </form>
       ) : null}

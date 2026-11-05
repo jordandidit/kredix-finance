@@ -169,7 +169,10 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">Credit score</p>
           {scoringHref ? (
-            <Link to={scoringHref} className="text-[12.5px] font-semibold text-[#0F6B4F] hover:underline">
+            <Link
+              to={scoringHref}
+              className="inline-flex min-h-8 items-center rounded-[10px] border border-[#DDE4DF] bg-white px-3 text-[12.5px] font-semibold text-[#073D2D] hover:border-[#0F6B4F]/35 hover:bg-[#F7F9F8]"
+            >
               Full scoring
             </Link>
           ) : null}

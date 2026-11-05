@@ -178,7 +178,7 @@ export default function StaffAccounts() {
             To give someone a second role, enter the same email with the new role. Their existing roles stay.
           </p>
           <form className="mt-4 space-y-4" onSubmit={submit} noValidate>
-            <Field label="Work email">
+            <Field label="Work email" required>
               <input
                 className={inputClass}
                 type="email"
@@ -186,10 +186,11 @@ export default function StaffAccounts() {
                 value={form.email}
                 onChange={setField('email')}
                 placeholder="name@kredixfinance.rw"
+                required
               />
             </Field>
-            <Field label="Role" hint={roleInfo?.who}>
-              <select className={inputClass} value={form.targetRole} onChange={setField('targetRole')}>
+            <Field label="Role" hint={roleInfo?.who} required>
+              <select className={inputClass} value={form.targetRole} onChange={setField('targetRole')} required>
                 {STAFF_ROLE_OPTIONS.map((role) => (
                   <option key={role.value} value={role.value}>
                     {role.label}
@@ -197,8 +198,8 @@ export default function StaffAccounts() {
                 ))}
               </select>
             </Field>
-            <Field label="Reason">
-              <select className={inputClass} value={form.reasonCode} onChange={setField('reasonCode')}>
+            <Field label="Reason" required>
+              <select className={inputClass} value={form.reasonCode} onChange={setField('reasonCode')} required>
                 {REASON_CODE_OPTIONS.map((reason) => (
                   <option key={reason.value} value={reason.value}>
                     {reason.label}
@@ -208,13 +209,14 @@ export default function StaffAccounts() {
               </select>
             </Field>
             {form.reasonCode === 'OTHER' ? (
-              <Field label="Reason code" hint="Short code, up to 80 characters.">
+              <Field label="Reason code" hint="Short code, up to 80 characters." required>
                 <input
                   className={inputClass}
                   maxLength={80}
                   value={form.customReasonCode}
                   onChange={setField('customReasonCode')}
                   placeholder="e.g. AUDIT_ACCESS"
+                  required
                 />
               </Field>
             ) : null}
@@ -352,13 +354,14 @@ export default function StaffAccounts() {
                             Their other roles stay, but they will be signed out everywhere.
                           </p>
                           <div className="mt-3">
-                            <Field label="Reason (required)">
+                            <Field label="Reason" required>
                               <textarea
                                 className={textareaClass}
                                 rows={2}
                                 value={revokeReason}
                                 onChange={(event) => setRevokeReason(event.target.value)}
                                 placeholder="e.g. Left the credit team"
+                                required
                               />
                             </Field>
                           </div>

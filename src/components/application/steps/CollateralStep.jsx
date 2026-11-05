@@ -47,6 +47,7 @@ export default function CollateralStep({ t }) {
             <DocumentUpload
               name="documents.files.ownershipDocument"
               label={t('fields.ownershipDocument')}
+              required
               t={t}
             />
           ) : null}

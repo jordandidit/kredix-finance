@@ -218,9 +218,15 @@ export default function GetStartedForm() {
       <div className="mb-5">{langToggle}</div>
       <form className="space-y-4" onSubmit={onSubmit}>
         {error ? <Alert>{error}</Alert> : null}
+        <p className="text-[13px] leading-relaxed text-[#68736C]">
+          <span className="font-semibold text-[#B42318]" aria-hidden="true">
+            *
+          </span>{' '}
+          {t('requiredFieldsHint')}
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('getStarted.amount')}>
+          <Field label={t('getStarted.amount')} required>
             <input
               className={inputClass}
               type="number"
@@ -233,7 +239,7 @@ export default function GetStartedForm() {
               required
             />
           </Field>
-          <Field label={t('getStarted.tenure')}>
+          <Field label={t('getStarted.tenure')} required>
             <select className={inputClass} value={form.tenureMonths} onChange={set('tenureMonths')} required>
               {LOAN_PERIODS.map((months) => (
                 <option key={months} value={months}>
@@ -246,7 +252,7 @@ export default function GetStartedForm() {
           </Field>
         </div>
 
-        <Field label={t('getStarted.productType')}>
+        <Field label={t('getStarted.productType')} required>
           <select className={inputClass} value={form.productType} onChange={set('productType')} required>
             <option value="">{t('getStarted.selectProduct')}</option>
             {LOAN_PRODUCTS.map((value) => (
@@ -257,7 +263,7 @@ export default function GetStartedForm() {
           </select>
         </Field>
 
-        <Field label={t('getStarted.purpose')}>
+        <Field label={t('getStarted.purpose')} required>
           <select className={inputClass} value={form.purpose} onChange={set('purpose')} required>
             <option value="">{t('getStarted.selectPurpose')}</option>
             {LOAN_USES.map((value) => (
@@ -268,7 +274,7 @@ export default function GetStartedForm() {
           </select>
         </Field>
         {form.purpose === 'other' ? (
-          <Field label={t('getStarted.otherPurpose')}>
+          <Field label={t('getStarted.otherPurpose')} required>
             <input
               className={inputClass}
               value={form.purposeDetail}
@@ -279,7 +285,7 @@ export default function GetStartedForm() {
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('getStarted.employmentStatus')}>
+          <Field label={t('getStarted.employmentStatus')} required>
             <select
               className={inputClass}
               value={form.employmentStatus}
@@ -294,7 +300,7 @@ export default function GetStartedForm() {
               ))}
             </select>
           </Field>
-          <Field label={t('getStarted.monthlyIncome')}>
+          <Field label={t('getStarted.monthlyIncome')} required>
             <input
               className={inputClass}
               type="number"
@@ -310,7 +316,7 @@ export default function GetStartedForm() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('getStarted.firstName')}>
+          <Field label={t('getStarted.firstName')} required>
             <input
               className={inputClass}
               value={form.firstname}
@@ -319,7 +325,7 @@ export default function GetStartedForm() {
               required
             />
           </Field>
-          <Field label={t('getStarted.lastName')}>
+          <Field label={t('getStarted.lastName')} required>
             <input
               className={inputClass}
               value={form.lastname}
@@ -331,7 +337,12 @@ export default function GetStartedForm() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[14px] font-medium text-[#111814]">{t('getStarted.phone')}</p>
+          <p className="mb-1.5 text-[14px] font-medium text-[#111814]">
+            {t('getStarted.phone')}
+            <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+              *
+            </span>
+          </p>
           <div className="flex items-stretch gap-2">
             <select
               className="h-12 w-[9.75rem] max-w-[9.75rem] shrink-0 grow-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
@@ -360,7 +371,7 @@ export default function GetStartedForm() {
           <p className="mt-1.5 text-[12.5px] text-[#68736C]">{t('getStarted.phoneHint')}</p>
         </div>
 
-        <Field label={t('getStarted.email')}>
+        <Field label={t('getStarted.email')} required>
           <input
             className={inputClass}
             type="email"
@@ -373,7 +384,12 @@ export default function GetStartedForm() {
 
         <label className="flex items-start gap-3 text-[14px] text-[#3D4A44]">
           <input type="checkbox" className="mt-1" checked={form.consent} onChange={set('consent')} required />
-          {t('getStarted.consent')}
+          <span>
+            {t('getStarted.consent')}
+            <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+              *
+            </span>
+          </span>
         </label>
         <PrimaryButton type="submit" className="w-full" disabled={submitting || !form.consent}>
           {submitting ? t('getStarted.submitting') : t('getStarted.submit')}

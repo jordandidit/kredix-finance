@@ -217,6 +217,9 @@ export default function LoanDocuments() {
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-[#1A2420]">
                         {DOCUMENT_TYPE_LABELS[type] || type}
+                        <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+                          *
+                        </span>
                       </p>
                       <p className="mt-0.5 text-[12.5px] text-[#68736C]">PDF, JPG, PNG or GIF · max 10 MB</p>
                       <input
@@ -261,7 +264,7 @@ export default function LoanDocuments() {
           Use this for replacements or optional types. Missing types are listed first.
         </p>
         <form className="mt-4 grid gap-4 md:grid-cols-2" onSubmit={onGeneralUpload}>
-          <Field label="Document type">
+          <Field label="Document type" required>
             <select
               className={inputClass}
               value={documentType}
@@ -274,7 +277,7 @@ export default function LoanDocuments() {
               ))}
             </select>
           </Field>
-          <Field label="File" hint="PDF, JPG, PNG or GIF · max 10 MB">
+          <Field label="File" hint="PDF, JPG, PNG or GIF · max 10 MB" required>
             <input
               ref={generalFileRef}
               className={inputClass}

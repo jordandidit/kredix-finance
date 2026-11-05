@@ -17,6 +17,8 @@ import {
   labelForPath,
   collectUnansweredQuestions,
   questionForInput,
+  resolveAppraisalJumpPath,
+  isAppraisalSectionIncomplete,
   newGuarantorForm,
   ratiosFormWarnings,
   saveThenEvaluate,
@@ -423,6 +425,28 @@ describe('display formatting', () => {
         'What is the current CRB / bureau status?',
         'What is the applicant’s employment status?',
       ],
+    )
+  })
+
+  it('maps aggregate unanswered labels to editable jump targets', () => {
+    assert.equal(resolveAppraisalJumpPath('Total assets (balance sheet)'), 'section.capital')
+    assert.equal(resolveAppraisalJumpPath('totalAssets'), 'section.capital')
+    assert.equal(
+      resolveAppraisalJumpPath('Household members (age band and sex of each)'),
+      'householdComposition',
+    )
+    assert.equal(resolveAppraisalJumpPath('Stability of main income'), 'incomeStability')
+    assert.equal(
+      isAppraisalSectionIncomplete('capital', new Set(['section.capital'])),
+      true,
+    )
+    assert.equal(
+      isAppraisalSectionIncomplete('conditions', new Set(['incomeStability'])),
+      true,
+    )
+    assert.equal(
+      isAppraisalSectionIncomplete('character', new Set(['incomeStability'])),
+      false,
     )
   })
 })

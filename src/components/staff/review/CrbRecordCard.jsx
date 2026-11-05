@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CRB_STATUS_LABELS } from '../../../constants/lending'
 import { formatDateTime } from '../../../utils/money'
 import { Alert, Card, Field, PrimaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { ActionFeedback } from './ActionFeedback'
 import { labelMap, valueOrMissing } from './display'
 
 /**
@@ -81,8 +82,8 @@ export default function CrbRecordCard({
         </Alert>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <Field label="CRB status">
-          <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+        <Field label="CRB status" required>
+          <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)} required>
             {Object.entries(CRB_STATUS_LABELS)
               .filter(([value]) => value !== 'NOT_CHECKED')
               .map(([value, label]) => (
@@ -125,6 +126,7 @@ export default function CrbRecordCard({
       >
         {busy === 'crb' ? 'Saving…' : 'Save CRB result'}
       </PrimaryButton>
+      <ActionFeedback action="crb" />
     </Card>
   )
 }

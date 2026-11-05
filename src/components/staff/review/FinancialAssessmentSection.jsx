@@ -20,9 +20,22 @@ export default function FinancialAssessmentSection({
   const currency = loan.currency || 'RWF'
   const outcome = assessment?.outcome || loan.assessmentOutcome
   const notes = assessmentNotesForDisplay(assessment?.reasons)
+  const crbStatus = String(assessment?.crbStatus || 'NOT_CHECKED').toUpperCase()
+  const crbOpen = crbStatus === 'NOT_CHECKED' || crbStatus === 'PENDING'
+  const crbCard = (
+    <div id="officer-crb-check" className="scroll-mt-24">
+      <CrbRecordCard
+        assessment={assessment}
+        canRecord={canRecordCrb}
+        busy={busy}
+        onSave={onRecordCrb}
+      />
+    </div>
+  )
 
   return (
     <div className="space-y-4">
+      {crbOpen ? crbCard : null}
       <Card>
         <h2 className="text-[16px] font-semibold">Employment / business</h2>
         <div className="mt-4">
@@ -236,12 +249,7 @@ export default function FinancialAssessmentSection({
         ) : null}
       </Card>
 
-      <CrbRecordCard
-        assessment={assessment}
-        canRecord={canRecordCrb}
-        busy={busy}
-        onSave={onRecordCrb}
-      />
+      {!crbOpen ? crbCard : null}
     </div>
   )
 }

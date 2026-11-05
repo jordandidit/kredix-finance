@@ -11,9 +11,15 @@ import {
 } from '../../../data/rwandaAdmin'
 import FormInput, { FormSelect } from './FormInput'
 
-export default function AddressFields({ prefix, t, includeYears = false, includeTelephone = false }) {
+export default function AddressFields({
+  prefix,
+  t,
+  includeYears = false,
+  includeTelephone = false,
+  required: requiredProp,
+}) {
   const { watch, setValue } = useFormContext()
-  const required = !includeTelephone
+  const required = requiredProp ?? !includeTelephone
 
   const province = watch(`${prefix}.province`) || ''
   const district = watch(`${prefix}.district`) || ''

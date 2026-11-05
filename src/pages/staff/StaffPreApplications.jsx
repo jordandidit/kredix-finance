@@ -483,11 +483,12 @@ export default function StaffPreApplications() {
                     </p>
                     {detail.status === 'CLAIMED' && detail.draftId ? (
                       <div className="mt-3 space-y-3">
-                        <Field label="Document type" hint={documentHint(docType)}>
+                        <Field label="Document type" hint={documentHint(docType)} required>
                           <select
                             className={inputClass}
                             value={docType}
                             onChange={(e) => setDocType(e.target.value)}
+                            required
                           >
                             {Object.entries(DOCUMENT_LABELS).map(([value, label]) => (
                               <option key={value} value={value}>
@@ -496,11 +497,12 @@ export default function StaffPreApplications() {
                             ))}
                           </select>
                         </Field>
-                        <Field label="How did you receive this?">
+                        <Field label="How did you receive this?" required>
                           <select
                             className={inputClass}
                             value={receivedVia}
                             onChange={(e) => setReceivedVia(e.target.value)}
+                            required
                           >
                             {DOCUMENT_RECEIVED_VIA.map((value) => (
                               <option key={value} value={value}>
@@ -509,11 +511,12 @@ export default function StaffPreApplications() {
                             ))}
                           </select>
                         </Field>
-                        <Field label="Files">
+                        <Field label="Files" required>
                           <input
                             type="file"
                             multiple
                             accept=".pdf,.jpg,.jpeg,.png,.gif"
+                            required={!queue.length}
                             onChange={(e) => {
                               addFiles(e.target.files)
                               e.target.value = ''
