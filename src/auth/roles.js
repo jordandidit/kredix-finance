@@ -66,6 +66,10 @@ export function isLoanOfficer(user) {
   return hasRole(user, ROLES.LOAN_OFFICER) || hasRole(user, ROLES.CREDIT_OFFICER)
 }
 
+export function isManagingDirector(user) {
+  return hasRole(user, ROLES.MANAGING_DIRECTOR)
+}
+
 /** @deprecated Prefer isLoanOfficer — CREDIT_OFFICER seed may only have VIEW_USERS. */
 export function isCreditOfficer(user) {
   return isLoanOfficer(user)

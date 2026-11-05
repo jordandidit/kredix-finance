@@ -132,19 +132,22 @@ export const INTEREST_METHOD_LABELS = {
 
 export const DOCUMENT_TYPE_LABELS = {
   NATIONAL_ID_OR_PASSPORT: 'National ID / Passport',
-  PROOF_OF_INCOME: 'Proof of income',
-  BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statement',
+  NATIONAL_ID_FRONT: 'National ID — Front side',
+  NATIONAL_ID_BACK: 'National ID — Back side',
+  PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
+  BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statements (last 6 months)',
+  BANK_STATEMENT_LAST_6_MONTHS: 'Bank statements (last 6 months)',
   PROOF_OF_RESIDENCE: 'Proof of residence',
-  PASSPORT_PHOTO: 'Passport photo',
-  COLLATERAL_DOCUMENT: 'Collateral document',
-  GUARANTOR_DOCUMENT: 'Guarantor document',
-  BUSINESS_REGISTRATION: 'Business registration',
+  PASSPORT_PHOTO: 'Passport-size photo',
+  COLLATERAL_DOCUMENT: 'Collateral documents',
+  GUARANTOR_DOCUMENT: 'Guarantor documents',
+  BUSINESS_REGISTRATION: 'Business registration certificate',
   TIN_CERTIFICATE: 'TIN certificate',
-  FINANCIAL_RECORDS: 'Financial records',
-  BUSINESS_BANK_STATEMENT: 'Business bank statement',
+  FINANCIAL_RECORDS: 'Business financial records',
+  BUSINESS_BANK_STATEMENT: 'Business bank statements',
   BUSINESS_LICENSE: 'Business license',
-  DIRECTOR_ID: "Director's ID",
-  OTHER: 'Other',
+  DIRECTOR_ID: "Director's national ID",
+  OTHER: 'Other supporting document',
 }
 
 export const DOCUMENT_STATUS_LABELS = {

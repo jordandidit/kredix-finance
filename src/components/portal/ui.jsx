@@ -7,35 +7,12 @@ import {
   assessmentOutcomeForDisplay,
 } from '../../constants/lending'
 import { productLabel as sharedProductLabel } from '../../utils/displayLabels'
+import { loanStatusToneClass } from '../../utils/loanStatusTones'
 import BrandLoader from './BrandLoader'
-
-const STATUS_TONES = {
-  PENDING: 'bg-[#EEF3F0] text-[#3D4A44]',
-  AWAITING_BORROWER_INFORMATION: 'bg-[#FFF4D6] text-[#7A5B00]',
-  OFFERED: 'bg-[#E8F1FF] text-[#1849A9]',
-  READY_TO_DISBURSE: 'bg-[#FFF4D6] text-[#7A5B00]',
-  DISBURSED: 'bg-[#EEF3F0] text-[#3D4A44]',
-  ACTIVE: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  OVERDUE: 'bg-[#FDECEC] text-[#B42318]',
-  DEFAULTED: 'bg-[#FDECEC] text-[#B42318]',
-  PAID: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  EXPIRED: 'bg-[#EEF3F0] text-[#3D4A44]',
-  MORE_INFORMATION_REQUIRED: 'bg-[#FFF4D6] text-[#7A5B00]',
-  REVIEW_REQUIRED: 'bg-[#E8F1FF] text-[#1849A9]',
-  READY_FOR_REVIEW: 'bg-[#EEF3F0] text-[#3D4A44]',
-  REVIEWED: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  UPLOADED: 'bg-[#EEF3F0] text-[#3D4A44]',
-  VERIFIED: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  REJECTED: 'bg-[#FDECEC] text-[#B42318]',
-  GENERATED: 'bg-[#E8F1FF] text-[#1849A9]',
-  ACCEPTED: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  AUTHORIZED: 'bg-[#E9F8EF] text-[#0F6B4F]',
-  VOIDED: 'bg-[#EEF3F0] text-[#3D4A44]',
-}
 
 export function StatusBadge({ value, labels = LOAN_STATUS_LABELS }) {
   if (!value) return null
-  const tone = STATUS_TONES[value] || 'bg-[#EEF3F0] text-[#3D4A44]'
+  const tone = loanStatusToneClass(value)
   return (
     <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone}`}>
       {labels[value] || value}

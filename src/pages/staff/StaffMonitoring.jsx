@@ -29,12 +29,28 @@ import { productLabel } from '../../utils/displayLabels'
 import { Alert, Card, LoadingScreen, PageHeader, StatusBadge } from '../../components/portal/ui'
 import ReportExportButton from '../../components/staff/ReportExportButton'
 
-function Stat({ label, value, hint }) {
-  return (
-    <div className="rounded-[14px] border border-[#E4E9E6] bg-white p-4 shadow-[0_1px_0_rgba(17,24,20,0.03)]">
+function Stat({ label, value, hint, to = null }) {
+  const body = (
+    <>
       <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">{label}</p>
       <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] text-[#111814]">{value ?? '—'}</p>
       {hint ? <p className="mt-1 text-[12px] text-[#9AA59E]">{hint}</p> : null}
+      {to ? <p className="mt-2 text-[12px] font-semibold text-[#0F6B4F]">View list →</p> : null}
+    </>
+  )
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="block rounded-[14px] border border-[#E4E9E6] bg-white p-4 shadow-[0_1px_0_rgba(17,24,20,0.03)] transition-colors hover:border-[#0F6B4F]/35 hover:bg-[#F7FBF9]"
+      >
+        {body}
+      </Link>
+    )
+  }
+  return (
+    <div className="rounded-[14px] border border-[#E4E9E6] bg-white p-4 shadow-[0_1px_0_rgba(17,24,20,0.03)]">
+      {body}
     </div>
   )
 }
@@ -312,17 +328,35 @@ export default function StaffMonitoring() {
 
       {summary ? (
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Total loans" value={summary.totalLoans} />
-          <Stat label="Pending applications" value={summary.pendingApplications} />
-          <Stat label="Ready to disburse" value={summary.readyToDisburse} />
-          <Stat label="Loan Book" value={summary.activeLoans} />
-          <Stat label="Overdue" value={summary.overdueLoans} hint="Needs collections follow-up" />
-          <Stat label="Outstanding" value={formatMoney(summary.totalOutstanding)} />
-          <Stat label="Due next 7 days" value={formatMoney(summary.dueNext7DaysAmount)} />
+          <Stat label="Total loans" value={summary.totalLoans} to="/staff/applications" />
+          <Stat
+            label="Pending applications"
+            value={summary.pendingApplications}
+            to="/staff/applications?status=PENDING"
+          />
+          <Stat
+            label="Ready to disburse"
+            value={summary.readyToDisburse}
+            to="/staff/applications?status=READY_TO_DISBURSE"
+          />
+          <Stat label="Loan Book" value={summary.activeLoans} to="/staff/loans?status=ACTIVE" />
+          <Stat
+            label="Overdue"
+            value={summary.overdueLoans}
+            hint="Needs collections follow-up"
+            to="/staff/loans?status=OVERDUE"
+          />
+          <Stat label="Outstanding" value={formatMoney(summary.totalOutstanding)} to="/staff/loans" />
+          <Stat
+            label="Due next 7 days"
+            value={formatMoney(summary.dueNext7DaysAmount)}
+            to="/staff/loans?status=ACTIVE"
+          />
           <Stat
             label="Due today"
             value={formatMoney(summary.dueTodayAmount)}
             hint={`${summary.dueTodayCount || 0} installments`}
+            to="/staff/loans?status=OVERDUE"
           />
         </div>
       ) : null}

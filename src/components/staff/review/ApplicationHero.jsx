@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { initialsFromName } from '../../../utils/borrower'
 import {
   assessmentLabel as fileAssessmentLabel,
@@ -9,11 +10,18 @@ import {
 } from '../../../utils/displayLabels'
 import { formatDateTime, formatMoney } from '../../../utils/money'
 import { staffNextStep } from '../../../utils/staffNextStep'
-import { NextActionCard, StatusBadge } from '../../portal/ui'
+import { NextActionCard, PrimaryButton, StatusBadge } from '../../portal/ui'
 import CreditScoreSummary from './CreditScoreSummary'
 import { assessmentNotesForDisplay } from './display'
 
-export default function ApplicationHero({ loan, assessment, scoringHref = null, loanId = null }) {
+export default function ApplicationHero({
+  loan,
+  assessment,
+  scoringHref = null,
+  loanId = null,
+  canRecommend = false,
+  onOpenTab = null,
+}) {
   const personal = loan?.application?.personal || {}
   const request = loan?.application?.loanRequest || {}
   const name = customerTitle(loan)
@@ -21,10 +29,21 @@ export default function ApplicationHero({ loan, assessment, scoringHref = null, 
   const currency = loan?.currency || 'RWF'
   const reasons = assessmentNotesForDisplay(assessment?.reasons)
   const reference = loanReference(loan)
-  const next = staffNextStep(loan)
+  const next = staffNextStep(loan, { scoringHref, canRecommend })
   const assessmentText = fileAssessmentLabel(loan, assessment)
   const docsSummary =
     loan.documentSummary?.complete === true ? 'All required types uploaded' : 'Check documents'
+
+  const nextAction =
+    next?.ctaHref ? (
+      <Link to={next.ctaHref}>
+        <PrimaryButton type="button">{next.ctaLabel}</PrimaryButton>
+      </Link>
+    ) : next?.ctaTab && onOpenTab && next.ctaLabel ? (
+      <PrimaryButton type="button" onClick={() => onOpenTab(next.ctaTab)}>
+        {next.ctaLabel}
+      </PrimaryButton>
+    ) : null
 
   return (
     <div className="mb-5 space-y-4">
@@ -41,7 +60,9 @@ export default function ApplicationHero({ loan, assessment, scoringHref = null, 
         </p>
       </div>
 
-      {next ? <NextActionCard tone={next.tone} title={next.title} body={next.body} /> : null}
+      {next ? (
+        <NextActionCard tone={next.tone} title={next.title} body={next.body} action={nextAction} />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-4 rounded-[16px] border border-[#E4E9E6] bg-white px-4 py-3.5 shadow-[var(--shadow-quiet)]">
         <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[#E8F3EE] text-[12px] font-bold text-[#073D2D]">
@@ -86,9 +107,9 @@ export default function ApplicationHero({ loan, assessment, scoringHref = null, 
       </div>
 
       {reasons.length ? (
-        <div className="rounded-[14px] border border-[#D6E4F5] bg-[#F3F8FF] px-4 py-3">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#1849A9]">Assessment notes</p>
-          <ul className="mt-1 list-disc pl-5 text-[13.5px] text-[#143B82]">
+        <div className="rounded-[14px] border border-[#F0C7C3] bg-[#FDECEC] px-4 py-3">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#B42318]">Risk / assessment notes</p>
+          <ul className="mt-1 list-disc pl-5 text-[13.5px] text-[#8F2F28]">
             {reasons.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}

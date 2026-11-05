@@ -92,10 +92,10 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     },
     {
       id: 'guarantor',
-      label: 'Guarantor',
+      label: 'Guarantor (optional)',
       value:
         guarantors.length === 0
-          ? 'N/A'
+          ? 'Not declared — optional'
           : assessment?.guarantorDocumentsPresent
             ? `Declared (${guarantors.length}) · docs present`
             : `Declared (${guarantors.length})`,

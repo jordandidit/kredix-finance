@@ -58,7 +58,9 @@ export default function PasswordField({
             </div>
             <p className={`mt-1.5 text-[12.5px] font-medium ${strengthTone.text}`}>
               {strength.label}
-              {strength.score <= 2 ? ' — use 8+ characters with mixed case, a number, and a symbol.' : ''}
+              {!strength.meetsPolicy
+                ? ' — use 8+ characters with mixed case, a number, and a symbol.'
+                : ''}
             </p>
           </div>
         ) : (

@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   DOCUMENT_RECEIVED_VIA,
   DOCUMENT_RECEIVED_VIA_LABELS,
-  DOCUMENT_TYPE_LABELS,
   LOAN_DOCUMENT_ORIGIN_LABELS,
 } from '../../../constants/lending'
+import {
+  DOCUMENT_LABELS,
+  buildDocumentChecklist,
+  documentHint,
+  documentLabel,
+} from '../../../utils/documentLabels'
 import {
   Alert,
   Card,
@@ -14,6 +20,13 @@ import {
   SecondaryButton,
   inputClass,
 } from '../../portal/ui'
+
+const STATUS_COPY = {
+  verified: { label: 'Verified', className: 'bg-[#E9F8EF] text-[#0F6B4F]' },
+  uploaded: { label: 'Pending review', className: 'bg-[#E8F1FF] text-[#1849A9]' },
+  rejected: { label: 'Needs re-upload', className: 'bg-[#FDECEC] text-[#B42318]' },
+  missing: { label: 'Missing', className: 'bg-[#FFF4D6] text-[#7A5B00]' },
+}
 
 function actionButtonClass(tone, disabled) {
   const base = 'text-[13px] font-semibold transition-opacity'
@@ -78,18 +91,38 @@ export default function DocumentsSection({
   onReject,
   onView,
   onUpload,
+  scoringHref = null,
 }) {
   const summary = loan.documentSummary || {}
   const missing = Array.isArray(summary.missing) ? summary.missing : []
+  const requiredTypes = missing.length
+    ? [
+        ...new Set([
+          ...missing,
+          ...documents.map((d) => d.documentType).filter(Boolean),
+        ]),
+      ]
+    : summary.requiredTypes || undefined
+  const checklist = useMemo(
+    () => buildDocumentChecklist(requiredTypes, documents),
+    [requiredTypes, documents],
+  )
   const unverified = useMemo(
     () => documents.filter((doc) => String(doc.status || '').toUpperCase() !== 'VERIFIED'),
     [documents],
   )
+  const allRequiredOk = checklist.every((row) => row.status === 'verified' || row.status === 'uploaded')
+  const allVerified =
+    checklist.length > 0 &&
+    checklist.every((row) => row.status === 'verified') &&
+    unverified.length === 0
+
   const [viewingId, setViewingId] = useState(null)
   const [viewError, setViewError] = useState('')
   const [docType, setDocType] = useState('NATIONAL_ID_OR_PASSPORT')
   const [receivedVia, setReceivedVia] = useState('IN_PERSON')
-  const [file, setFile] = useState(null)
+  const [queue, setQueue] = useState([])
+  const [uploadProgress, setUploadProgress] = useState('')
   const [selectedIds, setSelectedIds] = useState(() => new Set())
 
   const selectableIds = useMemo(() => new Set(unverified.map((doc) => doc.id).filter(Boolean)), [unverified])
@@ -135,30 +168,102 @@ export default function DocumentsSection({
     if (ok !== false) setSelectedIds(new Set())
   }
 
+  const addFiles = (fileList) => {
+    const next = Array.from(fileList || [])
+    if (!next.length) return
+    setQueue((current) => [
+      ...current,
+      ...next.map((file) => ({
+        id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        documentType: docType,
+      })),
+    ])
+  }
+
+  const removeQueued = (id) => setQueue((current) => current.filter((item) => item.id !== id))
+
+  const submitQueue = async () => {
+    if (!queue.length || !onUpload) return
+    setUploadProgress(`Uploading 0 of ${queue.length}…`)
+    let done = 0
+    try {
+      for (const item of queue) {
+        await onUpload({
+          documentType: item.documentType,
+          receivedVia,
+          file: item.file,
+        })
+        done += 1
+        setUploadProgress(`Uploading ${done} of ${queue.length}…`)
+      }
+      setQueue([])
+      setUploadProgress('')
+    } catch {
+      setUploadProgress(done ? `Stopped after ${done} of ${queue.length}. Fix and retry remaining.` : '')
+    }
+  }
+
   return (
     <div className="space-y-4">
       <Card>
-        <h2 className="text-[16px] font-semibold">Document summary</h2>
+        <h2 className="text-[16px] font-semibold">Document checklist</h2>
         <p className="mt-1 text-[13.5px] text-[#68736C]">
-          {summary.providedCount ?? documents.length} provided · {summary.requiredCount ?? '—'} required
-          {summary.complete === true ? ' · All required types uploaded' : ''}
-          {summary.complete === false ? ' · Package incomplete' : ''}
+          Required items are marked automatically from what is already on file. Confirm verification —
+          you do not need to tick missing types by hand.
+        </p>
+        <ul className="mt-4 space-y-2">
+          {checklist.map((row) => {
+            const tone = STATUS_COPY[row.status] || STATUS_COPY.missing
+            return (
+              <li
+                key={row.type}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-[12px] border border-[#E4E9E6] px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium text-[#111814]">{row.label}</p>
+                  {row.hint ? <p className="mt-0.5 text-[12.5px] text-[#68736C]">{row.hint}</p> : null}
+                </div>
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone.className}`}>
+                  {tone.label}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="mt-3 text-[13px] text-[#68736C]">
+          {summary.providedCount ?? documents.length} provided · {summary.requiredCount ?? checklist.length}{' '}
+          required
+          {allRequiredOk ? ' · All required types present' : ' · Package incomplete'}
           {unverified.length ? ` · ${unverified.length} not verified yet` : ''}
         </p>
         {missing.length ? (
           <div className="mt-3">
             <Alert tone="warning">
-              Missing required types:{' '}
-              {missing.map((type) => DOCUMENT_TYPE_LABELS[type] || type).join(', ')}
+              Still missing: {missing.map((type) => documentLabel(type)).join(', ')}
             </Alert>
           </div>
         ) : null}
         {!missing.length && unverified.length ? (
           <div className="mt-3">
             <Alert tone="warning">
-              Uploaded is not enough for approval. A loan officer must <strong>Verify</strong> required
-              documents (select several below to verify at once). Until then the server returns UNVERIFIED
-              REQUIRED DOCUMENTS.
+              Files are uploaded but not verified yet. Select them below and verify together before
+              approval.
+            </Alert>
+          </div>
+        ) : null}
+        {allVerified ? (
+          <div className="mt-3">
+            <Alert tone="success">
+              Documents approved successfully.
+              {scoringHref ? ' Next step: run credit scoring.' : ' Continue with review and recommendation.'}
+              {scoringHref ? (
+                <div className="mt-3">
+                  <Link to={scoringHref} className="font-semibold text-[#0F6B4F] underline-offset-2 hover:underline">
+                    Run credit scoring
+                  </Link>
+                </div>
+              ) : null}
             </Alert>
           </div>
         ) : null}
@@ -223,12 +328,15 @@ export default function DocumentsSection({
                       className="mt-1 size-4 shrink-0 rounded border-[#C5CDC8] text-[#0F6B4F] focus:ring-[#0F6B4F]"
                       checked={checked}
                       disabled={!canSelect || Boolean(busy)}
-                      aria-label={`Select ${DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}`}
+                      aria-label={`Select ${documentLabel(doc.documentType)}`}
                       onChange={() => toggleOne(doc.id)}
                     />
                   ) : null}
                   <div className="min-w-0">
-                    <p className="font-medium">{DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}</p>
+                    <p className="font-medium">{documentLabel(doc.documentType)}</p>
+                    {documentHint(doc.documentType) ? (
+                      <p className="text-[12px] text-[#9AA59E]">{documentHint(doc.documentType)}</p>
+                    ) : null}
                     <p className="truncate text-[13px] text-[#68736C]">{doc.originalFileName || '—'}</p>
                     {doc.origin === 'STAFF_EXTERNAL' ? (
                       <p className="text-[12px] text-[#0F6B4F]">
@@ -264,13 +372,12 @@ export default function DocumentsSection({
         <Card>
           <h2 className="text-[16px] font-semibold">Upload for the borrower</h2>
           <p className="mt-1 text-[13.5px] text-[#68736C]">
-            Scans, WhatsApp or email copies the applicant handed over. They will see these on their
-            documents page.
+            Add one or more files, then submit them together. Scans from WhatsApp or email are fine.
           </p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <Field label="Document type">
+            <Field label="Document type" hint={documentHint(docType)}>
               <select className={inputClass} value={docType} onChange={(event) => setDocType(event.target.value)}>
-                {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
+                {Object.entries(DOCUMENT_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
@@ -291,24 +398,50 @@ export default function DocumentsSection({
               </select>
             </Field>
             <div className="md:col-span-2">
-              <Field label="File">
+              <Field label="Files" hint="PDF, JPG, JPEG, PNG, or GIF. You can select multiple.">
                 <input
                   type="file"
+                  multiple
                   accept=".pdf,.jpg,.jpeg,.png,.gif"
-                  onChange={(event) => setFile(event.target.files?.[0] || null)}
+                  onChange={(event) => {
+                    addFiles(event.target.files)
+                    event.target.value = ''
+                  }}
                 />
               </Field>
             </div>
           </div>
+          {queue.length ? (
+            <ul className="mt-3 divide-y divide-[#E4E9E6] rounded-[12px] border border-[#E4E9E6]">
+              {queue.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13.5px]">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[#111814]">{item.file.name}</p>
+                    <p className="text-[12px] text-[#68736C]">{documentLabel(item.documentType)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="shrink-0 text-[13px] font-semibold text-[#B42318]"
+                    onClick={() => removeQueued(item.id)}
+                    disabled={Boolean(busy) || Boolean(uploadProgress)}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {uploadProgress ? <p className="mt-3 text-[13px] text-[#0F6B4F]">{uploadProgress}</p> : null}
           <PrimaryButton
             className="mt-4"
-            disabled={Boolean(busy) || !file}
-            onClick={async () => {
-              await onUpload({ documentType: docType, receivedVia, file })
-              setFile(null)
-            }}
+            disabled={Boolean(busy) || Boolean(uploadProgress) || !queue.length}
+            onClick={submitQueue}
           >
-            {busy === 'upload-doc' ? 'Uploading…' : 'Upload document'}
+            {uploadProgress
+              ? uploadProgress
+              : queue.length
+                ? `Upload ${queue.length} file${queue.length === 1 ? '' : 's'}`
+                : 'Upload documents'}
           </PrimaryButton>
         </Card>
       ) : null}

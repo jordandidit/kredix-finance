@@ -1,32 +1,40 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { messageFromError } from '../../api/errors'
 import { MIN_PRINCIPAL_RWF } from '../../constants/lending'
 import { COUNTRY_CODES, countryByIso, toE164 } from '../../data/countryCodes'
+import { dictionaries, translate } from '../../i18n/application'
 import { createPreApplication } from '../../services/preApplicationService'
 import {
   EMPLOYMENT_STATUSES,
   LOAN_PERIODS,
   LOAN_PRODUCTS,
-  LOAN_PRODUCT_LABELS,
   LOAN_USES,
-  LOAN_USE_LABELS,
 } from '../../utils/applicationConfig'
 import { saveApplyIntent } from '../../utils/applyIntent'
 import { formatRwfDisplay } from '../../utils/currency'
 import AuthLayout from '../portal/AuthLayout'
 import { Alert, Field, PrimaryButton, inputClass } from '../portal/ui'
+import LanguageToggle from './LanguageToggle'
 
-const EMPLOYMENT_LABELS = {
-  employed: 'Employed',
-  selfEmployed: 'Self-employed',
-  businessOwner: 'Business owner',
-  casualWorker: 'Casual worker',
-  notEmployed: 'Not employed',
+const LANG_KEY = 'kredix.apply.lang'
+
+function readSavedLang() {
+  try {
+    const saved = sessionStorage.getItem(LANG_KEY)
+    if (saved === 'rw' || saved === 'en') return saved
+  } catch {
+    /* ignore */
+  }
+  return 'en'
 }
 
 export default function GetStartedForm() {
+  const [lang, setLang] = useState(readSavedLang)
+  const dict = dictionaries[lang] || dictionaries.en
+  const t = useMemo(() => (key, vars) => translate(dict, key, vars), [dict])
+
   const [form, setForm] = useState({
     amount: '',
     tenureMonths: '12',
@@ -46,6 +54,15 @@ export default function GetStartedForm() {
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
 
+  const changeLang = (next) => {
+    setLang(next)
+    try {
+      sessionStorage.setItem(LANG_KEY, next)
+    } catch {
+      /* ignore */
+    }
+  }
+
   const set = (key) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
     setForm((current) => ({ ...current, [key]: value }))
@@ -55,49 +72,52 @@ export default function GetStartedForm() {
     event.preventDefault()
     setError('')
 
-    const fullName = [form.firstname, form.lastname].map((part) => String(part || '').trim()).filter(Boolean).join(' ')
+    const fullName = [form.firstname, form.lastname]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ')
     if (!fullName) {
-      setError('Enter your first and last name.')
+      setError(t('getStarted.errors.fullName'))
       return
     }
 
     const amount = Number(form.amount)
     if (!Number.isFinite(amount) || amount < MIN_PRINCIPAL_RWF) {
-      setError(`Enter an amount of at least ${formatRwfDisplay(MIN_PRINCIPAL_RWF)}.`)
+      setError(t('getStarted.errors.minAmount', { amount: formatRwfDisplay(MIN_PRINCIPAL_RWF) }))
       return
     }
     if (!LOAN_PERIODS.includes(String(form.tenureMonths))) {
-      setError('Choose a valid financing period.')
+      setError(t('getStarted.errors.period'))
       return
     }
     if (!LOAN_PRODUCTS.includes(form.productType)) {
-      setError('Choose a Kredix product (loan type).')
+      setError(t('getStarted.errors.productType'))
       return
     }
     if (!LOAN_USES.includes(form.purpose)) {
-      setError('Choose the use of the loan.')
+      setError(t('getStarted.errors.purpose'))
       return
     }
     if (form.purpose === 'other' && !String(form.purposeDetail || '').trim()) {
-      setError('Please specify the use of the loan.')
+      setError(t('getStarted.errors.otherPurpose'))
       return
     }
     if (!EMPLOYMENT_STATUSES.includes(form.employmentStatus)) {
-      setError('Choose your employment status.')
+      setError(t('getStarted.errors.employmentStatus'))
       return
     }
     const monthlyIncome = Number(form.monthlyIncome)
     if (!Number.isFinite(monthlyIncome) || monthlyIncome <= 0) {
-      setError('Enter your average monthly income.')
+      setError(t('getStarted.errors.monthlyIncome'))
       return
     }
     const phone = toE164(form.countryCode, form.phoneNumber)
     if (!phone) {
-      setError('Enter your phone number after the country code.')
+      setError(t('getStarted.errors.phone'))
       return
     }
     if (!form.consent) {
-      setError('Please agree to be contacted about your application.')
+      setError(t('getStarted.errors.consent'))
       return
     }
 
@@ -129,13 +149,13 @@ export default function GetStartedForm() {
       const message =
         result?.message ||
         result?.data?.message ||
-        'Check your email for the next steps to create your password, activate your account, and continue your application.'
+        t('getStarted.defaultDoneMessage')
       setDone({ message, email: form.email })
     } catch (err) {
       if (err?.status === 429) {
-        setError('Too many attempts. Please try again shortly.')
+        setError(t('getStarted.errors.rateLimited'))
       } else {
-        setError(messageFromError(err, 'Could not submit your request. Please try again.'))
+        setError(messageFromError(err, t('getStarted.errors.submitFailed')))
       }
     } finally {
       setSubmitting(false)
@@ -143,21 +163,23 @@ export default function GetStartedForm() {
   }
 
   const selected = countryByIso(form.countryCode)
+  const langToggle = <LanguageToggle lang={lang} onChange={changeLang} t={t} />
 
   if (done) {
     return (
       <AuthLayout
-        title="Check your email"
-        description="We received your request. Kredix will email the steps to set your password and continue."
+        title={t('getStarted.checkEmailTitle')}
+        description={t('getStarted.checkEmailDescription')}
         footer={
           <>
-            Already finished those steps?{' '}
+            {t('getStarted.finishedSteps')}{' '}
             <Link to={`/login?next=${encodeURIComponent('/apply')}`} className="font-semibold text-[#073D2D]">
-              Sign in
+              {t('getStarted.signIn')}
             </Link>
           </>
         }
       >
+        <div className="mb-5">{langToggle}</div>
         <div className="text-center">
           <span className="inline-flex size-14 items-center justify-center rounded-full bg-[#E9F8EF] text-[#0F6B4F]">
             <Check className="size-7" aria-hidden />
@@ -165,18 +187,15 @@ export default function GetStartedForm() {
           <p className="mt-5 text-[15px] leading-relaxed text-[#3D4A44]">{done.message}</p>
           {done.email ? (
             <p className="mt-3 text-[14px] text-[#68736C]">
-              Sent to <span className="font-semibold text-[#111814]">{done.email}</span>
+              {t('getStarted.sentTo')} <span className="font-semibold text-[#111814]">{done.email}</span>
             </p>
           ) : null}
-          <p className="mt-6 text-[13.5px] leading-relaxed text-[#68736C]">
-            Use the link in the email to set your password, then claim your application and finish KYC and
-            documents in your account.
-          </p>
+          <p className="mt-6 text-[13.5px] leading-relaxed text-[#68736C]">{t('getStarted.checkEmailHelp')}</p>
           <Link
             to="/"
             className="mt-8 inline-flex min-h-12 items-center rounded-full border border-[#DDE4DF] px-6 text-[14.5px] font-semibold"
           >
-            Back to home
+            {t('getStarted.backHome')}
           </Link>
         </div>
       </AuthLayout>
@@ -185,22 +204,23 @@ export default function GetStartedForm() {
 
   return (
     <AuthLayout
-      title="Get started"
-      description="Tell us what you need. No password yet — we will email the steps to create your account and continue."
+      title={t('getStarted.title')}
+      description={t('getStarted.description')}
       footer={
         <>
-          Already have an account?{' '}
+          {t('getStarted.haveAccount')}{' '}
           <Link to={`/login?next=${encodeURIComponent('/apply')}`} className="font-semibold text-[#073D2D]">
-            Sign in
+            {t('getStarted.signIn')}
           </Link>
         </>
       }
     >
+      <div className="mb-5">{langToggle}</div>
       <form className="space-y-4" onSubmit={onSubmit}>
         {error ? <Alert>{error}</Alert> : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Amount needed (FRW)">
+          <Field label={t('getStarted.amount')}>
             <input
               className={inputClass}
               type="number"
@@ -209,44 +229,46 @@ export default function GetStartedForm() {
               inputMode="numeric"
               value={form.amount}
               onChange={set('amount')}
-              placeholder="e.g. 500000"
+              placeholder={t('getStarted.amountPlaceholder')}
               required
             />
           </Field>
-          <Field label="Tenure">
+          <Field label={t('getStarted.tenure')}>
             <select className={inputClass} value={form.tenureMonths} onChange={set('tenureMonths')} required>
               {LOAN_PERIODS.map((months) => (
                 <option key={months} value={months}>
-                  {months} month{months === '1' ? '' : 's'}
+                  {months === '1'
+                    ? t('getStarted.months', { count: months })
+                    : t('getStarted.monthsPlural', { count: months })}
                 </option>
               ))}
             </select>
           </Field>
         </div>
 
-        <Field label="Loan type">
+        <Field label={t('getStarted.productType')}>
           <select className={inputClass} value={form.productType} onChange={set('productType')} required>
-            <option value="">Select Kredix product</option>
+            <option value="">{t('getStarted.selectProduct')}</option>
             {LOAN_PRODUCTS.map((value) => (
               <option key={value} value={value}>
-                {LOAN_PRODUCT_LABELS[value] || value}
+                {t(`options.${value}`)}
               </option>
             ))}
           </select>
         </Field>
 
-        <Field label="Use of the loan">
+        <Field label={t('getStarted.purpose')}>
           <select className={inputClass} value={form.purpose} onChange={set('purpose')} required>
-            <option value="">Select use of the loan</option>
+            <option value="">{t('getStarted.selectPurpose')}</option>
             {LOAN_USES.map((value) => (
               <option key={value} value={value}>
-                {LOAN_USE_LABELS[value] || value}
+                {t(`options.${value}`)}
               </option>
             ))}
           </select>
         </Field>
         {form.purpose === 'other' ? (
-          <Field label="Specify use of the loan">
+          <Field label={t('getStarted.otherPurpose')}>
             <input
               className={inputClass}
               value={form.purposeDetail}
@@ -257,22 +279,22 @@ export default function GetStartedForm() {
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Employment status">
+          <Field label={t('getStarted.employmentStatus')}>
             <select
               className={inputClass}
               value={form.employmentStatus}
               onChange={set('employmentStatus')}
               required
             >
-              <option value="">Select status</option>
+              <option value="">{t('getStarted.selectEmployment')}</option>
               {EMPLOYMENT_STATUSES.map((value) => (
                 <option key={value} value={value}>
-                  {EMPLOYMENT_LABELS[value] || value}
+                  {t(`options.${value}`)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Monthly income (FRW)">
+          <Field label={t('getStarted.monthlyIncome')}>
             <input
               className={inputClass}
               type="number"
@@ -281,14 +303,14 @@ export default function GetStartedForm() {
               inputMode="numeric"
               value={form.monthlyIncome}
               onChange={set('monthlyIncome')}
-              placeholder="e.g. 200000"
+              placeholder={t('getStarted.incomePlaceholder')}
               required
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="First name">
+          <Field label={t('getStarted.firstName')}>
             <input
               className={inputClass}
               value={form.firstname}
@@ -297,7 +319,7 @@ export default function GetStartedForm() {
               required
             />
           </Field>
-          <Field label="Last name">
+          <Field label={t('getStarted.lastName')}>
             <input
               className={inputClass}
               value={form.lastname}
@@ -309,13 +331,13 @@ export default function GetStartedForm() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[14px] font-medium text-[#111814]">Phone number</p>
+          <p className="mb-1.5 text-[14px] font-medium text-[#111814]">{t('getStarted.phone')}</p>
           <div className="flex items-stretch gap-2">
             <select
               className="h-12 w-[9.75rem] max-w-[9.75rem] shrink-0 grow-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
               value={form.countryCode}
               onChange={set('countryCode')}
-              aria-label="Country code"
+              aria-label={t('getStarted.countryCode')}
               autoComplete="tel-country-code"
             >
               {COUNTRY_CODES.map((country) => (
@@ -330,17 +352,15 @@ export default function GetStartedForm() {
               onChange={set('phoneNumber')}
               autoComplete="tel-national"
               inputMode="numeric"
-              placeholder="7xx xxx xxx"
-              aria-label={`Phone number after ${selected.dial}`}
+              placeholder={t('getStarted.phonePlaceholder')}
+              aria-label={t('getStarted.phoneAfter', { dial: selected.dial })}
               required
             />
           </div>
-          <p className="mt-1.5 text-[12.5px] text-[#68736C]">
-            Choose the country code, then enter the rest of the number. A leading 0 is not needed.
-          </p>
+          <p className="mt-1.5 text-[12.5px] text-[#68736C]">{t('getStarted.phoneHint')}</p>
         </div>
 
-        <Field label="Email">
+        <Field label={t('getStarted.email')}>
           <input
             className={inputClass}
             type="email"
@@ -353,10 +373,10 @@ export default function GetStartedForm() {
 
         <label className="flex items-start gap-3 text-[14px] text-[#3D4A44]">
           <input type="checkbox" className="mt-1" checked={form.consent} onChange={set('consent')} required />
-          I agree to be contacted about my application and account.
+          {t('getStarted.consent')}
         </label>
         <PrimaryButton type="submit" className="w-full" disabled={submitting || !form.consent}>
-          {submitting ? 'Submitting…' : 'Continue'}
+          {submitting ? t('getStarted.submitting') : t('getStarted.submit')}
         </PrimaryButton>
       </form>
     </AuthLayout>

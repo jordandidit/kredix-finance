@@ -66,35 +66,79 @@ function ReasonList({ title, items, tone }) {
   )
 }
 
-function CCard({ c, component, isCollateral, figures }) {
+function scoreToneClass(c) {
+  if (!c || c.score == null || Number.isNaN(Number(c.score))) {
+    if (c?.meetsMinimum === false || String(c?.status || '').toUpperCase() === 'INCOMPLETE') {
+      return 'text-[#B42318]'
+    }
+    return 'text-[#111814]'
+  }
+  if (c.meetsMinimum === false) return 'text-[#B42318]'
+  const score = Number(c.score)
+  const min = c.minimum != null && Number.isFinite(Number(c.minimum)) ? Number(c.minimum) : 0.5
+  const strongAt = min + (1 - Math.min(min, 1)) * 0.5
+  if (score >= strongAt) return 'text-[#0F6B4F]'
+  if (c.meetsMinimum === true || score >= min) return 'text-[#7A5B00]'
+  return 'text-[#B42318]'
+}
+
+function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
   const [open, setOpen] = useState(false)
   if (!c) return null
   const items = Array.isArray(c.items) ? c.items : []
   const missing = Array.isArray(c.missingInputs) ? c.missingInputs : []
   const drivers = Array.isArray(component?.drivers) ? component.drivers : []
   const showScore = c.score !== null && c.score !== undefined
+  const borderTone =
+    c.meetsMinimum === false || String(c.status || '').toUpperCase() === 'INCOMPLETE'
+      ? 'border-[#F0C7C3]'
+      : c.meetsMinimum === true
+        ? 'border-[#F3D9A4]'
+        : 'border-[#E4E9E6]'
   return (
-    <div className="rounded-[16px] border border-[#E4E9E6] bg-white p-4">
+    <div className={`rounded-[16px] border bg-white p-4 ${borderTone}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-[14.5px] font-semibold text-[#073D2D]">{c.name || component?.title}</p>
-        <Pill className={C_STATUS_TONES[c.status] || 'bg-[#EEF3F0] text-[#3D4A44]'}>{c.status || '—'}</Pill>
+        <Pill
+          className={
+            c.meetsMinimum === false
+              ? 'bg-[#FDECEC] text-[#B42318]'
+              : C_STATUS_TONES[c.status] || 'bg-[#EEF3F0] text-[#3D4A44]'
+          }
+        >
+          {c.status || '—'}
+        </Pill>
       </div>
-      <p className="mt-2 text-[24px] font-semibold tracking-[-0.03em] tabular-nums text-[#111814]">
+      <p className={`mt-2 text-[24px] font-semibold tracking-[-0.03em] tabular-nums ${scoreToneClass(c)}`}>
         {showScore ? formatFraction(c.score) : '—'}
       </p>
       <p className="mt-0.5 text-[12.5px] text-[#68736C]">
         Minimum {formatFraction(c.minimum)}
-        {c.meetsMinimum === true ? ' · meets minimum' : ''}
+        {c.meetsMinimum === true ? ' · meets minimum (caution)' : ''}
         {c.meetsMinimum === false ? ' · below minimum' : ''}
         {isCollateral ? ' · not part of the total score' : c.weight != null ? ` · weight ${formatFraction(c.weight)}` : ''}
       </p>
       {missing.length ? (
         <div className="mt-3 rounded-[10px] bg-[#FFF8E8] px-3 py-2 text-[12.5px] text-[#7A5B00]">
           <p className="font-semibold">Unanswered questions</p>
-          <ul className="mt-1 list-disc pl-4">
-            {missing.map((name) => (
-              <li key={name}>{questionForInput(name)}</li>
-            ))}
+          <ul className="mt-1 space-y-1">
+            {missing.map((name) =>
+              onJumpToInput ? (
+                <li key={name}>
+                  <button
+                    type="button"
+                    className="text-left font-medium text-[#B42318] underline-offset-2 hover:underline"
+                    onClick={() => onJumpToInput(name)}
+                  >
+                    {questionForInput(name)}
+                  </button>
+                </li>
+              ) : (
+                <li key={name} className="list-disc ml-4">
+                  {questionForInput(name)}
+                </li>
+              ),
+            )}
           </ul>
         </div>
       ) : null}
@@ -170,7 +214,13 @@ function CCard({ c, component, isCollateral, figures }) {
 /**
  * Renders one stored RATIOS result (`RatiosResultResponse`) exactly as returned by the server.
  */
-export default function RatiosResult({ response, stale = false, historical = false, evaluatorLabel }) {
+export default function RatiosResult({
+  response,
+  stale = false,
+  historical = false,
+  evaluatorLabel,
+  onJumpToInput,
+}) {
   const [figuresOpen, setFiguresOpen] = useState(false)
   const result = response?.result
   if (!result) return null
@@ -275,12 +325,13 @@ export default function RatiosResult({ response, stale = false, historical = fal
             component={componentFor(explanations, index)}
             isCollateral={key === 'collateral'}
             figures={result.figures}
+            onJumpToInput={onJumpToInput}
           />
         ))}
       </div>
 
       <ReasonList title="Deny reasons" items={denyReasons} tone="border-[#F0C7C3] bg-[#FDECEC] text-[#7A1F17]" />
-      <ReasonList title="Risk factors" items={riskFactors} tone="border-[#D6E4F5] bg-[#F3F8FF] text-[#143B82]" />
+      <ReasonList title="Risk factors" items={riskFactors} tone="border-[#F0C7C3] bg-[#FDECEC] text-[#B42318]" />
 
       {evidence.length ? (
         <Card>

@@ -79,7 +79,14 @@ export default function StaffLoanList({
 
   useEffect(() => {
     setQuery(searchParams.get('q') || '')
-  }, [searchParams])
+    const statusFromUrl = lockedStatus || searchParams.get('status') || ''
+    setFilters((current) => ({
+      ...current,
+      status: statusFromUrl,
+      informationResponseReceived: searchParams.get('informationResponseReceived') === 'true',
+      page: 0,
+    }))
+  }, [searchParams, lockedStatus])
 
   useEffect(() => {
     let cancelled = false

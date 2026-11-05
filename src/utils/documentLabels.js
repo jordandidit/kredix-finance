@@ -1,0 +1,152 @@
+/**
+ * Human-readable document labels and short helper copy for staff/borrower UI.
+ * Prefer these over raw API enum / camelCase field names.
+ */
+import { DOCUMENT_TYPE_LABELS } from '../constants/lending'
+
+/** Extra friendly labels (override or extend DOCUMENT_TYPE_LABELS). */
+export const DOCUMENT_LABELS = {
+  ...DOCUMENT_TYPE_LABELS,
+  NATIONAL_ID_OR_PASSPORT: 'National ID / Passport',
+  NATIONAL_ID_FRONT: 'National ID — Front side',
+  NATIONAL_ID_BACK: 'National ID — Back side',
+  PASSPORT: 'Passport',
+  PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
+  BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statements (last 6 months)',
+  BANK_STATEMENT_LAST_6_MONTHS: 'Bank statements (last 6 months)',
+  PROOF_OF_RESIDENCE: 'Proof of residence',
+  PASSPORT_PHOTO: 'Passport-size photo',
+  COLLATERAL_DOCUMENT: 'Collateral documents',
+  GUARANTOR_DOCUMENT: 'Guarantor documents',
+  BUSINESS_REGISTRATION: 'Business registration certificate',
+  TIN_CERTIFICATE: 'TIN certificate',
+  FINANCIAL_RECORDS: 'Business financial records',
+  BUSINESS_BANK_STATEMENT: 'Business bank statements',
+  BUSINESS_LICENSE: 'Business license',
+  DIRECTOR_ID: "Director's national ID",
+  OTHER: 'Other supporting document',
+}
+
+export const DOCUMENT_HINTS = {
+  NATIONAL_ID_OR_PASSPORT: 'Clear photo or scan of both sides if it is a national ID.',
+  NATIONAL_ID_FRONT: 'Front of the national ID card.',
+  NATIONAL_ID_BACK: 'Back of the national ID card.',
+  PROOF_OF_INCOME: 'Recent payslip, employment letter, or business income proof.',
+  BANK_OR_MOBILE_MONEY_STATEMENT: 'Statements covering roughly the last six months.',
+  BANK_STATEMENT_LAST_6_MONTHS: 'Statements covering the last six months.',
+  PROOF_OF_RESIDENCE: 'Utility bill, lease, or local authority residence proof.',
+  PASSPORT_PHOTO: 'Recent passport-style photo of the applicant.',
+  COLLATERAL_DOCUMENT: 'Title, valuation, or ownership proof for pledged assets.',
+  GUARANTOR_DOCUMENT: 'Guarantor ID and any supporting papers.',
+  BUSINESS_REGISTRATION: 'Certificate of incorporation or business registration.',
+  TIN_CERTIFICATE: 'Tax identification certificate for the business.',
+  FINANCIAL_RECORDS: 'Recent financial statements or books.',
+  BUSINESS_BANK_STATEMENT: 'Business account statements.',
+  BUSINESS_LICENSE: 'Valid trading or operating license.',
+  DIRECTOR_ID: 'IDs for company directors or owners.',
+  OTHER: 'Any other document requested by Kredix.',
+}
+
+const CAMEL_ALIASES = {
+  nationalId: 'NATIONAL_ID_OR_PASSPORT',
+  nationalIdFront: 'NATIONAL_ID_FRONT',
+  nationalIdBack: 'NATIONAL_ID_BACK',
+  proofOfIncome: 'PROOF_OF_INCOME',
+  bankStatement: 'BANK_OR_MOBILE_MONEY_STATEMENT',
+  bankStatementLast6Months: 'BANK_STATEMENT_LAST_6_MONTHS',
+  proofOfResidence: 'PROOF_OF_RESIDENCE',
+  passportPhoto: 'PASSPORT_PHOTO',
+  collateralDocs: 'COLLATERAL_DOCUMENT',
+  guarantorDocs: 'GUARANTOR_DOCUMENT',
+  incorporation: 'BUSINESS_REGISTRATION',
+  tinCertificate: 'TIN_CERTIFICATE',
+  financialStatements: 'FINANCIAL_RECORDS',
+  bankStatements: 'BUSINESS_BANK_STATEMENT',
+  directorIds: 'DIRECTOR_ID',
+  businessLicense: 'BUSINESS_LICENSE',
+}
+
+function humanizeToken(value) {
+  return String(value || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase())
+}
+
+export function normalizeDocumentType(value) {
+  if (value == null || value === '') return ''
+  const raw = String(value).trim()
+  if (DOCUMENT_LABELS[raw] || DOCUMENT_TYPE_LABELS[raw]) return raw
+  if (CAMEL_ALIASES[raw]) return CAMEL_ALIASES[raw]
+  const upper = raw
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .toUpperCase()
+  if (DOCUMENT_LABELS[upper] || DOCUMENT_TYPE_LABELS[upper]) return upper
+  return raw
+}
+
+export function documentLabel(value) {
+  if (!value) return '—'
+  const key = normalizeDocumentType(value)
+  return DOCUMENT_LABELS[key] || DOCUMENT_TYPE_LABELS[key] || humanizeToken(value)
+}
+
+export function documentHint(value) {
+  const key = normalizeDocumentType(value)
+  return DOCUMENT_HINTS[key] || ''
+}
+
+/** Default personal package used when API does not return required types. */
+export const DEFAULT_REQUIRED_DOCUMENT_TYPES = [
+  'NATIONAL_ID_OR_PASSPORT',
+  'PROOF_OF_INCOME',
+  'BANK_OR_MOBILE_MONEY_STATEMENT',
+  'PROOF_OF_RESIDENCE',
+  'PASSPORT_PHOTO',
+]
+
+export function documentPresenceStatus(doc) {
+  const status = String(doc?.status || '').toUpperCase()
+  if (status === 'VERIFIED') return 'verified'
+  if (status === 'REJECTED') return 'rejected'
+  if (status === 'UPLOADED' || doc) return 'uploaded'
+  return 'missing'
+}
+
+/**
+ * Build a checklist from required types + uploaded documents.
+ * @returns {{ type: string, label: string, hint: string, status: 'verified'|'uploaded'|'rejected'|'missing', docs: object[] }[]}
+ */
+export function buildDocumentChecklist(requiredTypes, documents = []) {
+  const required = (requiredTypes?.length ? requiredTypes : DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
+    normalizeDocumentType,
+  )
+  const byType = new Map()
+  for (const doc of documents || []) {
+    const type = normalizeDocumentType(doc.documentType || doc.type)
+    if (!type) continue
+    if (!byType.has(type)) byType.set(type, [])
+    byType.get(type).push(doc)
+  }
+
+  const rows = required.map((type) => {
+    const docs = byType.get(type) || []
+    let status = 'missing'
+    if (docs.some((d) => String(d.status || '').toUpperCase() === 'VERIFIED')) status = 'verified'
+    else if (docs.some((d) => String(d.status || '').toUpperCase() === 'REJECTED') && docs.every((d) => String(d.status || '').toUpperCase() === 'REJECTED'))
+      status = 'rejected'
+    else if (docs.length) status = 'uploaded'
+    return {
+      type,
+      label: documentLabel(type),
+      hint: documentHint(type),
+      status,
+      docs,
+    }
+  })
+
+  return rows
+}

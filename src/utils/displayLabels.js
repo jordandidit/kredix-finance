@@ -1,7 +1,6 @@
 import {
   ASSESSMENT_OUTCOME_LABELS,
   BORROWER_LOAN_STATUS_LABELS,
-  DOCUMENT_TYPE_LABELS,
   FORM_TO_API,
   LOAN_STATUS_LABELS,
   PRODUCT_TYPE_LABELS,
@@ -9,6 +8,7 @@ import {
   assessmentOutcomeForDisplay,
 } from '../constants/lending'
 import { borrowerDisplayName, borrowerLabel } from './borrower'
+import { documentLabel as friendlyDocumentLabel } from './documentLabels'
 
 function humanizeToken(value) {
   return String(value || '')
@@ -47,8 +47,7 @@ export function assessmentLabel(loan, assessmentOrOutcome) {
 }
 
 export function documentTypeLabel(value) {
-  if (!value) return '—'
-  return DOCUMENT_TYPE_LABELS[value] || humanizeToken(value)
+  return friendlyDocumentLabel(value)
 }
 
 export function repaymentFrequencyLabel(value) {

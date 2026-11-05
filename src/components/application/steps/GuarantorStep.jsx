@@ -9,10 +9,13 @@ export default function GuarantorStep({ t }) {
   const included = useWatch({ name: 'guarantor.included' })
 
   return (
-    <FormSection title={t('sections.guarantor')}>
+    <FormSection
+      title={t('sections.guarantor')}
+      description="Optional — only include a guarantor when the file needs one. Choosing No is allowed."
+    >
       <RadioGroup
         name="guarantor.included"
-        label={t('fields.includeGuarantor')}
+        label={`${t('fields.includeGuarantor')} (${t('optional')})`}
         required
         options={YES_NO.map((value) => ({ value, label: t(value) }))}
       />

@@ -148,11 +148,11 @@ export default function SecuritySection({
       <Card>
         <h2 className="text-[16px] font-semibold">Guarantors</h2>
         <p className="mt-1 text-[13px] text-[#68736C]">
-          Declared application data. Staff appraisal is separate from document verification and does
-          not record legal guarantee execution.
+          Optional on the application. Declared only when the borrower included one. Staff appraisal is
+          separate from document verification and does not record legal guarantee execution.
         </p>
         {guarantors.length === 0 ? (
-          <p className="mt-3 text-[14.5px] text-[#68736C]">Not provided</p>
+          <p className="mt-3 text-[14.5px] text-[#68736C]">None declared — guarantor is optional for this file.</p>
         ) : (
           <ul className="mt-4 space-y-4">
             {guarantors.map((item, index) => {

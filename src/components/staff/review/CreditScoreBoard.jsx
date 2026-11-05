@@ -18,8 +18,8 @@ const RECOMMENDATION_STYLES = {
     ring: '#43D17A',
   },
   REVIEW: {
-    wrap: 'border-[#D6E4F5] bg-[#F3F8FF]',
-    title: 'text-[#1849A9]',
+    wrap: 'border-[#F3D9A4] bg-[#FFF8E8]',
+    title: 'text-[#7A5B00]',
     ring: '#F6B93B',
   },
   INCOMPLETE: {
@@ -151,8 +151,21 @@ function ScoreRing({ score, grade, tone }) {
 
 function minimumHint(c) {
   if (!c || c.meetsMinimum == null) return null
-  if (c.meetsMinimum) return 'Meets minimum'
+  if (c.meetsMinimum === false) return 'Below minimum'
+  const score = Number(c.score)
+  const min =
+    c.minimum != null && Number.isFinite(Number(c.minimum)) ? Number(c.minimum) : 0.5
+  const strongAt = min + (1 - Math.min(min, 1)) * 0.5
+  if (Number.isFinite(score) && score >= strongAt) return 'Strong'
+  if (c.meetsMinimum) return 'Meets minimum — caution'
   return 'Below minimum'
+}
+
+function rowAccent(tone) {
+  if (tone === SCORE_TONES.bad) return 'border-l-[3px] border-l-[#EF6A5A]'
+  if (tone === SCORE_TONES.mid) return 'border-l-[3px] border-l-[#F6B93B]'
+  if (tone === SCORE_TONES.good) return 'border-l-[3px] border-l-[#43D17A]'
+  return 'border-l-[3px] border-l-transparent'
 }
 
 function defaultSelectedKey(result) {
@@ -273,23 +286,25 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
                     role="option"
                     aria-selected={selected}
                     onClick={() => openComponent(key)}
-                    className={`flex h-full w-full items-center gap-3 rounded-[14px] border px-3 py-2 text-left transition-colors duration-150 ${
+                    className={`flex h-full w-full items-center gap-3 rounded-[14px] border px-3 py-2 text-left transition-colors duration-150 ${rowAccent(barTone)} ${
                       selected
                         ? 'border-[#0F6B4F]/35 bg-[#E9F8EF]'
-                        : 'border-transparent hover:border-[#E4E9E6] hover:bg-[#F7F9F8]'
+                        : 'border-[#E4E9E6] hover:bg-[#F7F9F8]'
                     }`}
                   >
                     <span
-                      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full ${
-                        selected ? 'bg-[#0F6B4F] text-white' : 'bg-[#E8F3EE] text-[#0F6B4F]'
-                      }`}
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-white"
+                      style={{ background: barTone === SCORE_TONES.empty ? '#C5CDC8' : barTone }}
                     >
                       <Icon className="size-3.5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13.5px] font-semibold text-[#111814]">{label}</span>
-                        <span className="shrink-0 tabular-nums text-[13.5px] font-semibold text-[#073D2D]">
+                        <span
+                          className="shrink-0 tabular-nums text-[13.5px] font-semibold"
+                          style={{ color: barTone === SCORE_TONES.empty ? '#073D2D' : barTone }}
+                        >
                           {show ? formatFraction(c.score) : '—'}
                         </span>
                       </span>

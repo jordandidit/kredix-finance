@@ -1,28 +1,49 @@
 /**
  * Lightweight password strength for UI feedback (not a security guarantee).
  * Returns score 0–4 and a short label.
+ *
+ * Required policy (must all pass before Good/Strong / green):
+ * - 8+ characters
+ * - mixed case
+ * - a number
+ * - a symbol
  */
 export function scorePassword(password) {
   const value = String(password || '')
   if (!value) {
-    return { score: 0, label: '', percent: 0 }
+    return { score: 0, label: '', percent: 0, meetsPolicy: false }
   }
 
+  const hasMinLength = value.length >= 8
+  const hasMixedCase = /[a-z]/.test(value) && /[A-Z]/.test(value)
+  const hasNumber = /\d/.test(value)
+  const hasSymbol = /[^A-Za-z0-9]/.test(value)
+  const hasLongLength = value.length >= 12
+
+  const requirements = [hasMinLength, hasMixedCase, hasNumber, hasSymbol]
+  const metCount = requirements.filter(Boolean).length
+  const meetsPolicy = metCount === 4
+
   let score = 0
-  if (value.length >= 8) score += 1
-  if (value.length >= 12) score += 1
-  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1
-  if (/\d/.test(value)) score += 1
-  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  let label = ''
 
-  // Cap at 4 for meter segments
-  score = Math.min(4, score)
+  if (!meetsPolicy) {
+    // Never green until every required criterion (including symbol) is met.
+    score = metCount <= 1 ? 1 : 2
+    label = score === 1 ? 'Weak' : 'Fair'
+  } else if (hasLongLength) {
+    score = 4
+    label = 'Strong'
+  } else {
+    score = 3
+    label = 'Good'
+  }
 
-  const labels = ['', 'Weak', 'Fair', 'Good', 'Strong']
   return {
     score,
-    label: labels[score],
+    label,
     percent: (score / 4) * 100,
+    meetsPolicy,
   }
 }
 

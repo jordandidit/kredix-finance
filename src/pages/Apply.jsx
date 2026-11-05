@@ -51,6 +51,16 @@ function focusFirst(path) {
   if (typeof el.focus === 'function') el.focus({ preventScroll: true })
 }
 
+function readApplyLang() {
+  try {
+    const saved = sessionStorage.getItem('kredix.apply.lang')
+    if (saved === 'rw' || saved === 'en') return saved
+  } catch {
+    /* ignore */
+  }
+  return 'en'
+}
+
 function buildInitialValues(userId, user, priorApplication = null) {
   const pointer = userId ? loadDraft(userId) : null
   const intent = loadApplyIntent()
@@ -58,7 +68,7 @@ function buildInitialValues(userId, user, priorApplication = null) {
   values = applyIntentToDefaults(values, intent)
   values = prefillPersonalDetails(values, { user, priorApplication })
   const step = pointer ? Math.min(Number(pointer.step) || 0, STEPS.length - 1) : 0
-  return { values, step, lang: pointer?.lang || 'en', hasPointer: Boolean(pointer) }
+  return { values, step, lang: pointer?.lang || readApplyLang(), hasPointer: Boolean(pointer) }
 }
 
 export default function Apply() {
@@ -89,7 +99,15 @@ function ApplyWizard({ user }) {
   const userRef = useRef(user)
   userRef.current = user
   const initial = useMemo(() => buildInitialValues(userId, user), [userId, user])
-  const [lang, setLang] = useState(initial.lang)
+  const [lang, setLangState] = useState(initial.lang)
+  const setLang = (next) => {
+    setLangState(next)
+    try {
+      sessionStorage.setItem('kredix.apply.lang', next)
+    } catch {
+      /* ignore */
+    }
+  }
   const [step, setStep] = useState(initial.step)
   const [showDraft, setShowDraft] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -506,7 +524,6 @@ function ApplyWizard({ user }) {
                   step={step}
                   isLast={isLast}
                   submitting={submitting}
-                  saveStatus={saveStatus}
                   t={t}
                   onBack={() => setStep((s) => Math.max(0, s - 1))}
                 />

@@ -480,7 +480,9 @@ export default function CreditScoringStudio({
                       </li>
                     ))}
                     {(latest.explanations.riskFactors || []).map((item) => (
-                      <li key={item.code}>{item.title || item.code}</li>
+                      <li key={item.code} className="text-[#B42318]">
+                        {item.title || item.code}
+                      </li>
                     ))}
                   </ul>
                 ) : (
@@ -495,7 +497,12 @@ export default function CreditScoringStudio({
 
           {pane === 'factors' ? (
             latest ? (
-              <RatiosResult response={latest} stale={stale} evaluatorLabel={null} />
+              <RatiosResult
+                response={latest}
+                stale={stale}
+                evaluatorLabel={null}
+                onJumpToInput={editable ? openAppraisalFacts : undefined}
+              />
             ) : (
               <p className="text-[14px] text-[#68736C]">Run automated analysis to see C1–C5 factor detail.</p>
             )

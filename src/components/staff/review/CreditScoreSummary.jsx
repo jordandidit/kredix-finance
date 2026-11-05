@@ -10,7 +10,7 @@ import {
 
 const OUTCOME_PILL = {
   RECOMMEND: 'bg-[#E9F8EF] text-[#0F6B4F] border-[#CDEAD9]',
-  REVIEW: 'bg-[#F3F8FF] text-[#1849A9] border-[#D6E4F5]',
+  REVIEW: 'bg-[#FFF8E8] text-[#7A5B00] border-[#F3D9A4]',
   INCOMPLETE: 'bg-[#FFF8E8] text-[#7A5B00] border-[#F3D9A4]',
   NOT_RECOMMENDED: 'bg-[#FDECEC] text-[#B42318] border-[#F0C7C3]',
   DENY: 'bg-[#FDECEC] text-[#B42318] border-[#F0C7C3]',
