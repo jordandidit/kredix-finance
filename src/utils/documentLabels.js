@@ -2,7 +2,7 @@
  * Human-readable document labels and short helper copy for staff/borrower UI.
  * Prefer these over raw API enum / camelCase field names.
  */
-import { DOCUMENT_TYPE_LABELS } from '../constants/lending'
+import { DOCUMENT_TYPE_LABELS } from '../constants/lending.js'
 
 /** Extra friendly labels (override or extend DOCUMENT_TYPE_LABELS). */
 export const DOCUMENT_LABELS = {
@@ -19,6 +19,7 @@ export const DOCUMENT_LABELS = {
   PASSPORT_PHOTO: 'Passport-size photo',
   COLLATERAL_DOCUMENT: 'Collateral documents',
   GUARANTOR_DOCUMENT: 'Guarantor documents',
+  ASSET_QUOTATION: 'Asset quotation',
   BUSINESS_REGISTRATION: 'Business registration certificate',
   TIN_CERTIFICATE: 'TIN certificate',
   FINANCIAL_RECORDS: 'Business financial records',
@@ -40,6 +41,8 @@ export const DOCUMENT_HINTS = {
   PASSPORT_PHOTO: 'Recent passport-style photo of the applicant.',
   COLLATERAL_DOCUMENT: 'Title, valuation, or ownership proof for pledged assets.',
   GUARANTOR_DOCUMENT: 'Guarantor ID and any supporting papers.',
+  ASSET_QUOTATION:
+    'Supplier quotation or pro-forma invoice for the asset you want to finance.',
   BUSINESS_REGISTRATION: 'Certificate of incorporation or business registration.',
   TIN_CERTIFICATE: 'Tax identification certificate for the business.',
   FINANCIAL_RECORDS: 'Recent financial statements or books.',
@@ -61,6 +64,7 @@ const CAMEL_ALIASES = {
   passportPhoto: 'PASSPORT_PHOTO',
   collateralDocs: 'COLLATERAL_DOCUMENT',
   guarantorDocs: 'GUARANTOR_DOCUMENT',
+  assetQuotation: 'ASSET_QUOTATION',
   incorporation: 'BUSINESS_REGISTRATION',
   tinCertificate: 'TIN_CERTIFICATE',
   financialStatements: 'FINANCIAL_RECORDS',
@@ -68,6 +72,8 @@ const CAMEL_ALIASES = {
   directorIds: 'DIRECTOR_ID',
   businessLicense: 'BUSINESS_LICENSE',
 }
+
+export { lendingBlockerLabel } from './lendingBlockers.js'
 
 function humanizeToken(value) {
   return String(value || '')

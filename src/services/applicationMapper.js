@@ -53,11 +53,18 @@ export function needsBusinessDocuments(values) {
   )
 }
 
+/** Asset Finance / Finance Lease need a supplier quotation (Credit Policy §9.4). */
+export function needsAssetQuotationDocument(values) {
+  const productType = mapEnum('productType', values?.financing?.productType)
+  return ['ASSET_FINANCE', 'FINANCE_LEASE', 'ASSET_FINANCING_LEASING'].includes(productType)
+}
+
 export function requiredDocumentKeys(values) {
   const keys = ['nationalId', 'proofOfIncome', 'bankStatement', 'proofOfResidence', 'passportPhoto']
   if (needsBusinessDocuments(values)) {
     keys.push('incorporation', 'tinCertificate')
   }
+  if (needsAssetQuotationDocument(values)) keys.push('assetQuotation')
   if (values?.collateral?.hasCollateral === 'yes') keys.push('collateralDocs')
   if (values?.guarantor?.included === 'yes') keys.push('guarantorDocs')
   return keys

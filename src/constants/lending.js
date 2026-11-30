@@ -143,6 +143,7 @@ export const DOCUMENT_TYPE_LABELS = {
   PASSPORT_PHOTO: 'Passport-size photo',
   COLLATERAL_DOCUMENT: 'Collateral documents',
   GUARANTOR_DOCUMENT: 'Guarantor documents',
+  ASSET_QUOTATION: 'Asset quotation',
   BUSINESS_REGISTRATION: 'Business registration certificate',
   TIN_CERTIFICATE: 'TIN certificate',
   FINANCIAL_RECORDS: 'Business financial records',
@@ -238,6 +239,7 @@ export const FILE_TO_DOCUMENT_TYPE = {
   collateralDocs: 'COLLATERAL_DOCUMENT',
   ownershipDocument: 'COLLATERAL_DOCUMENT',
   guarantorDocs: 'GUARANTOR_DOCUMENT',
+  assetQuotation: 'ASSET_QUOTATION',
   incorporation: 'BUSINESS_REGISTRATION',
   tinCertificate: 'TIN_CERTIFICATE',
   financialStatements: 'FINANCIAL_RECORDS',
@@ -245,6 +247,13 @@ export const FILE_TO_DOCUMENT_TYPE = {
   directorIds: 'DIRECTOR_ID',
   businessLicense: 'BUSINESS_LICENSE',
 }
+
+/** Products where the backend requires ASSET_QUOTATION (Credit Policy §9.4). */
+export const ASSET_QUOTATION_PRODUCT_TYPES = [
+  'ASSET_FINANCE',
+  'FINANCE_LEASE',
+  'ASSET_FINANCING_LEASING',
+]
 
 export const PERSONAL_DOCUMENT_KEYS = [
   { key: 'nationalId', type: 'NATIONAL_ID_OR_PASSPORT', required: true },

@@ -324,6 +324,9 @@ const rw = {
     passportPhoto: 'Ifoto ngufi',
     collateralDocs: 'Inyandiko z’Ingwate (niba zihari)',
     guarantorDocs: 'Inyandiko z’Umwishingizi (niba zihari)',
+    assetQuotation: 'Igiciro cy’igicuruzwa (quotation)',
+    assetQuotationHint:
+      'Igiciro cyangwa invoice ya supplier y’igicuruzwa ushaka gufatwa n’inguzanyo.',
     incorporation: 'Icyemezo cy’Iyandikwa ry’Ikigo',
     tinCertificate: 'Icyemezo cya TIN',
     financialStatements: 'Raporo z’Imari cyangwa inyandiko z’Ubucuruzi',

@@ -1,3 +1,5 @@
+import { lendingBlockerLabel } from '../utils/lendingBlockers.js'
+
 export function isTechnicalDisplayText(text) {
   if (!text || typeof text !== 'string') return false
   return (
@@ -203,7 +205,9 @@ export function userMessageFromError(error, fallback = 'Something went wrong. Pl
   else if (status === 429) base = messageFromError(error, 'Too many attempts. Please try again shortly.')
 
   if (blockers.length) {
-    const readable = blockers.map((item) => humanizeIdentifier(item)).filter(Boolean)
+    const readable = blockers
+      .map((item) => lendingBlockerLabel(item) || humanizeIdentifier(item))
+      .filter(Boolean)
     if (readable.length) return `${base}\n\n• ${readable.join('\n• ')}`
   }
   return sanitizeMessage(base, fallback)

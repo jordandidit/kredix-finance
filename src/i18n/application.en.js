@@ -324,6 +324,9 @@ const en = {
     passportPhoto: 'Passport Photo',
     collateralDocs: 'Collateral Documents',
     guarantorDocs: 'Guarantor Documents',
+    assetQuotation: 'Asset quotation',
+    assetQuotationHint:
+      'Supplier quotation or pro-forma invoice for the asset you want to finance.',
     incorporation: 'Certificate of Incorporation / Registration',
     tinCertificate: 'TIN Certificate',
     financialStatements: 'Business Financial Statements / Records',

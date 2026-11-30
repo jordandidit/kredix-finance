@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Card, DefinitionList, Field, PrimaryButton, inputClass, textareaClass } from '../../portal/ui'
 import { humanizeIdentifier } from '../../../api/errors'
 import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
+import { lendingBlockerLabel } from '../../../utils/lendingBlockers'
 import { formatDateTime } from '../../../utils/money'
 import { ActionFeedback } from './ActionFeedback'
 import { valueOrMissing } from './display'
@@ -597,9 +598,10 @@ export function BackendReadinessBanner({ readiness }) {
           <ul className="mt-1 space-y-1 text-[13.5px]">
             {blockers.map((item, index) => {
               const label =
-                typeof item === 'string'
+                lendingBlockerLabel(item) ||
+                (typeof item === 'string'
                   ? humanizeIdentifier(item)
-                  : humanizeIdentifier(item.message || item.reason || item.code)
+                  : humanizeIdentifier(item.message || item.reason || item.code))
               if (!label) return null
               return <li key={typeof item === 'string' ? item : item.code || index}>{label}</li>
             })}
