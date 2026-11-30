@@ -335,10 +335,10 @@ export default function Solutions() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="lg:sticky lg:top-[max(5.75rem,calc(50svh-16.5rem))] lg:z-10">
+          <div className="min-w-0 lg:col-span-7">
+            <div className="min-w-0 lg:sticky lg:top-[max(5.75rem,calc(50svh-16.5rem))] lg:z-10">
               <motion.div
-                className="w-full"
+                className="w-full min-w-0 max-w-full"
                 initial={{ opacity: 0, y: 40 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}

@@ -1,141 +1,257 @@
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { CheckCircle2, IdCard, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { messageFromError, userMessageFromError } from '../api/errors'
+import { refreshAccessToken } from '../api/http'
 import { useAuth } from '../auth/AuthContext'
 import { getKycDetails, getKycStatus, startKycVerification } from '../services/kycService'
 import {
   flattenKycFields,
+  kycActionLabel,
+  kycFailureMessage,
   kycStatusHeadline,
   kycVerifiedFromPayload,
+  normalizeKycStatus,
 } from '../utils/kycDisplay'
 import {
   Alert,
   Card,
   DefinitionList,
-  Field,
   LoadingScreen,
   PageHeader,
   PrimaryButton,
-  inputClass,
+  SecondaryButton,
 } from '../components/portal/ui'
 
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/jpg,image/webp,.jpg,.jpeg,.png,.webp'
-const MAX_BYTES = 10 * 1024 * 1024
+const POLL_MS = 3000
+const POLL_TIMEOUT_MS = 2 * 60 * 1000
+const NEXT_STORAGE_KEY = 'kredix.kyc.next'
 
-const ID_TYPE_OPTIONS = [
-  { value: 'IDENTITY_CARD', label: 'National ID / identity card' },
-  { value: 'PASSPORT', label: 'Passport' },
-]
-
-function validateImage(file, label) {
-  if (!file) return `${label} is required.`
-  if (file.size > MAX_BYTES) return `${label} must be 10 MB or smaller.`
-  if (file.type && !String(file.type).startsWith('image/')) {
-    return `${label} must be an image (JPG, PNG, or WebP).`
+function readStoredNext() {
+  try {
+    return sessionStorage.getItem(NEXT_STORAGE_KEY) || ''
+  } catch {
+    return ''
   }
-  return null
+}
+
+function storeNext(path) {
+  try {
+    if (path) sessionStorage.setItem(NEXT_STORAGE_KEY, path)
+    else sessionStorage.removeItem(NEXT_STORAGE_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearDiditQueryParams(searchParams, setSearchParams) {
+  const keys = ['verificationSessionId', 'status', 'session_id', 'sessionId']
+  if (!keys.some((key) => searchParams.has(key))) return
+  const next = new URLSearchParams(searchParams)
+  keys.forEach((key) => next.delete(key))
+  setSearchParams(next, { replace: true })
 }
 
 export default function Kyc() {
   const { user, refreshUser } = useAuth()
-  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [params, setSearchParams] = useSearchParams()
   const [details, setDetails] = useState(null)
   const [kycStatus, setKycStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [polling, setPolling] = useState(false)
+  const [pollTimedOut, setPollTimedOut] = useState(false)
+  const pollTimer = useRef(null)
+  const mountedRef = useRef(true)
 
-  const [idType, setIdType] = useState('IDENTITY_CARD')
-  const [selfie, setSelfie] = useState(null)
-  const [liveness, setLiveness] = useState([])
-  const [documentFile, setDocumentFile] = useState(null)
-  const [documentBack, setDocumentBack] = useState(null)
+  const nextPath = params.get('next') || readStoredNext() || '/apply'
+  const blockedFromApply = params.get('reason') === 'kyc-required'
+  const returnedFromDidit = Boolean(
+    params.get('verificationSessionId') ||
+      params.get('session_id') ||
+      params.get('sessionId') ||
+      params.get('status'),
+  )
 
-  const load = async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const [detailsResult, statusResult] = await Promise.allSettled([
-        getKycDetails(),
-        getKycStatus(),
-      ])
-      setDetails(detailsResult.status === 'fulfilled' ? detailsResult.value : null)
-      setKycStatus(statusResult.status === 'fulfilled' ? statusResult.value : null)
-      if (detailsResult.status === 'rejected' && statusResult.status === 'rejected') {
-        setError(messageFromError(detailsResult.reason, 'Could not load identity details.'))
-      }
-    } finally {
-      setLoading(false)
+  const stopPolling = useCallback(() => {
+    if (pollTimer.current) {
+      clearTimeout(pollTimer.current)
+      pollTimer.current = null
     }
-  }
-
-  useEffect(() => {
-    load()
+    if (mountedRef.current) setPolling(false)
   }, [])
 
-  const startVerification = async (event) => {
-    event.preventDefault()
-    setError('')
-    setMessage('')
+  const loadStatus = useCallback(async () => {
+    const [detailsResult, statusResult] = await Promise.allSettled([getKycDetails(), getKycStatus()])
+    if (!mountedRef.current) return null
 
-    const errors = [
-      validateImage(selfie, 'Selfie'),
-      validateImage(documentFile, 'ID document (front)'),
-    ]
-    if (!liveness.length) errors.push('Add at least one liveness photo.')
-    else {
-      for (const file of liveness) {
-        const err = validateImage(file, 'Liveness photo')
-        if (err) {
-          errors.push(err)
-          break
+    const nextDetails = detailsResult.status === 'fulfilled' ? detailsResult.value : null
+    const nextStatus = statusResult.status === 'fulfilled' ? statusResult.value : null
+    setDetails(nextDetails)
+    setKycStatus(nextStatus)
+
+    if (detailsResult.status === 'rejected' && statusResult.status === 'rejected') {
+      setError(messageFromError(detailsResult.reason, 'Could not load identity status.'))
+    }
+
+    return nextStatus
+  }, [])
+
+  const afterVerified = useCallback(async () => {
+    try {
+      await refreshAccessToken()
+    } catch {
+      /* JWT refresh is best-effort; still reload profile below */
+    }
+    try {
+      await refreshUser()
+    } catch {
+      /* ignore profile refresh errors; status payload already shows verified */
+    }
+  }, [refreshUser])
+
+  const pollUntilSettled = useCallback(async () => {
+    stopPolling()
+    setPolling(true)
+    setPollTimedOut(false)
+    setBusy(true)
+    const startedAt = Date.now()
+
+    const tick = async () => {
+      if (!mountedRef.current) return
+      let statusPayload = null
+      try {
+        statusPayload = await loadStatus()
+      } catch {
+        statusPayload = null
+      }
+
+      const status = normalizeKycStatus(statusPayload)
+      if (status && status !== 'PENDING') {
+        if (kycVerifiedFromPayload(statusPayload)) await afterVerified()
+        setBusy(false)
+        setPolling(false)
+        return
+      }
+
+      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+        setBusy(false)
+        setPolling(false)
+        setPollTimedOut(true)
+        return
+      }
+
+      pollTimer.current = setTimeout(tick, POLL_MS)
+    }
+
+    await tick()
+  }, [afterVerified, loadStatus, stopPolling])
+
+  useEffect(() => {
+    mountedRef.current = true
+    if (params.get('next')) storeNext(params.get('next'))
+
+    ;(async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const statusPayload = await loadStatus()
+        if (returnedFromDidit) {
+          clearDiditQueryParams(params, setSearchParams)
+          const status = normalizeKycStatus(statusPayload)
+          if (status === 'PENDING' || !statusPayload) {
+            await pollUntilSettled()
+          } else if (kycVerifiedFromPayload(statusPayload)) {
+            await afterVerified()
+          }
+        }
+      } finally {
+        if (mountedRef.current) setLoading(false)
+      }
+    })()
+
+    return () => {
+      mountedRef.current = false
+      stopPolling()
+    }
+    // Initial mount / return-from-Didit only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const start = useCallback(
+    async ({ redirect = false } = {}) => {
+      setError('')
+      setPollTimedOut(false)
+      setBusy(true)
+      storeNext(nextPath)
+
+      try {
+        const started = await startKycVerification()
+        const verificationUrl = started?.verificationUrl
+        if (!verificationUrl) {
+          throw new Error('missing_verification_url')
+        }
+
+        if (redirect) {
+          window.location.href = verificationUrl
+          return
+        }
+
+        const { DiditSdk } = await import('@didit-protocol/sdk-web')
+        DiditSdk.shared.onComplete = (result) => {
+          if (!mountedRef.current) return
+          if (result?.type === 'completed') {
+            void pollUntilSettled()
+            return
+          }
+          if (result?.type === 'cancelled') {
+            setBusy(false)
+            void loadStatus()
+            return
+          }
+          setBusy(false)
+          setError(
+            result?.error?.type === 'cameraAccessDenied'
+              ? 'Camera access is needed to verify your ID. Allow it in your browser settings and try again.'
+              : 'Verification could not be completed. Please try again.',
+          )
+          void loadStatus()
+        }
+
+        await DiditSdk.shared.startVerification({
+          url: verificationUrl,
+          configuration: { closeModalOnComplete: true },
+        })
+      } catch (err) {
+        if (!mountedRef.current) return
+        setBusy(false)
+        const status = err?.status
+        if (status === 400) {
+          setError('Verification is temporarily unavailable. Please try again.')
+        } else {
+          setError(
+            userMessageFromError(err, 'Verification is temporarily unavailable. Please try again.'),
+          )
         }
       }
-    }
-    if (documentBack) {
-      const backErr = validateImage(documentBack, 'ID document (back)')
-      if (backErr) errors.push(backErr)
-    }
-    const firstError = errors.find(Boolean)
-    if (firstError) {
-      setError(firstError)
-      return
-    }
-
-    setBusy(true)
-    try {
-      const result = await startKycVerification({
-        country: 'RW',
-        idType,
-        selfie,
-        liveness,
-        document: documentFile,
-        documentBack: documentBack || undefined,
-      })
-      setMessage('Verification submitted. You can refresh this page to see the latest status.')
-      setSelfie(null)
-      setLiveness([])
-      setDocumentFile(null)
-      setDocumentBack(null)
-      await refreshUser()
-      await load()
-    } catch (err) {
-      setError(userMessageFromError(err, 'Identity verification could not be started.'))
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+    [loadStatus, nextPath, pollUntilSettled],
+  )
 
   const verified =
     Boolean(user?.kycVerified) ||
     kycVerifiedFromPayload(kycStatus) ||
     kycVerifiedFromPayload(details)
+  const statusKey = normalizeKycStatus(kycStatus || details)
   const remoteStatus = kycStatusHeadline(kycStatus) || kycStatusHeadline(details)
   const statusFields = flattenKycFields(kycStatus)
   const detailFields = flattenKycFields(details)
-  const next = params.get('next') || '/apply'
-  const blockedFromApply = params.get('reason') === 'kyc-required'
+  const underReview = statusKey === 'UNDER_REVIEW' || statusKey === 'IN_REVIEW'
+  const failed = statusKey === 'FAILED'
+  const pending = statusKey === 'PENDING'
+  const canStart = !verified && !underReview && !busy
 
   if (loading) return <LoadingScreen label="Loading identity status" />
 
@@ -146,20 +262,17 @@ export default function Kyc() {
         title="Verify your identity"
         description={
           verified
-            ? 'Your identity status is verified on your account.'
-            : 'Upload a selfie, liveness photos, and your Rwandan ID so we can confirm your identity.'
+            ? 'Your identity is verified on your account.'
+            : 'Confirm your identity with a secure Didit check. Kredix never handles your ID photos in the browser.'
         }
       />
+
       {error ? (
         <div className="mb-4">
           <Alert>{error}</Alert>
         </div>
       ) : null}
-      {message ? (
-        <div className="mb-4">
-          <Alert tone="success">{message}</Alert>
-        </div>
-      ) : null}
+
       {blockedFromApply && !verified ? (
         <div className="mb-4">
           <Alert tone="warning">
@@ -169,31 +282,93 @@ export default function Kyc() {
         </div>
       ) : null}
 
+      {failed && !busy ? (
+        <div className="mb-4">
+          <Alert tone="warning">{kycFailureMessage(kycStatus?.resultCode || details?.resultCode)}</Alert>
+        </div>
+      ) : null}
+
+      {pollTimedOut && pending ? (
+        <div className="mb-4">
+          <Alert tone="info">Still checking — we&apos;ll update this shortly. You can refresh status anytime.</Alert>
+        </div>
+      ) : null}
+
       <Card className="mb-4">
-        <p className="text-[13px] uppercase tracking-[0.08em] text-[#68736C]">Account status</p>
-        <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em]">
-          {verified ? 'Verified' : remoteStatus || 'Not verified'}
-        </p>
-        <p className="mt-2 text-[14.5px] leading-relaxed text-[#68736C]">
-          {verified
-            ? 'Your identity has been verified. You can continue to a financing application.'
-            : 'Verification is still in progress. Refresh this page after you finish submitting your photos.'}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            to={next}
-            className="inline-flex min-h-12 items-center rounded-full bg-[#073D2D] px-6 text-[14.5px] font-semibold text-white"
+        <div className="flex items-start gap-3">
+          <span
+            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full ${
+              verified
+                ? 'bg-[#E9F8EF] text-[#0F6B4F]'
+                : underReview || pending || polling
+                  ? 'bg-[#FFF8E8] text-[#7A5B00]'
+                  : 'bg-[#EEF3F0] text-[#3D4A44]'
+            }`}
           >
-            {verified ? 'Continue to apply' : 'Continue without verifying'}
-          </Link>
+            {verified ? (
+              <CheckCircle2 className="size-5" aria-hidden />
+            ) : underReview || pending || polling ? (
+              <LoaderCircle className={`size-5 ${polling || busy ? 'animate-spin' : ''}`} aria-hidden />
+            ) : (
+              <ShieldCheck className="size-5" aria-hidden />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] uppercase tracking-[0.08em] text-[#68736C]">Account status</p>
+            <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em]">
+              {verified ? 'Verified' : remoteStatus || 'Not verified yet'}
+            </p>
+            <p className="mt-2 text-[14.5px] leading-relaxed text-[#68736C]">
+              {verified
+                ? 'Your identity has been verified. You can continue to a financing application.'
+                : underReview
+                  ? "We're reviewing your documents. This can take a little while."
+                  : pending || polling
+                    ? busy || polling
+                      ? 'Checking your verification…'
+                      : 'Your verification is in progress. Continue when you are ready.'
+                    : 'Start a secure identity check. You will complete selfie and document capture in Didit.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          {verified ? (
+            <PrimaryButton type="button" onClick={() => navigate(nextPath)}>
+              Continue to apply
+            </PrimaryButton>
+          ) : underReview ? null : (
+            <>
+              <PrimaryButton type="button" disabled={!canStart} onClick={() => start({ redirect: false })}>
+                {busy && !polling ? 'Opening verification…' : polling ? 'Checking…' : kycActionLabel(statusKey)}
+              </PrimaryButton>
+              <SecondaryButton type="button" disabled={!canStart} onClick={() => start({ redirect: true })}>
+                Open in browser
+              </SecondaryButton>
+            </>
+          )}
           <button
             type="button"
             className="text-[14px] font-medium text-[#0F6B4F]"
-            onClick={() => refreshUser().then(load)}
+            disabled={busy}
+            onClick={() => {
+              setError('')
+              setPollTimedOut(false)
+              void loadStatus().then((payload) => {
+                if (kycVerifiedFromPayload(payload)) void afterVerified()
+              })
+            }}
           >
             Refresh status
           </button>
         </div>
+
+        {!verified && !underReview ? (
+          <p className="mt-4 text-[12.5px] leading-relaxed text-[#68736C]">
+            Camera access requires HTTPS (or localhost). If the camera fails in the modal, use{' '}
+            <span className="font-medium text-[#3D4A44]">Open in browser</span>.
+          </p>
+        ) : null}
       </Card>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
@@ -223,76 +398,28 @@ export default function Kyc() {
 
       {!verified ? (
         <Card>
-          <h2 className="text-[16px] font-semibold">Submit documents</h2>
-          <p className="mt-1 text-[13px] text-[#68736C]">
-            Use a Rwanda national ID or passport. Capture clear photos in good light — up to 10 MB
-            each.
-          </p>
-          <form className="mt-5 grid gap-4 md:grid-cols-2" onSubmit={startVerification}>
-            <Field label="ID type">
-              <select
-                className={inputClass}
-                value={idType}
-                onChange={(event) => setIdType(event.target.value)}
-                disabled={busy}
-              >
-                {ID_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Selfie" hint="Clear face photo · required">
-              <input
-                className={inputClass}
-                type="file"
-                accept={IMAGE_ACCEPT}
-                capture="user"
-                disabled={busy}
-                onChange={(event) => setSelfie(event.target.files?.[0] || null)}
-              />
-            </Field>
-            <Field
-              label="Liveness photos"
-              hint="Add one or more clear face photos · required"
-            >
-              <input
-                className={inputClass}
-                type="file"
-                accept={IMAGE_ACCEPT}
-                capture="user"
-                multiple
-                disabled={busy}
-                onChange={(event) => setLiveness(Array.from(event.target.files || []))}
-              />
-            </Field>
-            <Field label="ID document (front)" hint="Required">
-              <input
-                className={inputClass}
-                type="file"
-                accept={IMAGE_ACCEPT}
-                capture="environment"
-                disabled={busy}
-                onChange={(event) => setDocumentFile(event.target.files?.[0] || null)}
-              />
-            </Field>
-            <Field label="ID document (back)" hint="Optional for some ID types">
-              <input
-                className={inputClass}
-                type="file"
-                accept={IMAGE_ACCEPT}
-                capture="environment"
-                disabled={busy}
-                onChange={(event) => setDocumentBack(event.target.files?.[0] || null)}
-              />
-            </Field>
-            <div className="md:col-span-2">
-              <PrimaryButton type="submit" disabled={busy}>
-                {busy ? 'Submitting…' : 'Submit for verification'}
-              </PrimaryButton>
+          <div className="flex items-start gap-3">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#E8F3EE] text-[#0F6B4F]">
+              <IdCard className="size-5" aria-hidden />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-semibold">How verification works</h2>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[#3D4A44]">
+                <li>Kredix opens a secure Didit session — you never upload ID photos into this app.</li>
+                <li>Complete selfie, liveness, and document capture in the Didit flow.</li>
+                <li>We only mark you verified after our servers receive Didit&apos;s result.</li>
+              </ul>
+              {nextPath && nextPath !== '/kyc' ? (
+                <p className="mt-4 text-[13.5px] text-[#68736C]">
+                  After verifying you can{' '}
+                  <Link to={nextPath} className="font-semibold text-[#0F6B4F]">
+                    continue where you left off
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </div>
-          </form>
+          </div>
         </Card>
       ) : null}
     </div>

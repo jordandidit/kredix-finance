@@ -14,7 +14,9 @@ export function StatusBadge({ value, labels = LOAN_STATUS_LABELS }) {
   if (!value) return null
   const tone = loanStatusToneClass(value)
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone}`}>
+    <span
+      className={`inline-flex max-w-full rounded-full px-2.5 py-1 text-left text-[12px] font-semibold leading-snug break-words ${tone}`}
+    >
       {labels[value] || value}
     </span>
   )
@@ -192,11 +194,11 @@ export function DefinitionList({ items }) {
 export function PageHeader({ eyebrow, title, description, actions, dense = false }) {
   return (
     <div
-      className={`flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${
+      className={`flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${
         dense ? 'mb-4' : 'mb-6 sm:mb-8'
       }`}
     >
-      <div>
+      <div className="min-w-0">
         {eyebrow ? (
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F6B4F]">{eyebrow}</p>
         ) : null}

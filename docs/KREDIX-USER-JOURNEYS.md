@@ -136,7 +136,7 @@ Borrower app (mobile and/or web). Every lending call is scoped to the borrower's
 | 1 | Register | Form: first/last name, phone, country, email, password, marketing opt-in | `POST /api/auth/open/register` |
 | 2 | Enter the SMS code | Account activated | `POST /api/auth/users/verify-otp`, resend `POST /api/auth/open/resend-activation-otp` |
 | 3 | Sign in | MFA or captcha prompt if `requiresAdditionalVerification` is `true` | `POST /api/auth/open/signin` |
-| 4 | Verify identity (KYC) | KYC status and a "Verify my ID" action | `GET /api/auth/kyc/status`, `POST /api/auth/kyc/start` (Smile ID) |
+| 4 | Verify identity (KYC) | KYC status and a "Verify my ID" action | `GET /api/auth/kyc/status`, `POST /api/auth/kyc/start` (Didit — no body, returns `verificationUrl`) |
 | 5 | Claim the guest pre-application, if they made one | Their earlier answers are pre-filled in a new draft | `POST /api/lending/pre-applications/claim` |
 
 Also available: forgot/reset password, transaction PIN set/change/reset, preferences, account deletion. See the backend reference, section 5.

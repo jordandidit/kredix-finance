@@ -59,7 +59,7 @@ export default function SolutionPanel({ service, className = '' }) {
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[32px] border border-line bg-white shadow-[var(--shadow-card)] ${className}`}
+      className={`relative min-w-0 max-w-full overflow-hidden rounded-[28px] border border-line bg-white shadow-[var(--shadow-card)] sm:rounded-[32px] ${className}`}
     >
       <div
         className="pointer-events-none absolute inset-0"
@@ -72,39 +72,39 @@ export default function SolutionPanel({ service, className = '' }) {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={service.id}
-          className="relative p-6 md:p-8"
+          className="relative min-w-0 p-4 sm:p-6 md:p-8"
           initial={{ opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -10, scale: 0.98 }}
           transition={{ duration: 0.5, ease: premiumEase }}
         >
-          <div className="flex items-start justify-between gap-4">
-            <div>
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+            <div className="min-w-0">
               <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-kredix">
                 Kredix finance · {service.title}
               </p>
-              <h3 className="mt-2 text-[24px] font-semibold tracking-[-0.035em] text-forest md:text-[28px]">
+              <h3 className="mt-2 text-[22px] font-semibold tracking-[-0.035em] text-forest sm:text-[24px] md:text-[28px]">
                 {showcase.heading}
               </h3>
             </div>
-            <span className="shrink-0 rounded-full bg-mint px-3 py-1.5 text-[11.5px] font-semibold text-kredix">
+            <span className="w-fit max-w-full shrink-0 rounded-full bg-mint px-3 py-1.5 text-[11.5px] font-semibold text-kredix">
               {showcase.pill}
             </span>
           </div>
 
-          <div className="mt-6 grid gap-4 md:grid-cols-5 lg:grid-cols-1 xl:grid-cols-5">
-            <div className="relative flex items-center justify-center overflow-hidden rounded-[24px] bg-pale p-5 md:col-span-2 lg:col-span-1 xl:col-span-2">
+          <div className="mt-6 grid min-w-0 gap-4 md:grid-cols-5 lg:grid-cols-1 xl:grid-cols-5">
+            <div className="relative flex min-w-0 items-center justify-center overflow-hidden rounded-[24px] bg-pale p-4 sm:p-5 md:col-span-2 lg:col-span-1 xl:col-span-2">
               <div className="k-grid absolute inset-0 opacity-70" aria-hidden="true" />
-              <div className="relative w-full max-w-[200px] lg:max-w-[150px] xl:max-w-[200px]">
+              <div className="relative w-full max-w-[160px] sm:max-w-[200px] lg:max-w-[150px] xl:max-w-[200px]">
                 <Glyph />
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-3 md:col-span-3 lg:col-span-1 xl:col-span-3">
+            <dl className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3 md:col-span-3 lg:col-span-1 xl:col-span-3">
               {showcase.rows.map((row) => (
-                <div key={row.label} className="rounded-[20px] border border-line bg-white p-4">
-                  <dt className="text-[11.5px] text-muted">{row.label}</dt>
-                  <dd className="mt-1 whitespace-nowrap text-[14.5px] font-semibold tracking-[-0.02em] text-forest md:text-[16px]">
+                <div key={row.label} className="min-w-0 rounded-[16px] border border-line bg-white p-3 sm:rounded-[20px] sm:p-4">
+                  <dt className="text-[11px] text-muted sm:text-[11.5px]">{row.label}</dt>
+                  <dd className="mt-1 break-words text-[13.5px] font-semibold leading-snug tracking-[-0.02em] text-forest sm:text-[14.5px] md:text-[16px]">
                     {row.value}
                   </dd>
                 </div>
@@ -112,28 +112,28 @@ export default function SolutionPanel({ service, className = '' }) {
             </dl>
           </div>
 
-          <div className="mt-4 flex flex-col gap-4 rounded-[24px] bg-forest p-5 text-white md:flex-row md:items-center md:justify-between">
-            <div>
+          <div className="mt-4 flex min-w-0 flex-col gap-4 rounded-[24px] bg-forest p-4 text-white sm:p-5 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
               <p className="text-[11.5px] text-white/60">{showcase.estimate.label}</p>
-              <p className="mt-1 text-[26px] font-semibold tracking-[-0.035em] md:text-[30px]">
+              <p className="mt-1 break-words text-[24px] font-semibold tracking-[-0.035em] sm:text-[26px] md:text-[30px]">
                 {formatRWF(monthly)}
               </p>
-              <p className="mt-1 text-[11px] text-white/50">
+              <p className="mt-1 text-[11px] leading-snug text-white/50">
                 Illustrative example only. Not an offer or quotation.
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               {stages.map((stage, i) => (
                 <div key={stage} className="flex items-center gap-2">
                   <span
-                    className={`inline-flex size-6 items-center justify-center rounded-full ${
+                    className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full ${
                       i < 2 ? 'bg-bright text-forest' : 'border border-white/30 text-white/60'
                     }`}
                   >
                     {i < 2 ? <Check className="size-3" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-white/60" />}
                   </span>
                   <span className={`text-[11.5px] ${i < 2 ? 'text-white' : 'text-white/60'}`}>{stage}</span>
-                  {i < stages.length - 1 && <span className="h-px w-4 bg-white/20" aria-hidden="true" />}
+                  {i < stages.length - 1 && <span className="hidden h-px w-4 bg-white/20 sm:block" aria-hidden="true" />}
                 </div>
               ))}
             </div>

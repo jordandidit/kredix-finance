@@ -75,7 +75,8 @@ function defaultHeaders({ auth = true } = {}) {
  * Do not invent a JSON body. Tokens must never be logged. Backend/ops should
  * move this to an HttpOnly cookie or POST body — see SECURITY-AND-PRIVACY-RISKS.
  */
-async function refreshAccessToken() {
+/** Refresh JWT (e.g. after KYC verifies so `kycVerified` is present in the token). */
+export async function refreshAccessToken() {
   const refreshToken = getRefreshToken()
   if (!refreshToken) {
     emitAuthExpired()

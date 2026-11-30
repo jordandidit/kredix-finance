@@ -31,39 +31,61 @@ function Timeline({ status }) {
   if (!steps.length) return null
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-4 overflow-hidden">
       <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[#073D2D]">Where you are</h2>
-      <ol className="mt-4 flex flex-col gap-0 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
+      <ol className="mt-4">
         {steps.map((step, index) => {
           const done = step.state === 'done'
           const current = step.state === 'current'
+          const last = index === steps.length - 1
           return (
-            <li key={step.id} className="relative flex flex-1 items-start gap-3 sm:flex-col sm:items-center sm:text-center">
-              {index < steps.length - 1 ? (
+            <li
+              key={step.id}
+              className="relative flex gap-3.5 pb-5 last:pb-0"
+              aria-current={current ? 'step' : undefined}
+            >
+              {!last ? (
                 <span
-                  className={`absolute left-[11px] top-6 hidden h-[calc(100%-8px)] w-px sm:left-1/2 sm:top-[11px] sm:block sm:h-px sm:w-[calc(100%-12px)] sm:translate-x-2 ${
-                    done ? 'bg-[#0F6B4F]' : 'bg-[#E4E9E6]'
-                  }`}
+                  className="absolute left-[9px] top-5 h-[calc(100%-4px)] w-[2px] overflow-hidden rounded-full bg-[#E4E9E6]"
                   aria-hidden
-                />
+                >
+                  {done ? <span className="absolute inset-0 bg-[#43D17A]" /> : null}
+                  {current ? (
+                    <span className="absolute inset-x-0 top-0 h-1/2 animate-pulse bg-[#43D17A]" />
+                  ) : null}
+                </span>
               ) : null}
               <span
-                className={`relative z-[1] mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] ${
-                  done || current
-                    ? 'border-[#0F6B4F] bg-[#0F6B4F] text-white'
-                    : 'border-[#D6E8DD] bg-white text-transparent'
+                className={`relative z-[1] mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full ${
+                  done
+                    ? 'bg-[#43D17A] text-white shadow-[0_0_0_4px_rgba(67,209,122,0.16)]'
+                    : current
+                      ? 'bg-white ring-2 ring-[#43D17A] shadow-[0_0_0_4px_rgba(67,209,122,0.12)]'
+                      : 'bg-white ring-2 ring-[#DCE5E0]'
                 }`}
-                aria-current={current ? 'step' : undefined}
               >
-                {done ? '✓' : ''}
+                {done ? (
+                  <span className="text-[10px] font-bold leading-none" aria-hidden>
+                    ✓
+                  </span>
+                ) : current ? (
+                  <span className="size-2 animate-pulse rounded-full bg-[#43D17A]" aria-hidden />
+                ) : null}
               </span>
-              <div className="pb-4 sm:pb-0 sm:pt-2">
+              <div className="min-w-0 pt-px">
                 <p
-                  className={`text-[13px] ${
-                    current ? 'font-semibold text-[#073D2D]' : done ? 'text-[#0F6B4F]' : 'text-[#8A938C]'
+                  className={`text-[13.5px] font-semibold ${
+                    done
+                      ? 'text-[#0F6B4F]'
+                      : current
+                        ? 'text-[#073D2D]'
+                        : 'text-[#8A938C]'
                   }`}
                 >
                   {step.label}
+                </p>
+                <p className="mt-0.5 text-[12px] text-[#68736C]">
+                  {done ? 'Completed' : current ? 'Current step' : 'Upcoming'}
                 </p>
               </div>
             </li>
@@ -205,13 +227,15 @@ export default function LoanDetail() {
           </div>
         </Card>
 
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
+        <Card className="overflow-hidden">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
               <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Progress check</h2>
               <p className="mt-1 text-[13.5px] text-[#68736C]">A snapshot of your file while Kredix reviews it.</p>
             </div>
-            <AssessmentBadge value={assessment?.outcome || loan.assessmentOutcome} loan={loan} />
+            <div className="min-w-0 shrink sm:max-w-[55%] sm:self-start">
+              <AssessmentBadge value={assessment?.outcome || loan.assessmentOutcome} loan={loan} />
+            </div>
           </div>
           <div className="mt-4">
             <DefinitionList

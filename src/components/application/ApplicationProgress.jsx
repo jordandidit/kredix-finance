@@ -45,8 +45,8 @@ export default function ApplicationProgress({ step, t, onSelect }) {
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => index <= step && onSelect(index)}
-                  disabled={index > step}
+                  onClick={() => index <= step && onSelect?.(index)}
+                  disabled={index > step || !onSelect}
                   className={`flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2.5 text-left text-[13.5px] transition-colors duration-150 ${
                     current
                       ? 'bg-[#E9F8EF] font-semibold text-[#073D2D]'

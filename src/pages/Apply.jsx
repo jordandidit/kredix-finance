@@ -111,6 +111,7 @@ function ApplyWizard({ user }) {
   const [step, setStep] = useState(initial.step)
   const [showDraft, setShowDraft] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [advancing, setAdvancing] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [saveStatus, setSaveStatus] = useState('idle')
   const [conflict, setConflict] = useState(null)
@@ -119,6 +120,8 @@ function ApplyWizard({ user }) {
   const serverDraftRef = useRef(null)
   const bootstrappedForUserRef = useRef(null)
   const submittingRef = useRef(false)
+  const advancingRef = useRef(false)
+  const formBusy = submitting || advancing
 
   const dict = dictionaries[lang]
   const t = (key, vars) => translate(dict, key, vars)
@@ -228,6 +231,7 @@ function ApplyWizard({ user }) {
   const isLast = step === STEPS.length - 1
 
   const goNext = async () => {
+    if (advancingRef.current || submittingRef.current) return
     methods.clearErrors()
     setSubmitError('')
     const values = methods.getValues()
@@ -264,31 +268,38 @@ function ApplyWizard({ user }) {
       }
     }
     const draft = serverDraftRef.current
-    if (draft?.id) {
-      setSaveStatus('saving')
-      try {
-        const updated = await syncApplicationDraft(methods.getValues(), draft)
-        serverDraftRef.current = updated
-        setServerDraft(updated)
-        saveDraft({
-          userId,
-          lang,
-          step: step + 1,
-          serverDraftId: updated?.id,
-        })
-        setConflict(null)
-        setSaveStatus('saved')
-      } catch (error) {
-        if (error instanceof DraftConflictError) {
-          setConflict(error)
+    advancingRef.current = true
+    setAdvancing(true)
+    setSaveStatus(draft?.id ? 'saving' : 'idle')
+    try {
+      if (draft?.id) {
+        try {
+          const updated = await syncApplicationDraft(methods.getValues(), draft)
+          serverDraftRef.current = updated
+          setServerDraft(updated)
+          saveDraft({
+            userId,
+            lang,
+            step: step + 1,
+            serverDraftId: updated?.id,
+          })
+          setConflict(null)
+          setSaveStatus('saved')
+        } catch (error) {
+          if (error instanceof DraftConflictError) {
+            setConflict(error)
+            setSaveStatus('error')
+            return
+          }
+          // PATCH blocked — keep going locally; final submit uses POST /loans/apply.
           setSaveStatus('error')
-          return
         }
-        // PATCH blocked — keep going locally; final submit uses POST /loans/apply.
-        setSaveStatus('error')
       }
+      setStep((s) => s + 1)
+    } finally {
+      advancingRef.current = false
+      setAdvancing(false)
     }
-    setStep((s) => s + 1)
   }
 
   const onSubmit = async () => {
@@ -453,7 +464,7 @@ function ApplyWizard({ user }) {
 
   return (
     <div>
-      <LeaveApplicationGuard when={!result?.success && !submitting} t={t} />
+      <LeaveApplicationGuard when={!result?.success && !formBusy} t={t} />
       <ApplicationHeader lang={lang} onLangChange={setLang} t={t} />
       <div>
         {conflict ? (
@@ -505,31 +516,60 @@ function ApplyWizard({ user }) {
         ) : null}
 
         <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
-          <ApplicationProgress step={step} t={t} onSelect={setStep} />
-          <div className="min-w-0 flex-1">
+          <ApplicationProgress
+            step={step}
+            t={t}
+            onSelect={formBusy ? undefined : setStep}
+          />
+          <div className="min-w-0 w-full max-w-full flex-1 overflow-x-clip">
             <FormProvider {...methods}>
               <form
-                className="rounded-[24px] border border-[#E4E9E6] bg-white p-5 shadow-[0_8px_30px_-24px_rgba(17,24,20,0.18)] md:p-8"
+                className="relative max-w-full overflow-x-clip rounded-[24px] border border-[#E4E9E6] bg-white p-4 shadow-[0_8px_30px_-24px_rgba(17,24,20,0.18)] sm:p-5 md:p-8"
                 onSubmit={(event) => {
                   event.preventDefault()
                   goNext()
                 }}
                 noValidate
+                aria-busy={formBusy}
               >
-                <p className="mb-5 text-[13px] leading-relaxed text-[#68736C]">
-                  <span className="font-semibold text-[#B42318]" aria-hidden="true">
-                    *
-                  </span>{' '}
-                  {t('requiredFieldsHint')}
-                </p>
-                <StepView t={t} onEdit={setStep} />
-                {submitError ? (
-                  <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>
-                ) : null}
+                <div className="relative min-w-0">
+                  {formBusy ? (
+                    <div
+                      className="absolute inset-0 z-20 flex items-center justify-center rounded-[16px] bg-white/75 backdrop-blur-[1px]"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <div className="mx-4 flex max-w-sm flex-col items-center gap-3 rounded-[18px] border border-[#E4E9E6] bg-white px-6 py-5 text-center shadow-[0_16px_40px_-28px_rgba(7,61,45,0.45)]">
+                        <span
+                          className="size-9 animate-spin rounded-full border-[2.5px] border-[#E4E9E6] border-t-[#0F6B4F]"
+                          style={{ animationDuration: '0.85s' }}
+                          aria-hidden="true"
+                        />
+                        <p className="text-[14.5px] font-semibold tracking-[-0.02em] text-[#073D2D]">
+                          {submitting ? t('submitting') : t('continuing')}
+                        </p>
+                        <p className="text-[12.5px] leading-relaxed text-[#68736C]">{t('saveSaving')}</p>
+                      </div>
+                    </div>
+                  ) : null}
+                  <fieldset disabled={formBusy} className="min-w-0 max-w-full border-0 p-0 pb-24 lg:pb-0">
+                    <p className="mb-5 text-[13px] leading-relaxed text-[#68736C]">
+                      <span className="font-semibold text-[#B42318]" aria-hidden="true">
+                        *
+                      </span>{' '}
+                      {t('requiredFieldsHint')}
+                    </p>
+                    <StepView t={t} onEdit={setStep} />
+                    {submitError ? (
+                      <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>
+                    ) : null}
+                  </fieldset>
+                </div>
                 <FormNavigation
                   step={step}
                   isLast={isLast}
-                  submitting={submitting}
+                  busy={formBusy}
+                  busyLabel={submitting ? t('submitting') : t('continuing')}
                   t={t}
                   onBack={() => setStep((s) => Math.max(0, s - 1))}
                 />

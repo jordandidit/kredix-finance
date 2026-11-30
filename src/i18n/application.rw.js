@@ -72,6 +72,7 @@ const rw = {
   stepOf: 'Intambwe {current} kuri {total}',
   percentComplete: '{percent}% byarangiye',
   continue: 'Komeza',
+  continuing: 'Birabikwa maze ukomeze…',
   back: 'Subira inyuma',
   submit: 'Ohereza Ubusabe',
   submitting: 'Birimo koherezwa…',

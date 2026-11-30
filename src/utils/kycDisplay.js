@@ -1,7 +1,7 @@
-import { isTechnicalDisplayText } from '../api/errors'
+import { isTechnicalDisplayText } from '../api/errors.js'
 
 const SKIP_KEY =
-  /(^(id|uuid|raw|json|signature|hash|url|href|path|endpoint|trace|payload|timestamp|token|code)$)|jobid|partnerid|partnerparam|smile|apikey|callback|webhook|correlation|requestid|stack|exception/i
+  /(^(id|uuid|raw|json|signature|hash|url|href|path|endpoint|trace|payload|timestamp|token|code)$)|jobid|partnerid|partnerparam|smile|didit|apikey|callback|webhook|correlation|requestid|stack|exception|verificationurl/i
 
 const SKIP_OBJECT_KEY = /^(actions|partnerparams|imagelinks|raw|payload|headers|debug|trace|links)$/i
 
@@ -15,11 +15,16 @@ const STATUS_HEADLINES = {
   PENDING: 'Verification in progress',
   PROCESSING: 'Verification in progress',
   IN_PROGRESS: 'Verification in progress',
+  UNDER_REVIEW: "We're reviewing your documents",
+  IN_REVIEW: "We're reviewing your documents",
   FAILED: 'Verification unsuccessful',
   REJECTED: 'Verification unsuccessful',
+  DECLINED: 'Verification unsuccessful',
   EXPIRED: 'Verification expired',
   NOT_STARTED: 'Not verified yet',
 }
+
+const VERIFIED_STATUSES = new Set(['VERIFIED', 'APPROVED', 'PASSED', 'SUCCESS', 'COMPLETE', 'COMPLETED'])
 
 function compactKey(key) {
   return String(key || '').replace(/[._\s-]/g, '')
@@ -44,6 +49,19 @@ function humanLabel(key) {
     .replace(/[._-]+/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
     .trim()
+}
+
+export function normalizeKycStatus(payload) {
+  if (!payload) return 'NOT_STARTED'
+  if (typeof payload === 'string') return String(payload).toUpperCase() || 'NOT_STARTED'
+  const raw =
+    payload.status ||
+    payload.kycStatus ||
+    payload.verificationStatus ||
+    payload.state ||
+    payload.result ||
+    ''
+  return String(raw || 'NOT_STARTED').toUpperCase()
 }
 
 /** Flatten KYC payload objects for DefinitionList. Skips technical identifiers. */
@@ -82,28 +100,42 @@ export function kycVerifiedFromPayload(payload, userVerified = false) {
   if (userVerified) return true
   if (!payload || typeof payload !== 'object') return false
   if (payload.verified === true || payload.kycVerified === true) return true
-  const status = String(
-    payload.status || payload.kycStatus || payload.verificationStatus || payload.state || '',
-  ).toUpperCase()
-  return ['VERIFIED', 'APPROVED', 'PASSED', 'SUCCESS', 'COMPLETE', 'COMPLETED'].includes(status)
+  return VERIFIED_STATUSES.has(normalizeKycStatus(payload))
 }
 
 export function kycStatusHeadline(payload) {
   if (!payload) return null
   if (typeof payload === 'string') {
     if (isTechnicalDisplayText(payload)) return null
-    return STATUS_HEADLINES[payload.toUpperCase()] || humanLabel(payload)
+    const key = payload.toUpperCase()
+    return STATUS_HEADLINES[key] || humanLabel(payload)
   }
-  const raw =
-    payload.status ||
-    payload.kycStatus ||
-    payload.verificationStatus ||
-    payload.state ||
-    payload.result ||
-    null
-  if (!raw) return null
-  const key = String(raw).toUpperCase()
+  const key = normalizeKycStatus(payload)
   if (STATUS_HEADLINES[key]) return STATUS_HEADLINES[key]
-  if (isTechnicalDisplayText(String(raw))) return null
-  return humanLabel(raw)
+  if (isTechnicalDisplayText(key)) return null
+  return humanLabel(key)
+}
+
+/** Borrower-facing copy when status is FAILED (by Didit resultCode). */
+export function kycFailureMessage(resultCode) {
+  switch (String(resultCode || '').toUpperCase()) {
+    case 'DECLINED':
+      return "We couldn't verify your identity. Please try again with a clear photo of a valid ID."
+    case 'ABANDONED':
+      return "Your verification wasn't finished. Start again when you're ready."
+    case 'EXPIRED':
+      return 'Your verification link expired. Start again.'
+    case 'KYC_EXPIRED':
+      return 'Your ID document has expired. Verify again with a valid document.'
+    case 'PROVIDER_ERROR':
+    default:
+      return 'Verification is temporarily unavailable. Please try again.'
+  }
+}
+
+export function kycActionLabel(status) {
+  const key = String(status || '').toUpperCase()
+  if (key === 'PENDING') return 'Continue verification'
+  if (key === 'FAILED') return 'Try again'
+  return 'Verify my ID'
 }

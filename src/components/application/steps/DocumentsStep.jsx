@@ -12,7 +12,7 @@ export default function DocumentsStep({ t }) {
 
   return (
     <FormSection title={t('sections.documents')} description={t('sections.documentsHint')}>
-      <div className="grid gap-4">
+      <div className="grid min-w-0 max-w-full gap-5">
         {PERSONAL_DOCUMENT_KEYS.map((doc) => (
           <DocumentUpload
             key={doc.key}

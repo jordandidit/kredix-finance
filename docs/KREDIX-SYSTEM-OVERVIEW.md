@@ -125,7 +125,7 @@ Staff access to `/staff/**` is gated by `isStaffUser` (lending permissions and/o
 | `/loans/:loanId/documents` | Documents + information requests |
 | `/loans/:loanId/agreement` | Offer / KFS / accept / decline |
 | `/loans/:loanId/repayments` | Schedule and history (**view-only**) |
-| `/kyc` | Smile ID identity verification |
+| `/kyc` | Didit identity verification (hosted camera / document flow) |
 | `/profile` | Profile and address |
 
 Nav: My loans · Apply · Profile · Identity.
@@ -225,7 +225,7 @@ After login, borrowers go to `/loans` (unless `next` points at a borrower path).
 
 ### 6.4 KYC (identity)
 
-`/kyc` starts Smile ID verification (Rwanda ID, selfie, liveness, document images). Submit of a full application can redirect here when the server requires KYC (`/kyc?next=/apply&reason=kyc-required`). KYC status is also visible to staff on the application **Overview** tab (“Borrower identity”).
+`/kyc` starts Didit verification: the app calls `POST /api/auth/kyc/start` (no body), opens Didit's hosted flow, then polls `GET /api/auth/kyc/status`. The browser never uploads ID images to Kredix. Submit of a full application can redirect here when the server requires KYC (`/kyc?next=/apply&reason=kyc-required`). KYC status is also visible to staff on the application **Overview** tab (“Borrower identity”). `UNDER_REVIEW` is not verified.
 
 ### 6.5 Full application (signed-in borrower)
 

@@ -72,6 +72,7 @@ const en = {
   stepOf: 'Step {current} of {total}',
   percentComplete: '{percent}% complete',
   continue: 'Continue',
+  continuing: 'Saving and continuing…',
   back: 'Back',
   submit: 'Submit Application',
   submitting: 'Submitting…',

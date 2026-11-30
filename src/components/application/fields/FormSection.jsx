@@ -1,8 +1,8 @@
 export default function FormSection({ title, description, requiredHint, children }) {
   return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="text-[24px] font-semibold tracking-[-0.03em] text-[#111814] md:text-[26px]">{title}</h2>
+    <section className="min-w-0 max-w-full space-y-5">
+      <div className="min-w-0">
+        <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-[#111814] sm:text-[24px] md:text-[26px]">{title}</h2>
         {description ? <p className="mt-1.5 text-[15px] leading-relaxed text-[#68736C]">{description}</p> : null}
         {requiredHint ? (
           <p className="mt-1.5 text-[13px] leading-relaxed text-[#68736C]">
