@@ -40,6 +40,37 @@ import BrandLoader from '../components/portal/BrandLoader'
 
 const STEP_COMPONENTS = [PersonalDetailsStep, WorkMoneyStep, LoanSecurityStep, DocsReviewStep]
 
+function tenureMessageFromApiError(error) {
+  if (!error || (error.status !== 400 && error.code !== 'VALIDATION_FAILED' && error.code !== 'INVALID_ARGUMENT')) {
+    return null
+  }
+  const details = error.details
+  const candidates = []
+  if (details && typeof details === 'object') {
+    for (const source of [details, details.data, details.errors, details.fieldErrors]) {
+      if (!source || typeof source !== 'object') continue
+      if (Array.isArray(source)) {
+        for (const item of source) {
+          if (!item || typeof item !== 'object') continue
+          const field = String(item.field || item.path || item.name || '').toLowerCase()
+          if (field.includes('tenure') || field.includes('period')) {
+            candidates.push(item.message || item.defaultMessage || error.message)
+          }
+        }
+      } else {
+        for (const [key, value] of Object.entries(source)) {
+          if (!/tenure|period/i.test(key)) continue
+          if (typeof value === 'string') candidates.push(value)
+          else if (value && typeof value === 'object' && value.message) candidates.push(value.message)
+        }
+      }
+    }
+  }
+  const text = [error.message, ...candidates].filter(Boolean).join(' ')
+  if (!/tenure|period|month/i.test(text)) return null
+  return candidates.find(Boolean) || error.message || null
+}
+
 function focusFirst(path) {
   const escaped = path.replace(/\[/g, '\\[').replace(/\]/g, '\\]')
   const el =
@@ -351,6 +382,13 @@ function ApplyWizard({ user }) {
           setSubmitError(userMessageFromError(error, t('submitError')))
         }
         return
+      }
+      const tenureFieldMessage = tenureMessageFromApiError(error)
+      if (tenureFieldMessage) {
+        methods.setError('financing.period', { type: 'server', message: tenureFieldMessage })
+        const loanSecurityStep = STEPS.findIndex((item) => item.id === 'loanSecurity')
+        if (loanSecurityStep >= 0) setStep(loanSecurityStep)
+        focusFirst('financing.period')
       }
       setSubmitError(userMessageFromError(error, t('submitError')))
     } finally {

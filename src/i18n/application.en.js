@@ -14,7 +14,9 @@ const en = {
     signIn: 'Sign in',
     amount: 'Amount needed (FRW)',
     amountPlaceholder: 'e.g. 500000',
-    tenure: 'Tenure',
+    tenure: 'Tenure (months)',
+    tenureHint: 'Whole months only. Maximum 360 for this request.',
+    tenurePlaceholder: 'e.g. 18',
     months: '{count} month',
     monthsPlural: '{count} months',
     productType: 'Loan type',
@@ -50,7 +52,7 @@ const en = {
     errors: {
       fullName: 'Enter your first and last name.',
       minAmount: 'Enter an amount of at least {amount}.',
-      period: 'Choose a valid financing period.',
+      period: 'Enter a whole number of months (at least 1, up to 360).',
       productType: 'Choose a Kredix product (loan type).',
       purpose: 'Choose the use of the loan.',
       otherPurpose: 'Please specify the use of the loan.',
@@ -155,6 +157,7 @@ const en = {
   hints: {
     bankTransferOnly:
       'Kredix currently disburses by bank transfer only. Provide the account where funds should be sent.',
+    period: 'Whole months only. Longer terms lower the monthly payment but raise the total repayable.',
   },
   fields: {
     fullName: 'Full Name',
@@ -200,7 +203,8 @@ const en = {
     productType: 'Kredix product',
     selectProduct: 'Select Kredix product',
     otherProduct: 'Specify Loan Product',
-    period: 'Requested Loan Period',
+    period: 'Requested loan period (months)',
+    periodPlaceholder: 'e.g. 18',
     repaymentMode: 'Preferred Repayment Mode',
     disbursementMethod: 'Preferred Disbursement Method',
     bankName: 'Bank Name',
@@ -378,7 +382,7 @@ const en = {
     otherPurpose: 'Please specify the use of the loan.',
     productType: 'Please select a Kredix product.',
     otherProduct: 'Please specify the loan product.',
-    period: 'Please select the requested loan period.',
+    period: 'Enter a whole number of months (at least 1).',
     repaymentMode: 'Please select a repayment mode.',
     disbursementMethod: 'Please select a disbursement method.',
     disbursementMethodBankOnly: 'Only bank transfer is supported for disbursement.',

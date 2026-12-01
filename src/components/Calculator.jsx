@@ -193,8 +193,7 @@ export default function Calculator() {
             <p className="mt-4 text-[12.5px] leading-relaxed text-muted">
               Illustrative estimate only — not a Kredix offer, quote, or approval. Example rates are
               annual illustrations for this calculator, while actual Kredix offers use server rates
-              quoted <strong>per month</strong>. Get started currently accepts 1–12 month tenures;
-              longer terms here are demonstration only. Do not use these figures on an application.
+              quoted <strong>per month</strong>. Do not use these figures on an application.
             </p>
           </div>
         </div>

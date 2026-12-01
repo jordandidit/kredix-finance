@@ -8,9 +8,10 @@ import { dictionaries, translate } from '../../i18n/application'
 import { createPreApplication } from '../../services/preApplicationService'
 import {
   EMPLOYMENT_STATUSES,
-  LOAN_PERIODS,
+  isValidTenureMonths,
   LOAN_PRODUCTS,
   LOAN_USES,
+  PRE_APPLICATION_TENURE_MAX_MONTHS,
 } from '../../utils/applicationConfig'
 import { saveApplyIntent } from '../../utils/applyIntent'
 import { formatRwfDisplay } from '../../utils/currency'
@@ -86,7 +87,7 @@ export default function GetStartedForm() {
       setError(t('getStarted.errors.minAmount', { amount: formatRwfDisplay(MIN_PRINCIPAL_RWF) }))
       return
     }
-    if (!LOAN_PERIODS.includes(String(form.tenureMonths))) {
+    if (!isValidTenureMonths(form.tenureMonths, { maxMonths: PRE_APPLICATION_TENURE_MAX_MONTHS })) {
       setError(t('getStarted.errors.period'))
       return
     }
@@ -239,16 +240,23 @@ export default function GetStartedForm() {
               required
             />
           </Field>
-          <Field label={t('getStarted.tenure')} required>
-            <select className={inputClass} value={form.tenureMonths} onChange={set('tenureMonths')} required>
-              {LOAN_PERIODS.map((months) => (
-                <option key={months} value={months}>
-                  {months === '1'
-                    ? t('getStarted.months', { count: months })
-                    : t('getStarted.monthsPlural', { count: months })}
-                </option>
-              ))}
-            </select>
+          <Field
+            label={t('getStarted.tenure')}
+            required
+            hint={t('getStarted.tenureHint')}
+          >
+            <input
+              className={inputClass}
+              type="number"
+              min={1}
+              max={PRE_APPLICATION_TENURE_MAX_MONTHS}
+              step={1}
+              inputMode="numeric"
+              value={form.tenureMonths}
+              onChange={set('tenureMonths')}
+              placeholder={t('getStarted.tenurePlaceholder')}
+              required
+            />
           </Field>
         </div>
 

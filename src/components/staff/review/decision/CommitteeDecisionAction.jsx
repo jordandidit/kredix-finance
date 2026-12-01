@@ -1,4 +1,9 @@
 import { humanizeIdentifier } from '../../../../api/errors'
+import {
+  DECLINE_BORROWER_MESSAGE_MAX,
+  DECLINE_REASON_OPTIONS,
+  declineReasonOption,
+} from '../../../../constants/declineReasons'
 import { REPAYMENT_FREQUENCY_LABELS } from '../../../../constants/lending'
 import { formatDateTime } from '../../../../utils/money'
 import { ActionFeedback } from '../ActionFeedback'
@@ -16,6 +21,7 @@ import {
   inputClass,
   textareaClass,
 } from '../../../portal/ui'
+import TermSuggestionsPanel from './TermSuggestionsPanel'
 
 function CompactContext({ committeeReferral, creditReview, governanceDecisions }) {
   const latestGov = Array.isArray(governanceDecisions) && governanceDecisions.length
@@ -50,6 +56,7 @@ function CompactContext({ committeeReferral, creditReview, governanceDecisions }
 export default function CommitteeDecisionAction({
   activeAction,
   loan,
+  loanId,
   documents,
   conditions,
   governanceDecisions,
@@ -58,8 +65,8 @@ export default function CommitteeDecisionAction({
   committeeReferral,
   approve,
   setApprove,
-  rejectNotes,
-  setRejectNotes,
+  rejectForm,
+  setRejectForm,
   busy,
   lockApproveTerms,
   assessment,
@@ -69,12 +76,14 @@ export default function CommitteeDecisionAction({
   canRecordGovernance,
   canApproveLoan,
   canRejectLoan,
+  canAppraiseSecurity = false,
   onCreateCondition,
   onUpdateCondition,
   onConfirmGuarantee,
   onCreateGovernance,
   onApprove,
   onReject,
+  onOfferTermOption,
 }) {
   const pending = String(loan?.status || '').toUpperCase() === 'PENDING'
   const showGovernance = activeAction === 'GOVERNANCE' && canRecordGovernance && pending
@@ -83,6 +92,14 @@ export default function CommitteeDecisionAction({
     (activeAction === 'APPROVE' || activeAction === 'REJECT') &&
     pending &&
     (canApproveLoan || canRejectLoan)
+
+  const reasonMeta = declineReasonOption(rejectForm?.reasonCategory)
+  const borrowerMessage = String(rejectForm?.borrowerMessage || '')
+  const rejectReady =
+    Boolean(rejectForm?.reasonCategory) &&
+    Boolean(String(rejectForm?.notes || '').trim()) &&
+    (rejectForm?.reasonCategory !== 'OTHER' || Boolean(borrowerMessage.trim())) &&
+    borrowerMessage.length <= DECLINE_BORROWER_MESSAGE_MAX
 
   if (!showGovernance && !showConditions && !showFinal) return null
 
@@ -93,6 +110,16 @@ export default function CommitteeDecisionAction({
         creditReview={creditReview}
         governanceDecisions={showFinal ? governanceDecisions : []}
       />
+
+      {showFinal && canAppraiseSecurity ? (
+        <TermSuggestionsPanel
+          loanId={loanId || loan?.id}
+          enabled
+          canOffer={Boolean(canApproveLoan && onOfferTermOption)}
+          busy={busy}
+          onOfferOption={onOfferTermOption}
+        />
+      ) : null}
 
       {showGovernance ? (
         <GovernanceDecisionsPanel
@@ -200,6 +227,9 @@ export default function CommitteeDecisionAction({
                     <input
                       className={inputClass}
                       type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
                       readOnly={lockApproveTerms}
                       value={approve.tenureMonths}
                       disabled={Boolean(busy)}
@@ -338,19 +368,77 @@ export default function CommitteeDecisionAction({
             {canRejectLoan ? (
               <Card>
                 <h2 className="text-[16px] font-semibold">Decline application</h2>
-                <Field label="Notes" required>
-                  <textarea
-                    className={`${textareaClass} mt-2`}
-                    rows={4}
-                    value={rejectNotes}
-                    disabled={Boolean(busy)}
-                    required
-                    onChange={(event) => setRejectNotes(event.target.value)}
-                  />
-                </Field>
+                <div className="mt-3 grid gap-3">
+                  <Field label="Reason" required>
+                    <select
+                      className={inputClass}
+                      value={rejectForm?.reasonCategory || ''}
+                      disabled={Boolean(busy)}
+                      required
+                      onChange={(event) =>
+                        setRejectForm((current) => ({
+                          ...current,
+                          reasonCategory: event.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Select a reason</option>
+                      {DECLINE_REASON_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {reasonMeta?.borrowerWording ? (
+                    <div className="rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] px-3.5 py-3 text-[13px] leading-relaxed text-[#3D4A44]">
+                      <p className="font-semibold text-[#111814]">Borrower will see</p>
+                      <p className="mt-1">{reasonMeta.borrowerWording}</p>
+                    </div>
+                  ) : null}
+                  <Field
+                    label="Message to the borrower"
+                    hint={
+                      rejectForm?.reasonCategory === 'OTHER'
+                        ? 'Required for “Other”. The borrower reads this.'
+                        : 'Optional. Shown after the reason wording. The borrower reads this.'
+                    }
+                    required={rejectForm?.reasonCategory === 'OTHER'}
+                  >
+                    <textarea
+                      className={textareaClass}
+                      rows={3}
+                      maxLength={DECLINE_BORROWER_MESSAGE_MAX}
+                      value={borrowerMessage}
+                      disabled={Boolean(busy)}
+                      required={rejectForm?.reasonCategory === 'OTHER'}
+                      onChange={(event) =>
+                        setRejectForm((current) => ({
+                          ...current,
+                          borrowerMessage: event.target.value,
+                        }))
+                      }
+                    />
+                    <p className="mt-1 text-[12px] text-[#68736C]">
+                      {borrowerMessage.length}/{DECLINE_BORROWER_MESSAGE_MAX}
+                    </p>
+                  </Field>
+                  <Field label="Internal notes (not shown to the borrower)" required>
+                    <textarea
+                      className={textareaClass}
+                      rows={4}
+                      value={rejectForm?.notes || ''}
+                      disabled={Boolean(busy)}
+                      required
+                      onChange={(event) =>
+                        setRejectForm((current) => ({ ...current, notes: event.target.value }))
+                      }
+                    />
+                  </Field>
+                </div>
                 <SecondaryButton
                   className="mt-4"
-                  disabled={Boolean(busy) || !rejectNotes.trim()}
+                  disabled={Boolean(busy) || !rejectReady}
                   onClick={onReject}
                 >
                   {busy === 'reject' ? 'Declining…' : 'Decline application'}

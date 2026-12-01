@@ -12,6 +12,11 @@ export default function FormInput({
   optionalLabel,
   placeholder,
   autoComplete,
+  min,
+  max,
+  step,
+  inputMode,
+  hint,
 }) {
   const {
     register,
@@ -19,7 +24,8 @@ export default function FormInput({
   } = useFormContext()
   const error = name.split('.').reduce((acc, key) => acc?.[key], errors)
   const errorId = `${name}-error`
-  const describedBy = error?.message ? errorId : undefined
+  const hintId = hint ? `${name}-hint` : undefined
+  const describedBy = [error?.message ? errorId : null, hintId].filter(Boolean).join(' ') || undefined
 
   return (
     <div>
@@ -35,11 +41,20 @@ export default function FormInput({
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}
+        min={min}
+        max={max}
+        step={step}
+        inputMode={inputMode}
         aria-invalid={Boolean(error?.message)}
         aria-describedby={describedBy}
         className={`${inputClass} ${error?.message ? 'border-[#E4A0A0]' : 'border-[#DDE4DF]'}`}
         {...register(name)}
       />
+      {hint ? (
+        <p id={hintId} className="mt-1.5 text-[12.5px] text-[#68736C]">
+          {hint}
+        </p>
+      ) : null}
       <FieldError id={errorId} message={error?.message} />
     </div>
   )

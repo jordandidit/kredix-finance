@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { MIN_PRINCIPAL_RWF } from '../constants/lending'
 import { requiredDocumentKeys } from '../services/applicationMapper'
-import { STEPS } from '../utils/applicationConfig'
+import { isValidTenureMonths, STEPS } from '../utils/applicationConfig'
 
 const requiredString = (message) => z.string().trim().min(1, message)
 
@@ -121,7 +121,7 @@ export function createStepSchema(stepId, t) {
             otherPurpose: optionalString,
             productType: requiredString(t('errors.productType')),
             otherProduct: optionalString,
-            period: requiredString(t('errors.period')),
+            period: z.union([z.number(), z.string()]).refine((value) => isValidTenureMonths(value), t('errors.period')),
             repaymentMode: requiredString(t('errors.repaymentMode')),
             disbursementMethod: requiredString(t('errors.disbursementMethod')),
             bankName: optionalString,

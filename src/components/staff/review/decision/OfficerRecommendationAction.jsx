@@ -167,6 +167,9 @@ export default function OfficerRecommendationAction({
               <input
                 className={inputClass}
                 type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
                 value={recommend.recommendedTenureMonths}
                 disabled={blocked || Boolean(busy)}
                 required

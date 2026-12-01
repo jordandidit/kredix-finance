@@ -228,7 +228,11 @@ export default function StaffApplicationDetail() {
     conditionDescription: '',
     conditions: [],
   })
-  const [rejectNotes, setRejectNotes] = useState('')
+  const [rejectForm, setRejectForm] = useState({
+    notes: '',
+    reasonCategory: '',
+    borrowerMessage: '',
+  })
   const [disburse, setDisburse] = useState({
     method: 'BANK_TRANSFER',
     bankName: '',
@@ -801,8 +805,8 @@ export default function StaffApplicationDetail() {
           setRecommend={setRecommend}
           approve={approve}
           setApprove={setApprove}
-          rejectNotes={rejectNotes}
-          setRejectNotes={setRejectNotes}
+          rejectForm={rejectForm}
+          setRejectForm={setRejectForm}
           committeeNotes={committeeNotes}
           setCommitteeNotes={setCommitteeNotes}
           busy={busy}
@@ -814,6 +818,7 @@ export default function StaffApplicationDetail() {
           canApproveLoan={canApprove(user)}
           canRejectLoan={canReject(user)}
           canRefer={canReferToCommittee(user)}
+          canAppraiseSecurity={canAppraiseSecurity(user)}
           onOpenDisbursement={() => setTab('disbursement')}
           onRecommend={() => {
             if (!scoringCompleted || scoringStale) {
@@ -912,7 +917,16 @@ export default function StaffApplicationDetail() {
             )
           }
           onReject={() =>
-            run('reject', () => rejectLoan(loanId, { notes: rejectNotes }), 'Application declined.')
+            run(
+              'reject',
+              () =>
+                rejectLoan(loanId, {
+                  notes: rejectForm.notes.trim(),
+                  reasonCategory: rejectForm.reasonCategory,
+                  borrowerMessage: rejectForm.borrowerMessage.trim() || undefined,
+                }),
+              'Application declined.',
+            )
           }
         />
         </div>

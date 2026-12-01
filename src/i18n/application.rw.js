@@ -14,7 +14,9 @@ const rw = {
     signIn: 'Injira',
     amount: 'Amafaranga usabwa (FRW)',
     amountPlaceholder: 'urugero: 500000',
-    tenure: 'Igihe cy’Inguzanyo Gisabwa',
+    tenure: 'Igihe cy’inguzanyo (amezi)',
+    tenureHint: 'Amezi yuzuye gusa. Ntarengwa ni 360 kuri ubu busabe.',
+    tenurePlaceholder: 'urugero: 18',
     months: 'Ukwezi {count}',
     monthsPlural: 'Amezi {count}',
     productType: 'Ubwoko bw’Inguzanyo',
@@ -50,7 +52,7 @@ const rw = {
     errors: {
       fullName: 'Andika izina n’izina ry’umuryango.',
       minAmount: 'Andika amafaranga atari munsi ya {amount}.',
-      period: 'Hitamo igihe cy’inguzanyo gikwiye.',
+      period: 'Andika umubare wuzuye w’amezi (byibuze 1, ntarengwa 360).',
       productType: 'Hitamo ubwoko bw’inguzanyo.',
       purpose: 'Hitamo impamvu y’inguzanyo.',
       otherPurpose: 'Nyamuneka sobanura impamvu y’inguzanyo.',
@@ -155,6 +157,8 @@ const rw = {
   hints: {
     bankTransferOnly:
       'Uburyo bwo kwakira inguzanyo kuri konti ya banki gusa ni bwo bemewe. Tanga konti yo koherezaho amafaranga.',
+    period:
+      'Amezi yuzuye gusa. Igihe kirekire kigabanya ubwishyu bwa buri kwezi ariko byongera igiteranyo cyose.',
   },
   fields: {
     fullName: 'Amazina yombi',
@@ -200,7 +204,8 @@ const rw = {
     productType: 'Ubwoko bw’Inguzanyo',
     selectProduct: 'Hitamo ubwoko bw’inguzanyo',
     otherProduct: 'Ikindi',
-    period: 'Igihe cy’Inguzanyo Gisabwa',
+    period: 'Igihe cy’inguzanyo gisabwa (amezi)',
+    periodPlaceholder: 'urugero: 18',
     repaymentMode: 'Uburyo bwo Kwishyura',
     disbursementMethod: 'Uburyo bwo kwakira inguzanyo',
     bankName: 'Izina rya Banki / Nimero ya Mobile Money',
@@ -378,7 +383,7 @@ const rw = {
     otherPurpose: 'Nyamuneka sobanura impamvu y’inguzanyo.',
     productType: 'Nyamuneka hitamo ubwoko bw’inguzanyo.',
     otherProduct: 'Nyamuneka sobanura ubwoko bw’inguzanyo.',
-    period: 'Nyamuneka hitamo igihe cy’inguzanyo gisabwa.',
+    period: 'Andika umubare wuzuye w’amezi (byibuze 1).',
     repaymentMode: 'Nyamuneka hitamo uburyo bwo kwishyura.',
     disbursementMethod: 'Nyamuneka hitamo uburyo bwo kwakira inguzanyo.',
     disbursementMethodBankOnly: 'Uburyo bwo kwakira inguzanyo kuri konti ya banki gusa ni bwo bemewe.',

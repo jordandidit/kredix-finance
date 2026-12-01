@@ -128,7 +128,16 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
               }
             />
             <Row label={t('fields.productType')} value={opt(t, 'options', f.productType) || f.productType} />
-            <Row label={t('fields.period')} value={f.period ? t(`options.period${f.period}`) : ''} />
+            <Row
+              label={t('fields.period')}
+              value={
+                f.period
+                  ? Number(f.period) === 1
+                    ? t('getStarted.months', { count: f.period })
+                    : t('getStarted.monthsPlural', { count: f.period })
+                  : ''
+              }
+            />
             <Row label={t('fields.repaymentMode')} value={opt(t, 'options', f.repaymentMode)} />
             <Row label={t('fields.disbursementMethod')} value={opt(t, 'options', f.disbursementMethod)} />
             <Row label={t('fields.bankName')} value={f.bankName} />

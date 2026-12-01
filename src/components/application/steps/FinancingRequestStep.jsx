@@ -5,7 +5,7 @@ import FormInput, { FormSelect } from '../fields/FormInput'
 import CurrencyInput from '../fields/CurrencyInput'
 import RadioGroup from '../fields/RadioGroup'
 import { listBanks } from '../../../services/lendingService'
-import { LOAN_PERIODS, LOAN_PRODUCTS, LOAN_USES, REPAYMENT_MODES } from '../../../utils/applicationConfig'
+import { LOAN_PRODUCTS, LOAN_USES, REPAYMENT_MODES } from '../../../utils/applicationConfig'
 
 function bankOptionsFromApi(payload) {
   const rows = Array.isArray(payload)
@@ -76,12 +76,16 @@ export default function FinancingRequestStep({ t }) {
           {purpose === 'other' ? (
             <FormInput name="financing.otherPurpose" label={t('fields.otherPurpose')} required />
           ) : null}
-          <RadioGroup
+          <FormInput
             name="financing.period"
             label={t('fields.period')}
+            type="number"
             required
-            columns={4}
-            options={LOAN_PERIODS.map((value) => ({ value, label: t(`options.period${value}`) }))}
+            min={1}
+            step={1}
+            inputMode="numeric"
+            placeholder={t('fields.periodPlaceholder')}
+            hint={t('hints.period')}
           />
           <RadioGroup
             name="financing.repaymentMode"

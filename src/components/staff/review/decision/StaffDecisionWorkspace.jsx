@@ -38,8 +38,8 @@ export default function StaffDecisionWorkspace({
   setRecommend,
   approve,
   setApprove,
-  rejectNotes,
-  setRejectNotes,
+  rejectForm,
+  setRejectForm,
   committeeNotes,
   setCommitteeNotes,
   busy,
@@ -60,6 +60,7 @@ export default function StaffDecisionWorkspace({
   canApproveLoan,
   canRejectLoan,
   canRefer,
+  canAppraiseSecurity = false,
 }) {
   const workspace = useMemo(
     () =>
@@ -214,6 +215,7 @@ export default function StaffDecisionWorkspace({
         <CommitteeDecisionAction
           activeAction={activeAction}
           loan={loan}
+          loanId={loanId}
           documents={documents}
           conditions={conditions}
           governanceDecisions={governanceDecisions}
@@ -222,8 +224,8 @@ export default function StaffDecisionWorkspace({
           committeeReferral={committeeReferral}
           approve={approve}
           setApprove={setApprove}
-          rejectNotes={rejectNotes}
-          setRejectNotes={setRejectNotes}
+          rejectForm={rejectForm}
+          setRejectForm={setRejectForm}
           busy={busy}
           lockApproveTerms={lockApproveTerms}
           assessment={assessment}
@@ -233,12 +235,23 @@ export default function StaffDecisionWorkspace({
           canRecordGovernance={canRecordGovernance}
           canApproveLoan={canApproveLoan}
           canRejectLoan={canRejectLoan}
+          canAppraiseSecurity={canAppraiseSecurity}
           onCreateCondition={onCreateCondition}
           onUpdateCondition={onUpdateCondition}
           onConfirmGuarantee={onConfirmGuarantee}
           onCreateGovernance={onCreateGovernance}
           onApprove={onApprove}
           onReject={onReject}
+          onOfferTermOption={(option) => {
+            setApprove((current) => ({
+              ...current,
+              approvedAmount: option?.amount != null ? String(option.amount) : current.approvedAmount,
+              tenureMonths:
+                option?.tenureMonths != null ? String(option.tenureMonths) : current.tenureMonths,
+              repaymentFrequency: 'MONTHLY',
+            }))
+            setSelectedAction(DECISION_ACTIONS.APPROVE)
+          }}
         />
       ) : null}
 

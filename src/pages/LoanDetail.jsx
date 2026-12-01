@@ -194,7 +194,12 @@ export default function LoanDetail() {
       ) : null}
       {loan.declineReason ? (
         <div className="mb-4">
-          <Alert>{loan.declineReason}</Alert>
+          <Card>
+            <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">
+              Why was my application declined?
+            </h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-[#3D4A44]">{loan.declineReason}</p>
+          </Card>
         </div>
       ) : null}
 

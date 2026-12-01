@@ -61,8 +61,19 @@ export const BUSINESS_TYPES = [
   'other',
 ]
 
-export const LOAN_PERIODS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
+/** Pre-application API accepts 1–360 months. Loan apply has no client max (API ≥ 1 only). */
+export const PRE_APPLICATION_TENURE_MAX_MONTHS = 360
 export const REPAYMENT_MODES = ['daily', 'weekly', 'biWeekly', 'monthly']
+
+/** True when value is a whole number of months ≥ 1 (and ≤ maxMonths when provided). */
+export function isValidTenureMonths(value, { maxMonths } = {}) {
+  const raw = String(value ?? '').trim()
+  if (!/^\d+$/.test(raw)) return false
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 1) return false
+  if (maxMonths != null && n > maxMonths) return false
+  return true
+}
 export const DISBURSEMENT_METHODS = ['bank']
 export const OWNERSHIP_STATUSES = ['personal', 'joint', 'thirdParty']
 export const YES_NO = ['yes', 'no']

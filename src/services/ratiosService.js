@@ -28,3 +28,11 @@ export function evaluateRatios(loanId) {
 export function listRatiosResults(loanId) {
   return api.get(`${base(loanId)}/results`)
 }
+
+/**
+ * Read-only alternative amount/tenure suggestions (KREDIX-TERM-SUGGEST-01).
+ * Requires APPRAISE_LOAN_SECURITY. Safe to call on the decision screen.
+ */
+export function getRatiosTermSuggestions(loanId) {
+  return api.get(`${base(loanId)}/term-suggestions`)
+}
