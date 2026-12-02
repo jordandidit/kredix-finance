@@ -153,6 +153,14 @@ export function canViewAllLoans(user) {
   return hasPermission(user, PERMISSIONS.VIEW_ALL_LOANS)
 }
 
+export function canViewAuditLog(user) {
+  return hasPermission(user, PERMISSIONS.VIEW_LOGS)
+}
+
+export function canViewRoles(user) {
+  return hasPermission(user, PERMISSIONS.VIEW_ROLES)
+}
+
 export function canViewLoanFinancials(user) {
   return hasPermission(user, PERMISSIONS.VIEW_LOAN_FINANCIALS)
 }

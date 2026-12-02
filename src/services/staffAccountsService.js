@@ -51,6 +51,13 @@ export function revokeStaffRole(userId, role, reason) {
   })
 }
 
+/** DELETE /staff/{userId} — closes the account for good and removes every role. The server refuses your own account. */
+export function deleteStaffAccount(userId, reason) {
+  return api.delete(`${base}/staff/${encodeURIComponent(userId)}`, {
+    body: { reason: String(reason || '').trim() },
+  })
+}
+
 /** Dashboard rows are one per role; group them into one entry per person. */
 export function groupStaffRows(rows) {
   const people = new Map()

@@ -7,6 +7,7 @@ import {
   REASON_CODE_OPTIONS,
   STAFF_ROLE_LABELS,
   STAFF_ROLE_OPTIONS,
+  deleteStaffAccount,
   getStaffDashboard,
   groupStaffRows,
   provisionStaffAccount,
@@ -60,6 +61,9 @@ export default function StaffAccounts() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [revoking, setRevoking] = useState(null)
   const [revokeReason, setRevokeReason] = useState('')
+  const [deleting, setDeleting] = useState(null)
+  const [deleteReason, setDeleteReason] = useState('')
+  const [deleteEmail, setDeleteEmail] = useState('')
 
   const allowed = isTrustAdmin(user)
 
@@ -151,6 +155,20 @@ export default function StaffAccounts() {
       setRevoking(null)
       setRevokeReason('')
     }
+  }
+
+  const deleteReady =
+    Boolean(deleting && deleteReason.trim()) &&
+    deleteEmail.trim().toLowerCase() === String(deleting?.email || '').toLowerCase()
+
+  const confirmDelete = async () => {
+    if (!deleteReady) return
+    const ok = await run(
+      'delete',
+      () => deleteStaffAccount(deleting.userId, deleteReason),
+      `${deleting.email} was deleted. All roles were removed and they have been signed out.`,
+    )
+    if (ok) setDeleting(null)
   }
 
   return (
@@ -299,6 +317,7 @@ export default function StaffAccounts() {
                                     className="rounded-full px-1.5 text-[#B42318] hover:bg-[#FDECEC]"
                                     aria-label={`Remove ${STAFF_ROLE_LABELS[row.role] || row.role}`}
                                     onClick={() => {
+                                      setDeleting(null)
                                       setRevoking({ userId: person.userId, email: person.email, role: row.role })
                                       setRevokeReason('')
                                     }}
@@ -341,9 +360,63 @@ export default function StaffAccounts() {
                                 Add role
                               </button>
                             ) : null}
+                            {!isSelf && person.userId && person.email ? (
+                              <button
+                                type="button"
+                                className="text-[13px] font-semibold text-[#B42318] disabled:opacity-50"
+                                disabled={Boolean(busy)}
+                                onClick={() => {
+                                  setRevoking(null)
+                                  setDeleting({ userId: person.userId, email: person.email })
+                                  setDeleteReason('')
+                                  setDeleteEmail('')
+                                }}
+                              >
+                                Delete account
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       </div>
+
+                      {deleting && deleting.userId === person.userId ? (
+                        <div className="mt-3 space-y-3 rounded-[14px] border border-[#F0C7C3] bg-[#FDECEC] p-4">
+                          <p className="text-[14px] font-semibold text-[#B42318]">Delete {person.email} for good?</p>
+                          <p className="text-[13px] text-[#7A1F17]">
+                            This cannot be undone. Every role is removed, they are signed out, and their login and
+                            contact details are erased. Their name stays on past loan records.
+                          </p>
+                          <Field label="Reason" required>
+                            <textarea
+                              className={textareaClass}
+                              rows={2}
+                              value={deleteReason}
+                              onChange={(event) => setDeleteReason(event.target.value)}
+                              placeholder="e.g. Left the company"
+                            />
+                          </Field>
+                          <Field label="Type their email to confirm" required>
+                            <input
+                              className={inputClass}
+                              autoComplete="off"
+                              value={deleteEmail}
+                              onChange={(event) => setDeleteEmail(event.target.value)}
+                            />
+                          </Field>
+                          <div className="flex flex-wrap gap-2">
+                            <PrimaryButton
+                              className="bg-[#B42318]"
+                              disabled={!deleteReady || Boolean(busy)}
+                              onClick={confirmDelete}
+                            >
+                              {busy === 'delete' ? 'Deleting…' : 'Delete for good'}
+                            </PrimaryButton>
+                            <SecondaryButton onClick={() => setDeleting(null)} disabled={Boolean(busy)}>
+                              Cancel
+                            </SecondaryButton>
+                          </div>
+                        </div>
+                      ) : null}
 
                       {revoking && revoking.email === person.email ? (
                         <div className="mt-3 rounded-[14px] border border-[#F0C7C3] bg-[#FDECEC] p-4">

@@ -33,6 +33,8 @@ const StaffLoans = lazy(() => import('./pages/staff/StaffLoans'))
 const StaffLoanBookDetail = lazy(() => import('./pages/staff/StaffLoanBookDetail'))
 const StaffMonitoring = lazy(() => import('./pages/staff/StaffMonitoring'))
 const StaffAccounts = lazy(() => import('./pages/staff/StaffAccounts'))
+const StaffAuditLog = lazy(() => import('./pages/staff/StaffAuditLog'))
+const StaffRoles = lazy(() => import('./pages/staff/StaffRoles'))
 const StaffFinancials = lazy(() => import('./pages/staff/StaffFinancials'))
 const StaffFinancialLoan = lazy(() => import('./pages/staff/StaffFinancialLoan'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -101,6 +103,8 @@ export default function App() {
                 <Route path="/staff/loans" element={<StaffLoans />} />
                 <Route path="/staff/loans/:loanId" element={<StaffLoanBookDetail />} />
                 <Route path="/staff/accounts" element={<StaffAccounts />} />
+                <Route path="/staff/roles" element={<StaffRoles />} />
+                <Route path="/staff/audit-log" element={<StaffAuditLog />} />
                 <Route path="/staff/financials" element={<StaffFinancials />} />
                 <Route path="/staff/financials/:loanId" element={<StaffFinancialLoan />} />
                 <Route path="/staff/profile" element={<Profile />} />

@@ -91,6 +91,7 @@ import {
   inputClass,
   textareaClass,
 } from '../../components/portal/ui'
+import LoanChangedNotice from '../../components/staff/review/LoanChangedNotice'
 import { ActionFeedback, ActionFeedbackProvider } from '../../components/staff/review/ActionFeedback'
 import ConfirmDialog from '../../components/portal/ConfirmDialog'
 import AppraisalChecklistPanel from '../../components/staff/review/AppraisalChecklistPanel'
@@ -549,6 +550,13 @@ export default function StaffApplicationDetail() {
         canRecommend={canRecommend(user)}
         onOpenTab={openTab}
         attentionItems={attentionItems}
+      />
+      <LoanChangedNotice
+        loan={loan}
+        documents={documents}
+        reviews={reviews}
+        paused={Boolean(busy)}
+        onReload={load}
       />
       {error ? (
         <div className="mb-4">

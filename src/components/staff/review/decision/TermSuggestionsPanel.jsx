@@ -132,8 +132,12 @@ export default function TermSuggestionsPanel({
         if (cancelled) return
         const code = error?.code || error?.details?.code
         const status = error?.status
-        if (status === 403 || status === 404 || HIDE_ON_CODES.has(code)) {
+        if (status === 403 || HIDE_ON_CODES.has(code)) {
           setState({ status: 'hidden', data: null, message: null })
+          return
+        }
+        if (status === 404) {
+          setState({ status: 'ready', data: null, message: 'Alternative terms are not available for this loan.' })
           return
         }
         if (code === 'RATIOS_INPUTS_MISSING') {

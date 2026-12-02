@@ -12,6 +12,7 @@ import {
 } from '../utils/borrowerNextAction'
 import { loanReference, productLabel, productTypeOf, requestedAmountOf } from '../utils/displayLabels'
 import { formatDate, formatMoney } from '../utils/money'
+import MyPreApplications from '../components/portal/MyPreApplications'
 import {
   Alert,
   Card,
@@ -245,6 +246,7 @@ export default function Loans() {
           ))}
         </div>
       )}
+      <MyPreApplications />
     </div>
   )
 }

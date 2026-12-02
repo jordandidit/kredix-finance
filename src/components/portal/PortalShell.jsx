@@ -8,10 +8,12 @@ import {
   FileText,
   Gauge,
   IdCard,
+  KeyRound,
   LayoutDashboard,
   LineChart,
   LogOut,
   Menu,
+  ScrollText,
   Search,
   UserRound,
   UsersRound,
@@ -26,7 +28,9 @@ import {
   canAppraiseSecurity,
   canDisburse,
   canViewAllLoans,
+  canViewAuditLog,
   canViewLoanFinancials,
+  canViewRoles,
   isBorrowerUser,
   isStaffUser,
   isTrustAdmin,
@@ -50,6 +54,8 @@ const allStaffLinks = [
   { to: '/staff/loans', label: 'Loan book', icon: Wallet, requiresViewAllLoans: true },
   { to: '/staff/financials', label: 'Financials', icon: LineChart, requiresFinancials: true },
   { to: '/staff/accounts', label: 'Staff accounts', icon: UsersRound, requiresTrustAdmin: true },
+  { to: '/staff/roles', label: 'Roles', icon: KeyRound, requiresViewRoles: true },
+  { to: '/staff/audit-log', label: 'Audit log', icon: ScrollText, requiresAuditLog: true },
 ]
 
 function initialsFrom(name) {
@@ -105,6 +111,8 @@ export default function PortalShell({ staff = false, children }) {
     ? allStaffLinks.filter(
         (link) =>
           (!link.requiresDisburse || canDisburse(user)) &&
+          (!link.requiresAuditLog || canViewAuditLog(user)) &&
+          (!link.requiresViewRoles || canViewRoles(user)) &&
           (!link.requiresTrustAdmin || isTrustAdmin(user)) &&
           (!link.requiresViewAllLoans || canViewAllLoans(user)) &&
           (!link.requiresFinancials || canViewLoanFinancials(user)) &&

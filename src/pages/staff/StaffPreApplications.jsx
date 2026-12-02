@@ -8,6 +8,7 @@ import {
   DOCUMENT_RECEIVED_VIA_LABELS,
 } from '../../constants/lending'
 import {
+  closeAdminPreApplication,
   followUpAdminPreApplication,
   getAdminPreApplication,
   listAdminPreApplications,
@@ -23,10 +24,12 @@ import {
 } from '../../utils/documentLabels'
 import { productLabel } from '../../utils/displayLabels'
 import { formatDateTime, formatMoney } from '../../utils/money'
+import ConfirmDialog from '../../components/portal/ConfirmDialog'
 import {
   Alert,
   Card,
   DefinitionList,
+  DestructiveButton,
   EmptyState,
   Field,
   LoadingScreen,
@@ -40,6 +43,7 @@ import {
 const STATUS_LABELS = {
   RECEIVED: 'Waiting for them to finish applying',
   CLAIMED: 'They started an account',
+  CLOSED: 'Closed',
 }
 
 const STATUS_COPY = {
@@ -84,6 +88,8 @@ function preAppFacts(detail) {
     { label: 'Monthly income they stated', value: income != null ? formatMoney(income, currency) : null },
     { label: 'Country', value: pick(detail, 'countryCode', 'country') },
     { label: 'Received', value: pick(detail, 'createdAt', 'submittedAt') ? formatDateTime(pick(detail, 'createdAt', 'submittedAt')) : null },
+    { label: 'Closed', value: detail.closedAt ? formatDateTime(detail.closedAt) : null },
+    { label: 'Reason closed', value: detail.closedReason },
     { label: 'Status', value: STATUS_LABELS[detail.status] || detail.status },
   ].filter((row) => row.value != null && row.value !== '')
 }
@@ -180,6 +186,8 @@ export default function StaffPreApplications() {
   const [queue, setQueue] = useState([])
   const [uploadProgress, setUploadProgress] = useState('')
   const [extraAsk, setExtraAsk] = useState('')
+  const [closeReason, setCloseReason] = useState('')
+  const [confirmClose, setConfirmClose] = useState(false)
   const [includeMissingInAsk, setIncludeMissingInAsk] = useState(true)
 
   const facts = useMemo(() => preAppFacts(detail), [detail])
@@ -221,7 +229,8 @@ export default function StaffPreApplications() {
         limit: 100,
       })
       const list = Array.isArray(result) ? result : result?.content || result?.data || []
-      setItems(list)
+      // No status filter returns closed ones too; they are only shown when asked for.
+      setItems(status ? list : list.filter((item) => item.status !== 'CLOSED'))
     } catch (err) {
       setItems([])
       setError(messageFromError(err, 'Could not load started applications.'))
@@ -241,6 +250,8 @@ export default function StaffPreApplications() {
     setMessage('')
     setError('')
     setExtraAsk('')
+    setCloseReason('')
+    setConfirmClose(false)
     setQueue([])
     setUploadProgress('')
     setIncludeMissingInAsk(true)
@@ -258,9 +269,9 @@ export default function StaffPreApplications() {
     setMessage('')
     try {
       await fn()
-      setMessage(okMessage)
       await load()
       if (selectedId) await openDetail(selectedId)
+      setMessage(okMessage)
     } catch (err) {
       setError(messageFromError(err, 'That action did not go through. Try again.'))
     } finally {
@@ -314,6 +325,7 @@ export default function StaffPreApplications() {
             <option value="">Everyone still in progress</option>
             <option value="RECEIVED">Waiting to finish signing up</option>
             <option value="CLAIMED">They have an account</option>
+            <option value="CLOSED">Closed</option>
           </select>
         </Field>
         <SecondaryButton type="button" onClick={load} disabled={loading}>
@@ -415,7 +427,7 @@ export default function StaffPreApplications() {
                   </ul>
                 </div>
 
-                {canDefer(user) ? (
+                {canDefer(user) && detail.status !== 'CLOSED' ? (
                   <div className="space-y-3 rounded-[14px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
                     <div>
                       <p className="text-[14.5px] font-semibold text-[#111814]">Ask for what is missing</p>
@@ -578,6 +590,43 @@ export default function StaffPreApplications() {
                       </p>
                     )}
                   </div>
+                ) : null}
+
+                {canDefer(user) && detail.status !== 'CLOSED' ? (
+                  <div className="space-y-3 rounded-[14px] border border-[#F0C7C3] p-4">
+                    <p className="text-[14px] font-semibold text-[#B42318]">Close this pre-app</p>
+                    <p className="text-[13px] text-[#68736C]">
+                      For spam, duplicates or people who are not eligible. This cannot be undone. They are not emailed.
+                    </p>
+                    <Field label="Reason" required>
+                      <textarea
+                        className={textareaClass}
+                        rows={2}
+                        maxLength={4000}
+                        value={closeReason}
+                        onChange={(e) => setCloseReason(e.target.value)}
+                        disabled={busy}
+                      />
+                    </Field>
+                    <DestructiveButton disabled={busy || !closeReason.trim()} onClick={() => setConfirmClose(true)}>
+                      Close pre-app
+                    </DestructiveButton>
+                  </div>
+                ) : null}
+                {confirmClose ? (
+                  <ConfirmDialog
+                    title="Close this pre-app?"
+                    confirmLabel="Yes, close it"
+                    onCancel={() => setConfirmClose(false)}
+                    onConfirm={() => {
+                      setConfirmClose(false)
+                      run(() => closeAdminPreApplication(detail.id || selectedId, closeReason), 'Pre-app closed.')
+                    }}
+                  >
+                    {claimMissing
+                      ? 'Their emailed link will stop working.'
+                      : 'They already have an account, so an application they started stays open.'}
+                  </ConfirmDialog>
                 ) : null}
 
                 {detail.draftId ? (

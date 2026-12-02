@@ -97,6 +97,11 @@ export function followUpAdminPreApplication(id, payload = {}) {
   return api.post(`/api/lending/admin/pre-applications/${id}/follow-ups`, payload)
 }
 
+/** Final: the claim link stops working. Needs DEFER_LOAN. */
+export function closeAdminPreApplication(id, reason) {
+  return api.post(`/api/lending/admin/pre-applications/${id}/close`, { reason: String(reason || '').trim() })
+}
+
 /** Staff attaches a document the applicant handed over (claimed pre-apps only). */
 export function uploadAdminPreApplicationDocument(id, { documentType, receivedVia, file }) {
   const form = new FormData()

@@ -19,6 +19,7 @@ import {
   submitLoanApplication,
   syncApplicationDraft,
 } from '../services/applicationService'
+import SavedDraftDocuments from '../components/application/SavedDraftDocuments'
 import { ensureApplicationDraft } from '../services/draftService'
 import { draftHasSeededContent, mapDraftToFormValues } from '../services/draftMapper'
 import { isKycRequiredError, isUncertainMutationError, userMessageFromError } from '../api/errors'
@@ -560,6 +561,7 @@ function ApplyWizard({ user }) {
             onSelect={formBusy ? undefined : setStep}
           />
           <div className="min-w-0 w-full max-w-full flex-1 overflow-x-clip">
+            {isLast ? <SavedDraftDocuments draftId={serverDraft?.id} disabled={formBusy} t={t} /> : null}
             <FormProvider {...methods}>
               <form
                 className="relative max-w-full overflow-x-clip rounded-[24px] border border-[#E4E9E6] bg-white p-4 shadow-[0_8px_30px_-24px_rgba(17,24,20,0.18)] sm:p-5 md:p-8"
