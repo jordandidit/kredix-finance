@@ -72,6 +72,24 @@ export function newHouseholdMemberForm() {
   return { ageBand: '', sex: '' }
 }
 
+/**
+ * Help text for the household members field. Kept in one place on purpose: the rule is
+ * proposed under CLAR-043 and awaits stakeholder confirmation, so the wording may change.
+ */
+export const HOUSEHOLD_HELP_TEXT =
+  'Add the applicant and everyone whose living costs this income pays for. Do not add people who live here but pay their own way.'
+
+/** Longer explanation for the "Who to count?" popover under the household field. */
+export const HOUSEHOLD_COUNT_GUIDE = {
+  count: [
+    'The applicant',
+    'A spouse whose income is entered',
+    'Children and other dependants',
+    'Dependants who live elsewhere but are paid for from this income',
+  ],
+  doNotCount: ['A lodger or tenant', 'A working adult (e.g. a sibling) who covers their own costs'],
+}
+
 /** Server-computed; never sent in `inputs`. */
 export const DERIVED_INPUT_KEYS = ['loanAmount', 'installment', 'totalRepayable', 'collateralForcedSaleValue']
 

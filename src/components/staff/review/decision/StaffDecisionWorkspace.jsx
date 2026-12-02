@@ -236,6 +236,7 @@ export default function StaffDecisionWorkspace({
           canApproveLoan={canApproveLoan}
           canRejectLoan={canRejectLoan}
           canAppraiseSecurity={canAppraiseSecurity}
+          ratiosHref={scoringHref}
           onCreateCondition={onCreateCondition}
           onUpdateCondition={onUpdateCondition}
           onConfirmGuarantee={onConfirmGuarantee}

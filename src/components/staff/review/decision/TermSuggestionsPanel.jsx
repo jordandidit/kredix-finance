@@ -1,7 +1,30 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getRatiosTermSuggestions } from '../../../../services/ratiosService'
-import { formatFraction, formatWholeRwf } from '../ratiosForm'
+import { formatFraction, formatWholeRwf, resolveAppraisalJumpPath } from '../ratiosForm'
 import { Alert, Card, PrimaryButton, SecondaryButton } from '../../../portal/ui'
+
+const INCOMPLETE_HEADING = 'Complete the RATIOS appraisal to see alternatives'
+
+/** RATIOS form link, optionally jumping to the first missing answer. */
+function ratiosFormHref(ratiosHref, blockers) {
+  if (!ratiosHref) return null
+  const first = Array.isArray(blockers) ? blockers.find((item) => typeof item === 'string' && item.trim()) : null
+  const field = first ? resolveAppraisalJumpPath(first) : ''
+  return field ? `${ratiosHref}?field=${encodeURIComponent(field)}` : ratiosHref
+}
+
+function RatiosFormLink({ href }) {
+  if (!href) return null
+  return (
+    <Link
+      to={href}
+      className="inline-flex min-h-12 items-center justify-center rounded-[14px] bg-[#073D2D] px-6 text-[14.5px] font-semibold text-white transition-opacity duration-150 hover:opacity-95"
+    >
+      Open RATIOS appraisal
+    </Link>
+  )
+}
 
 const HIDE_ON_CODES = new Set([
   'RATIOS_LOAN_NOT_APPRAISABLE',
@@ -81,8 +104,11 @@ export default function TermSuggestionsPanel({
   canOffer = false,
   busy = null,
   onOfferOption,
+  ratiosHref = null,
 }) {
   const [state, setState] = useState({ status: 'idle', data: null, message: null })
+  // Bumped by "Check again" so the officer can reload after saving the RATIOS form.
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!enabled || !loanId) {
@@ -110,7 +136,8 @@ export default function TermSuggestionsPanel({
           setState({
             status: 'ready',
             data: null,
-            message: 'Complete the RATIOS appraisal to see alternatives.',
+            message: `${INCOMPLETE_HEADING}.`,
+            missingInputs: true,
           })
           return
         }
@@ -124,7 +151,7 @@ export default function TermSuggestionsPanel({
     return () => {
       cancelled = true
     }
-  }, [enabled, loanId])
+  }, [enabled, loanId, reloadKey])
 
   if (!enabled || state.status === 'idle' || state.status === 'hidden') return null
 
@@ -144,6 +171,14 @@ export default function TermSuggestionsPanel({
         <div className="mt-3">
           <Alert tone="warning">{state.message}</Alert>
         </div>
+        {state.missingInputs && ratiosHref ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <RatiosFormLink href={ratiosHref} />
+            <SecondaryButton type="button" onClick={() => setReloadKey((value) => value + 1)}>
+              Check again
+            </SecondaryButton>
+          </div>
+        ) : null}
       </Card>
     )
   }
@@ -192,7 +227,10 @@ export default function TermSuggestionsPanel({
 
       {outcome === 'INPUTS_INCOMPLETE' ? (
         <div className="mt-3">
-          <Alert tone="warning">RATIOS inputs are incomplete.</Alert>
+          <Alert tone="warning">
+            <p className="font-semibold">{INCOMPLETE_HEADING}</p>
+            <p className="mt-1">Missing answers are hiding the real result. Save them, then check again.</p>
+          </Alert>
         </div>
       ) : null}
 
@@ -224,11 +262,16 @@ export default function TermSuggestionsPanel({
       ) : null}
 
       {blockers.length ? (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-[#5C6B64]">
-          {blockers.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          {outcome === 'INPUTS_INCOMPLETE' ? (
+            <p className="text-[13px] font-semibold text-[#3D4A44]">Still needed</p>
+          ) : null}
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px] text-[#5C6B64]">
+            {blockers.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {notes.length ? (
@@ -237,6 +280,15 @@ export default function TermSuggestionsPanel({
             <li key={item}>{item}</li>
           ))}
         </ul>
+      ) : null}
+
+      {outcome === 'INPUTS_INCOMPLETE' ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <RatiosFormLink href={ratiosFormHref(ratiosHref, blockers)} />
+          <SecondaryButton type="button" onClick={() => setReloadKey((value) => value + 1)}>
+            Check again
+          </SecondaryButton>
+        </div>
       ) : null}
     </Card>
   )

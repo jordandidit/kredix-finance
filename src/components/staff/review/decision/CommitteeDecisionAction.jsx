@@ -77,6 +77,7 @@ export default function CommitteeDecisionAction({
   canApproveLoan,
   canRejectLoan,
   canAppraiseSecurity = false,
+  ratiosHref = null,
   onCreateCondition,
   onUpdateCondition,
   onConfirmGuarantee,
@@ -117,6 +118,7 @@ export default function CommitteeDecisionAction({
           enabled
           canOffer={Boolean(canApproveLoan && onOfferTermOption)}
           busy={busy}
+          ratiosHref={ratiosHref}
           onOfferOption={onOfferTermOption}
         />
       ) : null}

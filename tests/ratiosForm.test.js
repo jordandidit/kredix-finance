@@ -3,6 +3,8 @@ import { describe, it } from 'node:test'
 import {
   ADVISORY_LINE,
   DERIVED_INPUT_KEYS,
+  HOUSEHOLD_COUNT_GUIDE,
+  HOUSEHOLD_HELP_TEXT,
   describeRatiosError,
   diffInputPaths,
   formFromInputs,
@@ -448,5 +450,45 @@ describe('display formatting', () => {
       isAppraisalSectionIncomplete('character', new Set(['incomeStability'])),
       false,
     )
+  })
+
+  it('lists missing answers on a DENY card, not only on INCOMPLETE ones', () => {
+    const groups = collectUnansweredQuestions({
+      capacity: {
+        name: 'C3 Capacity to pay',
+        status: 'DENY',
+        score: null,
+        items: [{ input: 'R4 installment / net income', value: '99.1%', points: null, deny: true }],
+        missingInputs: ['Household members (age band and sex of each)'],
+      },
+    })
+    assert.equal(groups.length, 1)
+    assert.equal(groups[0].key, 'capacity')
+    assert.equal(groups[0].status, 'DENY')
+    assert.equal(groups[0].questions.length, 1)
+    assert.equal(
+      resolveAppraisalJumpPath(groups[0].questions[0].input),
+      'householdComposition',
+    )
+    assert.equal(
+      isAppraisalSectionIncomplete('capacity', new Set(['householdComposition'])),
+      true,
+    )
+  })
+})
+
+describe('household help text', () => {
+  it('uses the agreed wording (CLAR-043, kept in one place)', () => {
+    assert.equal(
+      HOUSEHOLD_HELP_TEXT,
+      'Add the applicant and everyone whose living costs this income pays for. Do not add people who live here but pay their own way.',
+    )
+  })
+
+  it('lists who to count and who not to count', () => {
+    assert.equal(HOUSEHOLD_COUNT_GUIDE.count.length, 4)
+    assert.equal(HOUSEHOLD_COUNT_GUIDE.doNotCount.length, 2)
+    assert.ok(HOUSEHOLD_COUNT_GUIDE.count.includes('The applicant'))
+    assert.ok(HOUSEHOLD_COUNT_GUIDE.doNotCount.includes('A lodger or tenant'))
   })
 })

@@ -93,6 +93,7 @@ export default function CreditScoringStudio({
   productType,
   currentUserId,
   showApplicationLink = true,
+  openFactsField = null,
 }) {
   const [loan, setLoan] = useState(loanProp)
   const [loading, setLoading] = useState(true)
@@ -208,6 +209,15 @@ export default function CreditScoringStudio({
     view.pilotEnabled === true &&
     isRatiosEditableStatus(status) &&
     !lock
+
+  // Deep link (`?field=`): open the appraisal facts at that field once, when editing is possible.
+  const deepLinkHandledRef = useRef(false)
+  useEffect(() => {
+    if (!openFactsField || deepLinkHandledRef.current || loading || !editable) return
+    deepLinkHandledRef.current = true
+    openAppraisalFacts(openFactsField)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openFactsField, loading, editable])
 
   const runAutomated = async () => {
     if (!editable) return

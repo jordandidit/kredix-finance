@@ -18,6 +18,8 @@ import {
   GUARANTOR_FINANCE_FIELDS,
   GUARANTOR_FINANCE_LABELS,
   HOUSEHOLD_AGE_BANDS,
+  HOUSEHOLD_COUNT_GUIDE,
+  HOUSEHOLD_HELP_TEXT,
   HOUSEHOLD_SEX_OPTIONS,
   MAX_GUARANTORS,
   RATIOS_PILOT_PRODUCTS,
@@ -886,9 +888,32 @@ export default function RatiosAppraisalPanel({
                 <div>
                   <p className="text-[13.5px] font-semibold text-[#073D2D]">{FIELD_LABELS.householdComposition}</p>
                   <p className="mt-0.5 text-[12.5px] text-[#68736C]">
-                    List every household member including the applicant, by age band and sex. Without this,
-                    Capacity is incomplete under the current rule set.
+                    {HOUSEHOLD_HELP_TEXT}
                   </p>
+                  <p className="mt-0.5 text-[12.5px] text-[#68736C]">
+                    Enter each person by age band and sex. Without this, Capacity (C3) cannot be scored.
+                  </p>
+                  <details className="mt-1.5 text-[12.5px] text-[#3D4A44]">
+                    <summary className="cursor-pointer font-semibold text-[#0F6B4F]">Who to count?</summary>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="font-semibold text-[#073D2D]">Count</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                          {HOUSEHOLD_COUNT_GUIDE.count.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-[#073D2D]">Do not count</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                          {HOUSEHOLD_COUNT_GUIDE.doNotCount.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </details>
                 </div>
                 {(form.householdComposition || []).map((row, index) => (
                   <div key={`household-${index}`} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">

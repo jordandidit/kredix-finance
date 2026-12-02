@@ -121,7 +121,7 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
       </p>
       {missing.length ? (
         <div className="mt-3 rounded-[10px] bg-[#FFF8E8] px-3 py-2 text-[12.5px] text-[#7A5B00]">
-          <p className="font-semibold">Unanswered questions</p>
+          <p className="font-semibold">Still needed</p>
           <ul className="mt-1 space-y-1">
             {missing.map((name) =>
               onJumpToInput ? (
