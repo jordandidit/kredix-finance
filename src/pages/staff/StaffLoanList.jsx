@@ -44,15 +44,17 @@ export default function StaffLoanList({
   defaultFilters = {},
   layout = 'table',
   hideStatuses = [],
-  lockedStatus = null,
+  statusFilter = null,
   loanHref = (loan) => `/staff/applications/${loan.id}`,
-  showBookFilters = false,
 }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  // The loan book keeps its choice in the URL; other lists use one plain status.
+  const controlledStatus = statusFilter ? statusFilter.selected.statuses.join(',') : null
+  const defaultStatus = defaultFilters.status || ''
   const initialFilters = useMemo(
     () => ({
-      status: lockedStatus || searchParams.get('status') || '',
+      status: controlledStatus || searchParams.get('status') || '',
       assessmentOutcome: '',
       overdueOnly: false,
       defaultedOnly: false,
@@ -61,13 +63,13 @@ export default function StaffLoanList({
       page: 0,
       limit: 20,
       ...defaultFilters,
-      ...(lockedStatus
-        ? { status: lockedStatus }
+      ...(controlledStatus
+        ? { status: controlledStatus }
         : searchParams.get('status')
           ? { status: searchParams.get('status') }
           : {}),
     }),
-    [defaultFilters, searchParams, lockedStatus],
+    [defaultFilters, searchParams, controlledStatus],
   )
   const [filters, setFilters] = useState(initialFilters)
   const [rows, setRows] = useState([])
@@ -79,14 +81,14 @@ export default function StaffLoanList({
 
   useEffect(() => {
     setQuery(searchParams.get('q') || '')
-    const statusFromUrl = lockedStatus || searchParams.get('status') || ''
+    const statusFromUrl = controlledStatus || searchParams.get('status') || defaultStatus
     setFilters((current) => ({
       ...current,
       status: statusFromUrl,
       informationResponseReceived: searchParams.get('informationResponseReceived') === 'true',
       page: 0,
     }))
-  }, [searchParams, lockedStatus])
+  }, [searchParams, controlledStatus, defaultStatus])
 
   useEffect(() => {
     let cancelled = false
@@ -137,10 +139,15 @@ export default function StaffLoanList({
     })
   }, [rows, query])
 
-  const clearFilters = () =>
+  const clearFilters = () => {
+    if (statusFilter) {
+      setQuery('')
+      statusFilter.onChange('')
+      return
+    }
     setFilters({
       ...initialFilters,
-      status: lockedStatus || '',
+      status: defaultStatus,
       assessmentOutcome: '',
       overdueOnly: false,
       defaultedOnly: false,
@@ -148,6 +155,7 @@ export default function StaffLoanList({
       informationResponseReceived: false,
       page: 0,
     })
+  }
 
   return (
     <div>
@@ -223,13 +231,21 @@ export default function StaffLoanList({
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          {lockedStatus ? (
-            <div className="block min-w-0">
+          {statusFilter ? (
+            <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Status</span>
-              <p className="flex h-9 items-center text-[13px] font-semibold text-[#073D2D]">
-                {loanStatusLabel(lockedStatus, 'staff')} only
-              </p>
-            </div>
+              <select
+                className={filterInputClass}
+                value={statusFilter.selected.value}
+                onChange={(event) => statusFilter.onChange(event.target.value)}
+              >
+                {statusFilter.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : (
             <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Status</span>
@@ -247,7 +263,7 @@ export default function StaffLoanList({
               </select>
             </label>
           )}
-          {showBookFilters ? null : (
+          {statusFilter ? null : (
             <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">File check</span>
               <select
@@ -262,28 +278,7 @@ export default function StaffLoanList({
               </select>
             </label>
           )}
-          {showBookFilters && !lockedStatus ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pb-0.5 text-[12.5px] text-[#3D4A44] xl:min-h-10">
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  className="size-3.5 rounded border-[#DDE4DF]"
-                  checked={Boolean(filters.overdueOnly)}
-                  onChange={(event) => set('overdueOnly', event.target.checked)}
-                />
-                Overdue only
-              </label>
-              <label className="inline-flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  className="size-3.5 rounded border-[#DDE4DF]"
-                  checked={Boolean(filters.outstandingOnly)}
-                  onChange={(event) => set('outstandingOnly', event.target.checked)}
-                />
-                Still outstanding
-              </label>
-            </div>
-          ) : showBookFilters ? null : (
+          {statusFilter ? null : (
             <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Waiting on applicant</span>
               <select
@@ -313,13 +308,17 @@ export default function StaffLoanList({
           body={
             query.trim()
               ? 'No one on this page matches that borrower name or reference. Try a different search.'
+              : statusFilter
+                ? 'No loans match this status. Choose another status or reset filters.'
+              : defaultStatus && filters.status === defaultStatus
+                ? 'No loans have this status right now.'
               : filters.status
                 ? 'Nothing in this status. Choose All statuses or reset filters.'
                 : 'There are no loans in this list right now.'
           }
           action={
             <PrimaryButton type="button" onClick={clearFilters}>
-              Show all
+              {defaultStatus ? 'Reset filters' : 'Show all'}
             </PrimaryButton>
           }
         />

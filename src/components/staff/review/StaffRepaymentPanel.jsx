@@ -40,7 +40,7 @@ function toPayload(form, { settleEarly = false, amountOverride } = {}) {
 }
 
 /**
- * Trust Admin records bank repayment evidence.
+ * Staff record money received in a Kredix bank or mobile money account.
  * POST /api/lending/admin/loans/{loanId}/repay
  */
 export default function StaffRepaymentPanel({
@@ -91,9 +91,9 @@ export default function StaffRepaymentPanel({
   return (
     <div className="space-y-4">
       <Card>
-        <h2 className="text-[16px] font-semibold">Record bank repayment</h2>
+        <h2 className="text-[16px] font-semibold">Record repayment</h2>
         <p className="mt-1 text-[13px] text-[#68736C]">
-          Confirm money already received outside Kredix. Amount cannot exceed outstanding unless you
+          Confirm money already received in a Kredix bank or mobile money account. Amount cannot exceed outstanding unless you
           settle early with the quote amount.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -129,14 +129,15 @@ export default function StaffRepaymentPanel({
                 disabled={Boolean(busy)}
               />
             </Field>
-            <Field label="Method" required>
+            <Field label="Received by" required>
               <select className={inputClass} value={form.method} onChange={set('method')} required disabled={Boolean(busy)}>
-                <option value="BANK_TRANSFER">Bank transfer</option>
-                <option value="MOBILE_MONEY">Mobile money</option>
+                <option value="BANK_TRANSFER">Kredix bank account</option>
+                <option value="MOBILE_MONEY">Kredix mobile money account</option>
               </select>
             </Field>
             {form.method === 'BANK_TRANSFER' ? (
               <BankSelect
+                label="Kredix bank that received the money"
                 value={form.bankName}
                 onChange={(bankName) => setForm((current) => ({ ...current, bankName }))}
                 disabled={Boolean(busy)}
@@ -182,7 +183,7 @@ export default function StaffRepaymentPanel({
         ) : (
           <div className="mt-4">
             <Alert tone="warning">
-              Your account cannot record bank repayments. Ask a trust admin to grant this action, then
+              Your account cannot record repayments. Ask a trust admin to grant this action, then
               sign in again.
             </Alert>
           </div>
@@ -193,7 +194,7 @@ export default function StaffRepaymentPanel({
         <Card>
           <h2 className="text-[16px] font-semibold">Early settlement</h2>
           <p className="mt-1 text-[13px] text-[#68736C]">
-            Load the settlement quote, fill bank evidence above (reference, paid at, bank name), then
+            Load the settlement quote, fill in the payment details above, then
             confirm. Amount must match the quote when settleEarly is true.
           </p>
           <SecondaryButton className="mt-4" onClick={onLoadQuote} disabled={Boolean(busy)}>
@@ -225,7 +226,7 @@ export default function StaffRepaymentPanel({
               <ActionFeedback action="settle" />
               {!settleReady ? (
                 <p className="mt-2 text-[12.5px] text-[#7A5B00]">
-                  Complete bank name, transaction reference, and paid-at above before settling.
+                  Complete the payment details above before settling.
                 </p>
               ) : null}
             </div>

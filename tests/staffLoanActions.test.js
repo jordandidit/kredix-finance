@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { checklistChanges, effectiveAnswer, groupBySection } from '../src/utils/appraisalChecklist.js'
 import { bankOptionsFromApi, withCurrentBank } from '../src/utils/bankOptions.js'
+import { LOAN_BOOK_FILTERS, loanBookFilter } from '../src/utils/loanBook.js'
 import { payoutDetails } from '../src/utils/payoutDetails.js'
 
 const row = (code, extra = {}) => ({ code, section: '1', text: code, answerable: true, ...extra })
@@ -79,6 +80,19 @@ describe('appraisal checklist', () => {
       ['1', ['A']],
       ['1 — x', ['B', 'C']],
     ])
+  })
+})
+
+describe('loan book filter', () => {
+  it('opens on all open loans and reads each status', () => {
+    for (const value of [null, '', 'PENDING', 'junk']) assert.equal(loanBookFilter(value).value, 'OPEN')
+    for (const item of LOAN_BOOK_FILTERS) assert.equal(loanBookFilter(item.value.toLowerCase()), item)
+  })
+
+  it('counts paid-out loans as active and never lists unpaid-out ones', () => {
+    assert.deepEqual(loanBookFilter('ACTIVE').statuses, ['DISBURSED', 'ACTIVE'])
+    const listed = new Set(LOAN_BOOK_FILTERS.flatMap((item) => item.statuses))
+    assert.deepEqual([...listed].sort(), ['ACTIVE', 'DEFAULTED', 'DISBURSED', 'OVERDUE', 'PAID'])
   })
 })
 

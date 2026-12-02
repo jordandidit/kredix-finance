@@ -2,12 +2,12 @@ import { useBankOptions } from '../../../hooks/useBankOptions'
 import { withCurrentBank } from '../../../utils/bankOptions'
 import { Field, inputClass } from '../../portal/ui'
 
-export default function BankSelect({ value, onChange, disabled = false }) {
+export default function BankSelect({ value, onChange, disabled = false, label = 'Bank name' }) {
   const { status, options, retry } = useBankOptions()
 
   return (
     <div>
-      <Field label="Bank name" required>
+      <Field label={label} required>
         <select
           className={inputClass}
           value={value}
