@@ -17,6 +17,7 @@ const ClaimPreApplication = lazy(() => import('./pages/ClaimPreApplication'))
 const VerifyOtp = lazy(() => import('./pages/VerifyOtp'))
 const Kyc = lazy(() => import('./pages/Kyc'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Notifications = lazy(() => import('./pages/Notifications'))
 const Loans = lazy(() => import('./pages/Loans'))
 const LoanDetail = lazy(() => import('./pages/LoanDetail'))
 const LoanDocuments = lazy(() => import('./pages/LoanDocuments'))
@@ -78,6 +79,7 @@ export default function App() {
                 <Route element={<PortalShell />}>
                   <Route path="/kyc" element={<Kyc />} />
                   <Route path="/profile" element={<Profile />} />
+                  <Route path="/notifications" element={<Notifications />} />
                   <Route path="/loans" element={<Loans />} />
                   <Route path="/loans/:loanId" element={<LoanDetail />} />
                   <Route path="/loans/:loanId/documents" element={<LoanDocuments />} />

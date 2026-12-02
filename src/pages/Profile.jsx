@@ -10,6 +10,7 @@ import {
   sectorsOf,
 } from '../data/rwandaAdmin'
 import { updateCurrentUserProfile } from '../services/authService'
+import ChangePasswordCard from '../components/portal/ChangePasswordCard'
 import {
   Alert,
   Card,
@@ -346,6 +347,7 @@ export default function Profile() {
               )}
             </div>
           </Card>
+          <ChangePasswordCard />
         </div>
       </div>
     </div>

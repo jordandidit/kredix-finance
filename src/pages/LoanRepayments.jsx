@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
-import { REPAYMENT_STATUS_LABELS } from '../constants/lending'
+import { REPAYABLE_STATUSES, REPAYMENT_STATUS_LABELS } from '../constants/lending'
 import { getMyLoan, getLoanSchedule, getRepaymentHistory } from '../services/lendingService'
 import { formatDate, formatDateTime, formatMoney } from '../utils/money'
+import EarlyPayoffCard from '../components/portal/EarlyPayoffCard'
 import LoanSubnav from '../components/portal/LoanSubnav'
 import {
   Alert,
@@ -103,6 +104,10 @@ export default function LoanRepayments() {
           </Alert>
         </div>
       </Card>
+
+      {REPAYABLE_STATUSES.includes(loan?.status) ? (
+        <EarlyPayoffCard key={loanId} loanId={loanId} currency={currency} />
+      ) : null}
 
       <Card className="mb-4 overflow-x-auto">
         <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Installments</h2>

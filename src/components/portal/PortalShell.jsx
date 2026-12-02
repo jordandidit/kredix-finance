@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
   Banknote,
+  Bell,
   ClipboardList,
   FileText,
   Gauge,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { Mark } from '../Logo'
+import { useUnreadNotifications } from '../../hooks/useUnreadNotifications'
 import { BRAND_NAME } from '../../data/brand'
 import { useAuth } from '../../auth/AuthContext'
 import {
@@ -34,6 +36,7 @@ import {
 const borrowerLinks = [
   { to: '/loans', label: 'My loans', icon: Wallet },
   { to: '/apply', label: 'Apply', icon: FileText },
+  { to: '/notifications', label: 'Messages', icon: Bell, showsUnread: true },
   { to: '/profile', label: 'Profile', icon: UserRound },
   { to: '/kyc', label: 'Identity', icon: IdCard },
 ]
@@ -108,6 +111,7 @@ export default function PortalShell({ staff = false, children }) {
           (!link.requiresAppraise || canAppraiseSecurity(user)),
       )
     : borrowerLinks
+  const unread = useUnreadNotifications(staff ? null : user?.id || user?.userId, location.pathname)
   const roleLabel = workspaceRoleLabel(user, staff)
   const initials = initialsFrom(displayName)
   const showBorrowerSwitch = staff && isBorrowerUser(user)
@@ -245,6 +249,7 @@ export default function PortalShell({ staff = false, children }) {
                   <NavLink key={link.to} to={link.to} className={borrowerNavClass} end={link.to === '/loans'}>
                     <Icon className="size-3.5 opacity-70" aria-hidden />
                     {link.label}
+                    {link.showsUnread ? <UnreadBadge count={unread} /> : null}
                   </NavLink>
                 )
               })}
@@ -283,6 +288,7 @@ export default function PortalShell({ staff = false, children }) {
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} className={borrowerNavClass} end={link.to === '/loans'}>
               {link.label}
+              {link.showsUnread ? <UnreadBadge count={unread} /> : null}
             </NavLink>
           ))}
         </nav>
@@ -291,6 +297,18 @@ export default function PortalShell({ staff = false, children }) {
         {children ?? <Outlet />}
       </main>
     </div>
+  )
+}
+
+function UnreadBadge({ count }) {
+  if (!count) return null
+  return (
+    <span
+      className="rounded-full bg-[#0F6B4F] px-1.5 text-[11px] font-semibold text-white"
+      aria-label={`${count} unread`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
   )
 }
 
