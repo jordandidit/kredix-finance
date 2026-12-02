@@ -10,7 +10,7 @@ export default function StaffDisbursements() {
     <StaffLoanList
       eyebrow="Disbursement"
       title="Ready to disburse"
-      description="Confirm a bank transfer that has already been completed. Kredix finance does not send money from this screen."
+      description="Confirm a payment that has already been completed. Kredix finance does not send money from this screen."
       defaultFilters={{ status: 'READY_TO_DISBURSE', sortBy: 'updatedAt', order: 'desc' }}
     />
   )

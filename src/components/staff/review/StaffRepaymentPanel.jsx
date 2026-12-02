@@ -11,6 +11,7 @@ import {
   textareaClass,
 } from '../../portal/ui'
 import { ActionFeedback } from './ActionFeedback'
+import BankSelect from './BankSelect'
 
 function emptyForm() {
   return {
@@ -135,15 +136,11 @@ export default function StaffRepaymentPanel({
               </select>
             </Field>
             {form.method === 'BANK_TRANSFER' ? (
-              <Field label="Bank name" required>
-                <input
-                  className={inputClass}
-                  value={form.bankName}
-                  onChange={set('bankName')}
-                  required
-                  disabled={Boolean(busy)}
-                />
-              </Field>
+              <BankSelect
+                value={form.bankName}
+                onChange={(bankName) => setForm((current) => ({ ...current, bankName }))}
+                disabled={Boolean(busy)}
+              />
             ) : null}
             <Field label="Transaction reference" required>
               <input

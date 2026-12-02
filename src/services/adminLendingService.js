@@ -210,6 +210,26 @@ export function resolveInformationRequest(loanId, requestId, payload = {}) {
   )
 }
 
+/** Closes an open or responded request. The reason is required. */
+export function cancelInformationRequest(loanId, requestId, payload) {
+  return api.post(
+    `/api/lending/admin/loans/${loanId}/information-requests/${requestId}/cancel`,
+    payload,
+  )
+}
+
+export function getAppraisalChecklist(loanId) {
+  return api.get(`/api/lending/admin/loans/${loanId}/appraisal-checklist`)
+}
+
+export function getAppraisalChecklistHistory(loanId) {
+  return api.get(`/api/lending/admin/loans/${loanId}/appraisal-checklist/history`)
+}
+
+export function updateAppraisalChecklist(loanId, payload) {
+  return api.put(`/api/lending/admin/loans/${loanId}/appraisal-checklist`, payload)
+}
+
 export function referLoanToCommittee(loanId, payload) {
   return api.post(`/api/lending/admin/loans/${loanId}/committee-referral`, payload)
 }

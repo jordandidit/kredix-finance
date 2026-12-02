@@ -155,8 +155,7 @@ const rw = {
     estimatedBalance: 'Asigaye',
   },
   hints: {
-    bankTransferOnly:
-      'Uburyo bwo kwakira inguzanyo kuri konti ya banki gusa ni bwo bemewe. Tanga konti yo koherezaho amafaranga.',
+    disbursementChoice: "Hitamo aho ushaka kwakirira amafaranga y'inguzanyo.",
     period:
       'Amezi yuzuye gusa. Igihe kirekire kigabanya ubwishyu bwa buri kwezi ariko byongera igiteranyo cyose.',
   },
@@ -208,8 +207,11 @@ const rw = {
     periodPlaceholder: 'urugero: 18',
     repaymentMode: 'Uburyo bwo Kwishyura',
     disbursementMethod: 'Uburyo bwo kwakira inguzanyo',
-    bankName: 'Izina rya Banki / Nimero ya Mobile Money',
+    bankName: 'Izina rya Banki',
     selectBank: 'Hitamo banki',
+    loadingBanks: 'Turimo gushaka amabanki…',
+    banksFailed: 'Urutonde rwa banki ntirwabonetse.',
+    banksRetry: 'Ongera ugerageze',
     accountHolderName: "Amazina y'uwufite konti",
     accountNumber: 'Nimero ya konti ya banki',
     mobileMoneyNumber: 'Nimero ya Mobile Money',
@@ -386,7 +388,6 @@ const rw = {
     period: 'Andika umubare wuzuye w’amezi (byibuze 1).',
     repaymentMode: 'Nyamuneka hitamo uburyo bwo kwishyura.',
     disbursementMethod: 'Nyamuneka hitamo uburyo bwo kwakira inguzanyo.',
-    disbursementMethodBankOnly: 'Uburyo bwo kwakira inguzanyo kuri konti ya banki gusa ni bwo bemewe.',
     bankDetails: 'Nyamuneka uzuza amakuru ya banki.',
     mobileMoneyDetails: 'Nyamuneka uzuza amakuru ya Mobile Money.',
     hasLiabilities: 'Nyamuneka vuga niba ufite izindi nguzanyo.',

@@ -155,8 +155,7 @@ const en = {
     estimatedBalance: 'Estimated Balance',
   },
   hints: {
-    bankTransferOnly:
-      'Kredix currently disburses by bank transfer only. Provide the account where funds should be sent.',
+    disbursementChoice: 'Choose where you want to receive the loan money.',
     period: 'Whole months only. Longer terms lower the monthly payment but raise the total repayable.',
   },
   fields: {
@@ -209,6 +208,9 @@ const en = {
     disbursementMethod: 'Preferred Disbursement Method',
     bankName: 'Bank Name',
     selectBank: 'Select bank',
+    loadingBanks: 'Loading banks…',
+    banksFailed: 'Could not load the bank list.',
+    banksRetry: 'Try again',
     accountHolderName: 'Account Holder Name',
     accountNumber: 'Bank Account Number',
     mobileMoneyNumber: 'Mobile Money Number',
@@ -385,7 +387,6 @@ const en = {
     period: 'Enter a whole number of months (at least 1).',
     repaymentMode: 'Please select a repayment mode.',
     disbursementMethod: 'Please select a disbursement method.',
-    disbursementMethodBankOnly: 'Only bank transfer is supported for disbursement.',
     bankDetails: 'Please complete the bank transfer details.',
     mobileMoneyDetails: 'Please complete the mobile money details.',
     hasLiabilities: 'Please indicate whether you have existing loans.',

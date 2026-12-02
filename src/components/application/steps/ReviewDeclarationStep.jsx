@@ -140,9 +140,17 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
             />
             <Row label={t('fields.repaymentMode')} value={opt(t, 'options', f.repaymentMode)} />
             <Row label={t('fields.disbursementMethod')} value={opt(t, 'options', f.disbursementMethod)} />
-            <Row label={t('fields.bankName')} value={f.bankName} />
-            <Row label={t('fields.accountNumber')} value={f.accountNumber} />
-            <Row label={t('fields.mobileMoneyNumber')} value={f.mobileMoneyNumber} />
+            {f.disbursementMethod === 'mobileMoney' ? (
+              <>
+                <Row label={t('fields.mobileMoneyNumber')} value={f.mobileMoneyNumber} />
+                <Row label={t('fields.mobileMoneyName')} value={f.mobileMoneyName} />
+              </>
+            ) : (
+              <>
+                <Row label={t('fields.bankName')} value={f.bankName} />
+                <Row label={t('fields.accountNumber')} value={f.accountNumber} />
+              </>
+            )}
           </Block>
 
           <Block title={t('sections.collateral')} onEdit={() => onEdit(2)} editLabel={t('edit')}>

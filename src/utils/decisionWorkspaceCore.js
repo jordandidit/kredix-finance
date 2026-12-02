@@ -148,7 +148,7 @@ export function resolveDecisionWorkspace({
     stage = DECISION_STAGES.READY_DISBURSE
     primaryAction = caps.disburse ? DECISION_ACTIONS.GO_DISBURSE : DECISION_ACTIONS.VIEW_OUTCOME
     nextStepTitle = 'Offer accepted — awaiting disbursement'
-    nextStepBody = 'Decision is complete. Confirm payout on the Disbursement tab after the bank transfer is done.'
+    nextStepBody = 'Decision is complete. Confirm payout on the Disbursement tab after the payment is done.'
     if (caps.disburse) availableActions.push(DECISION_ACTIONS.GO_DISBURSE)
   } else if (onBook || declined) {
     stage = DECISION_STAGES.SERVICING

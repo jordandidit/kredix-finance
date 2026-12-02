@@ -6,6 +6,7 @@ import {
   messageFromError,
   userMessageFromError,
 } from '../../api/errors'
+import { pageContent } from '../../api/query'
 import { useAuth } from '../../auth/AuthContext'
 import {
   canAppraiseSecurity,
@@ -33,9 +34,10 @@ import {
 } from '../../components/staff/review/ratiosForm'
 import { getDecisionWorkspace } from '../../utils/decisionWorkspace'
 import StaffDecisionWorkspace from '../../components/staff/review/decision/StaffDecisionWorkspace'
-import { REPAYABLE_STATUSES } from '../../constants/lending'
+import { DISBURSEMENT_METHOD_LABELS, REPAYABLE_STATUSES } from '../../constants/lending'
 import {
   approveLoan,
+  cancelInformationRequest,
   confirmGuaranteeExecution,
   createInformationRequest,
   createLoanCondition,
@@ -72,9 +74,11 @@ import {
   requestLoanInformation,
   submitStaffInformationResponse,
   updateAdminLoanCrb,
+  updateAppraisalChecklist,
   updateDocumentStatus,
 } from '../../services/adminLendingService'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money'
+import { payoutDetails } from '../../utils/payoutDetails'
 import { applyOptionToRecommendation } from '../../utils/termSuggestions'
 import {
   Alert,
@@ -88,6 +92,9 @@ import {
   textareaClass,
 } from '../../components/portal/ui'
 import { ActionFeedback, ActionFeedbackProvider } from '../../components/staff/review/ActionFeedback'
+import ConfirmDialog from '../../components/portal/ConfirmDialog'
+import AppraisalChecklistPanel from '../../components/staff/review/AppraisalChecklistPanel'
+import BankSelect from '../../components/staff/review/BankSelect'
 import ApplicationReadinessPanel from '../../components/staff/review/ApplicationReadinessPanel'
 import { BackendReadinessBanner } from '../../components/staff/review/ApiContractPanels'
 import DocumentsSection from '../../components/staff/review/DocumentsSection'
@@ -108,7 +115,7 @@ import StaffRepaymentPanel from '../../components/staff/review/StaffRepaymentPan
 import DecisionTimeline from '../../components/staff/review/DecisionTimeline'
 
 const DISBURSEMENT_WARNING =
-  'Confirm that the bank transfer has already been completed before recording the loan as disbursed.'
+  'Confirm that the payment has already been completed before recording the loan as disbursed.'
 
 const EXTRAS_STATUSES = new Set([
   'OFFERED',
@@ -237,13 +244,14 @@ export default function StaffApplicationDetail() {
     borrowerMessage: '',
   })
   const [disburse, setDisburse] = useState({
-    method: 'BANK_TRANSFER',
+    method: '',
     bankName: '',
     transactionReference: '',
     externalPaidAt: '',
     destinationAccountMasked: '',
     notes: '',
   })
+  const [disburseToConfirm, setDisburseToConfirm] = useState(null)
 
   const applyCore = (nextLoan, docsResult, assessmentResult, reviewsResult) => {
     setLoan(nextLoan)
@@ -429,8 +437,11 @@ export default function StaffApplicationDetail() {
     }
   }
 
+  const payTo = loan?.application?.loanRequest || {}
+  const payout = payoutDetails(disburse, payTo)
+  const paidByBank = payout.method === 'BANK_TRANSFER'
   const formComplete = Boolean(
-    disburse.bankName?.trim() && disburse.transactionReference?.trim() && disburse.externalPaidAt,
+    payout.complete && disburse.transactionReference?.trim() && disburse.externalPaidAt,
   )
   const currentUserId = user?.id || user?.userId || null
 
@@ -509,11 +520,16 @@ export default function StaffApplicationDetail() {
     canUploadDocuments: canUploadStaffLoanDocument(user),
   })
 
+  const hasActiveInformationRequest = pageContent(informationRequests).some((item) =>
+    ['OPEN', 'RESPONDED'].includes(item.status),
+  )
+
   const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'financial', label: 'Financial' },
     { id: 'security', label: 'Security' },
     { id: 'documents', label: 'Documents', badge: documents.length || undefined },
+    { id: 'appraisal', label: 'Appraisal checklist' },
     { id: 'review', label: 'Review' },
     ...(decisionWorkspace.showTab ? [{ id: 'decision', label: 'Decision' }] : []),
     ...(showDisbursementTab ? [{ id: 'disbursement', label: 'Disbursement' }] : []),
@@ -660,6 +676,21 @@ export default function StaffApplicationDetail() {
         />
       ) : null}
 
+      <div hidden={activeTab !== 'appraisal'}>
+        <AppraisalChecklistPanel
+          key={loanId}
+          loanId={loanId}
+          active={activeTab === 'appraisal'}
+          canEdit={canRecommend(user)}
+          hasActiveRequest={hasActiveInformationRequest}
+          currentUserId={currentUserId}
+          busy={busy}
+          onSave={(payload) =>
+            run('appraisal', () => updateAppraisalChecklist(loanId, payload), 'Appraisal checklist saved.')
+          }
+        />
+      </div>
+
       {activeTab === 'review' ? (
         <div className="space-y-4">
           {pending ? (
@@ -712,6 +743,16 @@ export default function StaffApplicationDetail() {
                   setInformationRequests(await listAdminInformationRequests(loanId))
                 },
                 'Information request resolved.',
+              )
+            }
+            onCancel={(requestId, payload) =>
+              run(
+                `info-cancel-${requestId}`,
+                async () => {
+                  await cancelInformationRequest(loanId, requestId, payload)
+                  setInformationRequests(await listAdminInformationRequests(loanId))
+                },
+                'Information request cancelled.',
               )
             }
           />
@@ -976,22 +1017,52 @@ export default function StaffApplicationDetail() {
                 <Alert tone="warning">{DISBURSEMENT_WARNING}</Alert>
               </div>
               <p className="mt-3 text-[13.5px] text-[#68736C]">
-                Kredix finance does not send money. Confirm a completed bank transfer. Method is
-                bank transfer only. The staff member who approved this loan cannot record
-                disbursement.
+                Kredix finance does not send money. Confirm a payment already made by bank transfer or
+                mobile money. The staff member who approved this loan cannot record disbursement.
               </p>
+              <div className="mt-4 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
+                <p className="mb-2 text-[14px] font-semibold">Pay the borrower (from the application)</p>
+                <DefinitionList
+                  items={[
+                    { label: 'Method', value: DISBURSEMENT_METHOD_LABELS[payTo.disbursementMethod] || '—' },
+                    ...(payTo.disbursementMethod === 'MOBILE_MONEY'
+                      ? []
+                      : [{ label: 'Bank', value: payTo.disbursementBankName || 'Not saved — ask the borrower' }]),
+                    { label: 'Account name', value: payTo.disbursementAccountHolderName || 'Not saved — ask the borrower' },
+                    { label: 'Account or number', value: payTo.disbursementDestination || '—' },
+                  ]}
+                />
+              </div>
               <div className="mt-4 grid gap-3 md:grid-cols-2">
                 <Field label="Method" required>
-                  <input className={inputClass} value="Bank transfer" disabled readOnly />
-                </Field>
-                <Field label="Bank name" required>
-                  <input
+                  <select
                     className={inputClass}
-                    value={disburse.bankName}
-                    onChange={(event) => setDisburse((current) => ({ ...current, bankName: event.target.value }))}
+                    value={payout.method}
+                    onChange={(event) => setDisburse((current) => ({ ...current, method: event.target.value }))}
                     required
-                  />
+                    disabled={Boolean(busy)}
+                  >
+                    <option value="BANK_TRANSFER">{DISBURSEMENT_METHOD_LABELS.BANK_TRANSFER}</option>
+                    <option value="MOBILE_MONEY">{DISBURSEMENT_METHOD_LABELS.MOBILE_MONEY}</option>
+                  </select>
                 </Field>
+                {paidByBank ? (
+                  <BankSelect
+                    value={payout.bankName}
+                    onChange={(bankName) => setDisburse((current) => ({ ...current, bankName }))}
+                    disabled={Boolean(busy)}
+                  />
+                ) : null}
+                {payout.methodChanged || payout.bankChanged ? (
+                  <div className="md:col-span-2">
+                    <Alert tone="warning">
+                      {payout.methodChanged
+                        ? `The borrower asked to be paid by ${DISBURSEMENT_METHOD_LABELS[payout.requestedMethod]?.toLowerCase()}.`
+                        : `The borrower's bank on the application is ${payout.requestedBank}.`}{' '}
+                      Enter the masked account or number you paid.
+                    </Alert>
+                  </div>
+                ) : null}
                 <Field label="Transaction reference" required>
                   <input
                     className={inputClass}
@@ -1002,7 +1073,7 @@ export default function StaffApplicationDetail() {
                     required
                   />
                 </Field>
-                <Field label="Paid at (UTC)" required>
+                <Field label="Paid at (your local time)" required>
                   <input
                     className={inputClass}
                     type="datetime-local"
@@ -1013,7 +1084,10 @@ export default function StaffApplicationDetail() {
                     required
                   />
                 </Field>
-                <Field label="Destination account (masked)">
+                <Field
+                  label={paidByBank ? 'Destination account (masked)' : 'Mobile money number (masked)'}
+                  required={payout.methodChanged || payout.bankChanged}
+                >
                   <input
                     className={inputClass}
                     placeholder="****1234"
@@ -1041,24 +1115,49 @@ export default function StaffApplicationDetail() {
                 className="mt-4"
                 disabled={Boolean(busy) || !canConfirmDisburse}
                 onClick={() =>
-                  run(
-                    'disburse',
-                    () =>
-                      disburseLoan(loanId, {
-                        method: 'BANK_TRANSFER',
-                        bankName: disburse.bankName,
-                        transactionReference: disburse.transactionReference,
-                        externalPaidAt: new Date(disburse.externalPaidAt).toISOString(),
-                        destinationAccountMasked: disburse.destinationAccountMasked || undefined,
-                        notes: disburse.notes || undefined,
-                      }),
-                    'Bank disbursement recorded.',
-                  )
+                  setDisburseToConfirm({
+                    method: payout.method,
+                    bankName: payout.bankName || undefined,
+                    transactionReference: disburse.transactionReference,
+                    externalPaidAt: new Date(disburse.externalPaidAt).toISOString(),
+                    destinationAccountMasked: payout.accountMask || undefined,
+                    notes: disburse.notes || undefined,
+                  })
                 }
               >
-                {busy === 'disburse' ? 'Recording…' : 'Confirm bank transfer already made'}
+                {busy === 'disburse' ? 'Recording…' : 'Confirm payment already made'}
               </PrimaryButton>
               <ActionFeedback action="disburse" />
+              {disburseToConfirm ? (
+                <ConfirmDialog
+                  title="Record this payout?"
+                  confirmLabel="Yes, record payout"
+                  onCancel={() => setDisburseToConfirm(null)}
+                  onConfirm={() => {
+                    const payload = disburseToConfirm
+                    setDisburseToConfirm(null)
+                    run('disburse', () => disburseLoan(loanId, payload), 'Disbursement recorded.')
+                  }}
+                >
+                  <p>{DISBURSEMENT_WARNING}</p>
+                  <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                    {[
+                      ['Loan', loan.reference || loanId],
+                      ['Amount', formatMoney(loan.approvedPrincipal ?? loan.principal, loan.currency || 'RWF')],
+                      ['Method', DISBURSEMENT_METHOD_LABELS[disburseToConfirm.method]],
+                      ...(disburseToConfirm.bankName ? [['Bank', disburseToConfirm.bankName]] : []),
+                      ['Reference', disburseToConfirm.transactionReference],
+                      ['Paid at', formatDateTime(disburseToConfirm.externalPaidAt)],
+                      ['Account', disburseToConfirm.destinationAccountMasked || '—'],
+                    ].map(([label, value]) => (
+                      <div key={label} className="contents">
+                        <dt className="text-[#68736C]">{label}</dt>
+                        <dd className="break-all font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </ConfirmDialog>
+              ) : null}
               {!disburseChecklist.ready ? (
                 <p className="mt-2 text-[12.5px] text-[#7A5B00]">
                   Resolve pre-disbursement checklist items before confirming.
@@ -1071,7 +1170,7 @@ export default function StaffApplicationDetail() {
             <Card>
               <Alert tone="warning">
                 You approved this loan, so you cannot confirm disbursement. Another authorised staff
-                member must confirm the bank transfer.
+                member must confirm the payment.
               </Alert>
             </Card>
           ) : null}

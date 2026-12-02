@@ -79,7 +79,7 @@ export function staffNextStep(loan, { scoringHref = null, canRecommend = false }
     return {
       tone: 'success',
       title: 'Awaiting payout confirmation',
-      body: 'Record disbursement only after the bank transfer has already been made.',
+      body: 'Record disbursement only after the payment has already been made.',
       ctaLabel: 'Open disbursement',
       ctaTab: 'disbursement',
     }

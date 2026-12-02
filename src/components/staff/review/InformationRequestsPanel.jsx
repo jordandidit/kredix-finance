@@ -4,12 +4,14 @@ import { formatDateTime } from '../../../utils/money'
 import {
   Alert,
   Card,
+  DestructiveButton,
   Field,
   PrimaryButton,
   SecondaryButton,
   inputClass,
   textareaClass,
 } from '../../portal/ui'
+import ConfirmDialog from '../../portal/ConfirmDialog'
 import { ActionFeedback } from './ActionFeedback'
 
 function asList(value) {
@@ -35,6 +37,7 @@ export default function InformationRequestsPanel({
   onStaffRespond,
   onReturn,
   onResolve,
+  onCancel,
   onReload,
 }) {
   const rows = asList(requests)
@@ -43,6 +46,7 @@ export default function InformationRequestsPanel({
   const [documentType, setDocumentType] = useState('PROOF_OF_INCOME')
   const [itemDescription, setItemDescription] = useState('')
   const [actionDrafts, setActionDrafts] = useState({})
+  const [cancelling, setCancelling] = useState(null)
 
   const openRows = useMemo(
     () =>
@@ -74,6 +78,20 @@ export default function InformationRequestsPanel({
 
   return (
     <div className="space-y-4">
+      {cancelling ? (
+        <ConfirmDialog
+          title="Cancel this information request?"
+          confirmLabel="Yes, cancel request"
+          onCancel={() => setCancelling(null)}
+          onConfirm={() => {
+            onCancel?.(cancelling.id, { reason: cancelling.reason })
+            setCancelling(null)
+          }}
+        >
+          <p>The request will close and the loan will go back to review. This cannot be undone.</p>
+          <p className="mt-2 break-words">Reason: {cancelling.reason}</p>
+        </ConfirmDialog>
+      ) : null}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -232,13 +250,21 @@ export default function InformationRequestsPanel({
                             >
                               {busy === `info-resolve-${id}` ? '…' : 'Resolve'}
                             </SecondaryButton>
+                            <DestructiveButton
+                              disabled={Boolean(busy) || !draft.notes.trim()}
+                              onClick={() => setCancelling({ id, reason: draft.notes.trim() })}
+                            >
+                              {busy === `info-cancel-${id}` ? '…' : 'Cancel request'}
+                            </DestructiveButton>
                           </div>
                           <ActionFeedback action={`info-return-${id}`} />
+                          <p className="text-[12.5px] text-[#68736C]">A reason is required to return or cancel.</p>
                           <ActionFeedback action={`info-resolve-${id}`} />
                         </>
                       ) : null}
                     </div>
                   ) : null}
+                  <ActionFeedback action={`info-cancel-${id}`} />
                 </li>
               )
             })}

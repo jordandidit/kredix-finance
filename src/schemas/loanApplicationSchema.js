@@ -144,11 +144,12 @@ export function createStepSchema(stepId, t) {
             })
           }
           if (f.disbursementMethod === 'mobileMoney') {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['financing', 'disbursementMethod'],
-              message: t('errors.disbursementMethodBankOnly'),
-            })
+            if (!phone(t).safeParse(f.mobileMoneyNumber).success) {
+              ctx.addIssue({ code: 'custom', path: ['financing', 'mobileMoneyNumber'], message: t('errors.telephone') })
+            }
+            if (!String(f.mobileMoneyName || '').trim()) {
+              ctx.addIssue({ code: 'custom', path: ['financing', 'mobileMoneyName'], message: t('errors.mobileMoneyDetails') })
+            }
           }
         })
 

@@ -74,7 +74,7 @@ export function isValidTenureMonths(value, { maxMonths } = {}) {
   if (maxMonths != null && n > maxMonths) return false
   return true
 }
-export const DISBURSEMENT_METHODS = ['bank']
+export const DISBURSEMENT_METHODS = ['bank', 'mobileMoney']
 export const OWNERSHIP_STATUSES = ['personal', 'joint', 'thirdParty']
 export const YES_NO = ['yes', 'no']
 export const COLLATERAL_PRESENCE = ['yes', 'no', 'notApplicable']

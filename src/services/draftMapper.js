@@ -131,12 +131,20 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
       disbursementMethod:
         mapApiEnum('disbursementMethod', loanRequest.disbursementMethod) ||
         base.financing.disbursementMethod,
-      accountNumber: text(loanRequest.disbursementDestination) || base.financing.accountNumber,
-      mobileMoneyNumber: text(loanRequest.disbursementDestination) || base.financing.mobileMoneyNumber,
+      // One stored destination: it is a phone number only when the method is mobile money.
+      accountNumber:
+        (loanRequest.disbursementMethod !== 'MOBILE_MONEY' && text(loanRequest.disbursementDestination)) ||
+        base.financing.accountNumber,
+      mobileMoneyNumber:
+        (loanRequest.disbursementMethod === 'MOBILE_MONEY' && text(loanRequest.disbursementDestination)) ||
+        base.financing.mobileMoneyNumber,
       bankName: text(loanRequest.disbursementBankName) || base.financing.bankName,
       accountHolderName:
-        text(loanRequest.disbursementAccountHolderName) || base.financing.accountHolderName,
-      mobileMoneyName: text(loanRequest.disbursementMobileMoneyName) || base.financing.mobileMoneyName,
+        (loanRequest.disbursementMethod !== 'MOBILE_MONEY' && text(loanRequest.disbursementAccountHolderName)) ||
+        base.financing.accountHolderName,
+      mobileMoneyName:
+        (loanRequest.disbursementMethod === 'MOBILE_MONEY' && text(loanRequest.disbursementAccountHolderName)) ||
+        base.financing.mobileMoneyName,
     },
     financialPosition: {
       ...base.financialPosition,

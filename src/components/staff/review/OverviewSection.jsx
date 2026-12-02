@@ -278,7 +278,10 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
                   value: labelMap(DISBURSEMENT_METHOD_LABELS, loanRequest.disbursementMethod),
                 },
                 { label: 'Disbursement destination', value: valueOrMissing(loanRequest.disbursementDestination) },
-                { label: 'Bank', value: valueOrMissing(loanRequest.disbursementBankName) },
+                ...(loanRequest.disbursementMethod === 'MOBILE_MONEY'
+                  ? []
+                  : [{ label: 'Bank', value: valueOrMissing(loanRequest.disbursementBankName) }]),
+                { label: 'Account name', value: valueOrMissing(loanRequest.disbursementAccountHolderName) },
                 {
                   label: 'Requested principal',
                   value: valueOrMissing(

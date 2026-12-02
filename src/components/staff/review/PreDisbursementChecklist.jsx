@@ -123,8 +123,8 @@ export function buildPreDisbursementChecklist({
       label: 'Disbursement evidence fields',
       status: formComplete ? 'pass' : 'fail',
       detail: formComplete
-        ? 'Bank name, reference, and paid-at provided'
-        : 'Complete bank name, transaction reference, and paid-at before confirming',
+        ? 'Payment details provided'
+        : 'Complete the payment details before confirming',
       mandatory: true,
     },
     {

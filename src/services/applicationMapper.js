@@ -37,12 +37,6 @@ function yearsToMonths(value) {
   return Math.round(n * 12)
 }
 
-function maskAccount(value) {
-  const digits = String(value || '').replace(/\s/g, '')
-  if (digits.length < 4) return digits || null
-  return `****${digits.slice(-4)}`
-}
-
 export function needsBusinessDocuments(values) {
   const productType = mapEnum('productType', values?.financing?.productType)
   const employmentStatus = mapEnum('employmentStatus', values?.employment?.status)
@@ -206,9 +200,9 @@ export function mapApplicationToApplyRequest(values) {
       disbursementMethod,
       disbursementDestination,
       disbursementBankName: disbursementMethod === 'BANK_TRANSFER' ? text(financing.bankName) : null,
-      disbursementAccountHolderName: disbursementMethod === 'BANK_TRANSFER' ? text(financing.accountHolderName) : null,
-      disbursementAccountMasked: disbursementMethod === 'BANK_TRANSFER' ? maskAccount(financing.accountNumber) : null,
-      disbursementMobileMoneyName: disbursementMethod === 'MOBILE_MONEY' ? text(financing.mobileMoneyName) : null,
+      disbursementAccountHolderName: text(
+        disbursementMethod === 'MOBILE_MONEY' ? financing.mobileMoneyName : financing.accountHolderName,
+      ),
     },
     financialPosition: {
       monthlySalaryOrBusinessIncome: amount(financial.salaryIncome) ?? amount(employment.monthlyIncome),
