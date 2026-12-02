@@ -1,6 +1,6 @@
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { canAppraiseSecurity } from '../../auth/roles'
+import { canAppraiseSecurity, canRecommend } from '../../auth/roles'
 import CreditScoringStudio from '../../components/staff/review/CreditScoringStudio'
 
 export default function StaffCreditScoringDetail() {
@@ -19,6 +19,7 @@ export default function StaffCreditScoringDetail() {
       currentUserId={currentUserId}
       showApplicationLink
       openFactsField={openFactsField}
+      canRecommend={canRecommend(user)}
     />
   )
 }

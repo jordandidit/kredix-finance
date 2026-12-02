@@ -84,7 +84,6 @@ export default function CommitteeDecisionAction({
   onCreateGovernance,
   onApprove,
   onReject,
-  onOfferTermOption,
 }) {
   const pending = String(loan?.status || '').toUpperCase() === 'PENDING'
   const showGovernance = activeAction === 'GOVERNANCE' && canRecordGovernance && pending
@@ -116,10 +115,8 @@ export default function CommitteeDecisionAction({
         <TermSuggestionsPanel
           loanId={loanId || loan?.id}
           enabled
-          canOffer={Boolean(canApproveLoan && onOfferTermOption)}
           busy={busy}
           ratiosHref={ratiosHref}
-          onOfferOption={onOfferTermOption}
         />
       ) : null}
 

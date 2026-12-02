@@ -48,7 +48,7 @@ function differenceLabel(diff) {
   return `Costs ${formatWholeRwf(amount)} more in total`
 }
 
-function OptionCard({ option, highlight, onOffer, canOffer, busy }) {
+function OptionCard({ option, highlight, onRecommend, busy }) {
   const label = OPTION_LABELS[option.type] || option.type
   const diffText = differenceLabel(option.totalRepayableDifference)
 
@@ -71,9 +71,9 @@ function OptionCard({ option, highlight, onOffer, canOffer, busy }) {
               .join(' · ') || '—'}
           </p>
         </div>
-        {onOffer && canOffer ? (
-          <PrimaryButton type="button" disabled={Boolean(busy)} onClick={() => onOffer(option)}>
-            Offer this option
+        {onRecommend ? (
+          <PrimaryButton type="button" disabled={Boolean(busy)} onClick={() => onRecommend(option)}>
+            Recommend these terms
           </PrimaryButton>
         ) : null}
       </div>
@@ -98,13 +98,17 @@ function OptionCard({ option, highlight, onOffer, canOffer, busy }) {
   )
 }
 
+/**
+ * Pass `onRecommendOption` only where the officer can still recommend. After a committee referral the terms are
+ * fixed (the server refuses other terms with TERMS_MISMATCH), so the panel is read-only there.
+ */
 export default function TermSuggestionsPanel({
   loanId,
   enabled,
-  canOffer = false,
   busy = null,
-  onOfferOption,
+  onRecommendOption = null,
   ratiosHref = null,
+  refreshToken = null,
 }) {
   const [state, setState] = useState({ status: 'idle', data: null, message: null })
   // Bumped by "Check again" so the officer can reload after saving the RATIOS form.
@@ -151,7 +155,7 @@ export default function TermSuggestionsPanel({
     return () => {
       cancelled = true
     }
-  }, [enabled, loanId, reloadKey])
+  }, [enabled, loanId, reloadKey, refreshToken])
 
   if (!enabled || state.status === 'idle' || state.status === 'hidden') return null
 
@@ -190,7 +194,7 @@ export default function TermSuggestionsPanel({
   const options = Array.isArray(data.options) ? data.options : []
   const blockers = Array.isArray(data.blockers) ? data.blockers : []
   const notes = Array.isArray(data.notes) ? data.notes : []
-  const hasOfferableOptions = outcome === 'OPTIONS_AVAILABLE' && options.length > 0
+  const hasOptions = outcome === 'OPTIONS_AVAILABLE' && options.length > 0
 
   return (
     <Card>
@@ -198,19 +202,10 @@ export default function TermSuggestionsPanel({
         <div>
           <h2 className="text-[16px] font-semibold">Alternative terms</h2>
           <p className="mt-1 text-[13.5px] text-[#68736C]">
-            Read-only scoring suggestions. Offering still goes through the normal approval flow.
+            Read-only scoring suggestions. The loan officer recommends new terms, then committee review follows as usual.
             {data.maxTenureMonths != null ? ` Longest term considered: ${data.maxTenureMonths} months.` : ''}
           </p>
         </div>
-        {hasOfferableOptions && canOffer ? (
-          <SecondaryButton
-            type="button"
-            disabled={Boolean(busy)}
-            onClick={() => onOfferOption?.(options[0])}
-          >
-            Offer best option
-          </SecondaryButton>
-        ) : null}
       </div>
 
       {outcome === 'ALREADY_RECOMMENDED' ? (
@@ -234,9 +229,9 @@ export default function TermSuggestionsPanel({
         </div>
       ) : null}
 
-      {hasOfferableOptions ? (
+      {hasOptions ? (
         <p className="mt-3 text-[13px] font-medium text-[#7A5B00]">
-          A smaller amount or longer term would pass — consider offering it before declining.
+          A smaller amount or longer term would pass — consider it before declining.
         </p>
       ) : null}
 
@@ -253,9 +248,8 @@ export default function TermSuggestionsPanel({
               key={`${option.type}-${option.amount}-${option.tenureMonths}`}
               option={option}
               highlight
-              canOffer={canOffer}
               busy={busy}
-              onOffer={onOfferOption}
+              onRecommend={onRecommendOption}
             />
           ))}
         </div>

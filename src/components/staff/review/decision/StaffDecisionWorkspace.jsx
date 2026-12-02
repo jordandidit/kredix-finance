@@ -181,6 +181,8 @@ export default function StaffDecisionWorkspace({
       {showOfficerAction ? (
         <OfficerRecommendationAction
           loan={loan}
+          loanId={loanId}
+          canAppraiseSecurity={canAppraiseSecurity}
           creditReview={creditReview}
           recommend={recommend}
           setRecommend={setRecommend}
@@ -243,16 +245,6 @@ export default function StaffDecisionWorkspace({
           onCreateGovernance={onCreateGovernance}
           onApprove={onApprove}
           onReject={onReject}
-          onOfferTermOption={(option) => {
-            setApprove((current) => ({
-              ...current,
-              approvedAmount: option?.amount != null ? String(option.amount) : current.approvedAmount,
-              tenureMonths:
-                option?.tenureMonths != null ? String(option.tenureMonths) : current.tenureMonths,
-              repaymentFrequency: 'MONTHLY',
-            }))
-            setSelectedAction(DECISION_ACTIONS.APPROVE)
-          }}
         />
       ) : null}
 

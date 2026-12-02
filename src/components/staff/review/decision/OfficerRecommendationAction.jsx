@@ -11,10 +11,14 @@ import {
   inputClass,
 } from '../../../portal/ui'
 import { ActionFeedback } from '../ActionFeedback'
+import { applyOptionToRecommendation } from '../../../../utils/termSuggestions'
 import DecisionNextStep from './DecisionNextStep'
+import TermSuggestionsPanel from './TermSuggestionsPanel'
 
 export default function OfficerRecommendationAction({
   loan,
+  loanId,
+  canAppraiseSecurity = false,
   creditReview,
   recommend,
   setRecommend,
@@ -81,6 +85,18 @@ export default function OfficerRecommendationAction({
   const blocked = !scoringCompleted || scoringStale
 
   return (
+    <div className="space-y-4">
+    {canAppraiseSecurity && !blocked ? (
+      <TermSuggestionsPanel
+        loanId={loanId || loan?.id}
+        enabled
+        busy={busy}
+        ratiosHref={scoringHref}
+        onRecommendOption={(option) =>
+          setRecommend((current) => applyOptionToRecommendation(current, option))
+        }
+      />
+    ) : null}
     <Card>
       <h2 className="text-[16px] font-semibold">Credit recommendation</h2>
       <p className="mt-1 text-[13.5px] text-[#68736C]">
@@ -209,5 +225,6 @@ export default function OfficerRecommendationAction({
       </PrimaryButton>
       <ActionFeedback action="recommend" />
     </Card>
+    </div>
   )
 }

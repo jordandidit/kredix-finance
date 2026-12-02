@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   humanizeIdentifier,
   isUncertainMutationError,
@@ -75,6 +75,7 @@ import {
   updateDocumentStatus,
 } from '../../services/adminLendingService'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money'
+import { applyOptionToRecommendation } from '../../utils/termSuggestions'
 import {
   Alert,
   Card,
@@ -176,6 +177,8 @@ function recommendationIsStale(loan) {
 
 export default function StaffApplicationDetail() {
   const { loanId } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const [loan, setLoan] = useState(null)
   const [documents, setDocuments] = useState([])
@@ -377,6 +380,16 @@ export default function StaffApplicationDetail() {
       cancelled = true
     }
   }, [loanId])
+
+  // "Recommend these terms" on the scoring screen: fill the recommendation form once and open it.
+  const suggestedOption = location.state?.recommendOption
+  useEffect(() => {
+    if (!suggestedOption || suggestedOption.loanId !== loanId) return
+    setRecommend((current) => applyOptionToRecommendation(current, suggestedOption))
+    setTab('decision')
+    navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedOption, loanId])
 
   useEffect(() => {
     if (!loan || loan.status !== 'PENDING') return

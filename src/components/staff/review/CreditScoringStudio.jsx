@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { getAdminLoan } from '../../../services/adminLendingService'
 import {
   evaluateRatios,
@@ -10,12 +10,14 @@ import {
 } from '../../../services/ratiosService'
 import { borrowerFullName, borrowerLabel } from '../../../utils/borrower'
 import { formatDateTime } from '../../../utils/money'
+import { canStillRecommend } from '../../../utils/termSuggestions'
 import { productLabel, productTypeOf } from '../../../utils/displayLabels'
 import { Alert, LoadingScreen, PrimaryButton, SecondaryButton } from '../../portal/ui'
 import { LocalActionFeedback } from './ActionFeedback'
 import CreditScoreBoard from './CreditScoreBoard'
 import RatiosAppraisalPanel from './RatiosAppraisalPanel'
 import RatiosResult from './RatiosResult'
+import TermSuggestionsPanel from './decision/TermSuggestionsPanel'
 import {
   ADVISORY_LINE,
   RATIOS_PILOT_PRODUCTS,
@@ -94,7 +96,9 @@ export default function CreditScoringStudio({
   currentUserId,
   showApplicationLink = true,
   openFactsField = null,
+  canRecommend = false,
 }) {
+  const navigate = useNavigate()
   const [loan, setLoan] = useState(loanProp)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState(null)
@@ -210,11 +214,11 @@ export default function CreditScoringStudio({
     isRatiosEditableStatus(status) &&
     !lock
 
-  // Deep link (`?field=`): open the appraisal facts at that field once, when editing is possible.
-  const deepLinkHandledRef = useRef(false)
+  // Deep link (`?field=`): open the appraisal facts at each new field, when editing is possible.
+  const deepLinkHandledRef = useRef(null)
   useEffect(() => {
-    if (!openFactsField || deepLinkHandledRef.current || loading || !editable) return
-    deepLinkHandledRef.current = true
+    if (!openFactsField || deepLinkHandledRef.current === openFactsField || loading || !editable) return
+    deepLinkHandledRef.current = openFactsField
     openAppraisalFacts(openFactsField)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openFactsField, loading, editable])
@@ -377,6 +381,26 @@ export default function CreditScoringStudio({
           ) : null}
         </div>
       )}
+
+      {editable && latest && !stale && latest.result?.recommendation !== 'RECOMMEND' ? (
+        <TermSuggestionsPanel
+          loanId={loanId}
+          enabled
+          busy={busy}
+          ratiosHref={`/staff/credit-scoring/${loanId}`}
+          refreshToken={`${view?.version ?? ''}-${latest.evaluatedAt ?? ''}`}
+          onRecommendOption={
+            canRecommend && canStillRecommend(loan)
+              ? (option) =>
+                  navigate(`/staff/applications/${loanId}`, {
+                    state: {
+                      recommendOption: { loanId, amount: option.amount, tenureMonths: option.tenureMonths },
+                    },
+                  })
+              : null
+          }
+        />
+      ) : null}
 
       {editable && latest ? (
         <div>
