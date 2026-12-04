@@ -9,9 +9,9 @@ export default function FAQ() {
   const [openId, setOpenId] = useState(faqs[0]?.id ?? null)
 
   return (
-    <section id="faq" className="scroll-mt-24 bg-soft py-24 md:py-32 lg:py-40">
+    <section id="faq" className="scroll-mt-24 bg-soft py-9 md:py-14 lg:py-32">
       <Container>
-        <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
           <SectionHeading
             label="FAQ"
             title="Your financing questions answered"

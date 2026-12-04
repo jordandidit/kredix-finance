@@ -1,3 +1,5 @@
+import { LOAN_PRODUCTS } from './applicationConfig.js'
+
 const APPLY_INTENT_KEY = 'kredix.apply.intent'
 
 /**
@@ -40,6 +42,12 @@ export function loadApplyIntent() {
 export function clearApplyIntent() {
   if (typeof sessionStorage === 'undefined') return
   sessionStorage.removeItem(APPLY_INTENT_KEY)
+}
+
+/** Product picked on the homepage (/apply?product=…). Unknown values are ignored. */
+export function productFromSearch(search) {
+  const product = new URLSearchParams(search).get('product') || ''
+  return LOAN_PRODUCTS.includes(product) ? product : ''
 }
 
 export function applyIntentToDefaults(values, intent) {

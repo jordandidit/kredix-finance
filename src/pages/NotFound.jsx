@@ -6,7 +6,7 @@ export default function NotFound() {
       <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#68736C]">404</p>
       <h1 className="mt-3 text-[26px] font-semibold tracking-[-0.04em] text-[#073D2D]">Page not found</h1>
       <p className="mt-3 text-[14.5px] leading-relaxed text-[#68736C]">
-        That address is not a Kredix page. Use My loans or Get started to continue.
+        That address is not a Kredix page. Use My loans or Apply for loan to continue.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link

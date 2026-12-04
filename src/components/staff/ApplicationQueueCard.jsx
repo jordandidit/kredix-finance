@@ -24,7 +24,7 @@ export default function ApplicationQueueCard({ loan, to, extra = null }) {
       <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-[#E8F3EE] text-[13px] font-bold text-[#073D2D]">
         {initialsFromName(name)}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-64px)]">
         <p className="truncate text-[15px] font-semibold text-[#111814]">{name}</p>
         <p className="mt-0.5 text-[12.5px] text-[#68736C]">
           {loanReference(loan)}

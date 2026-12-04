@@ -32,7 +32,13 @@ export default function Notifications() {
       .catch((err) => {
         if (cancelled) return
         setItems([])
-        setLoadError(messageFromError(err, 'Could not load your messages.'))
+        // The gateway answers 503 with a bare "Service Unavailable" when the
+        // notification service is down; say what that means for the borrower.
+        setLoadError(
+          err?.status === 503
+            ? 'Messages are temporarily unavailable. Your loans are not affected — please try again shortly.'
+            : messageFromError(err, 'Could not load your messages.'),
+        )
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

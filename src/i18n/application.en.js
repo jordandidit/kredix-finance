@@ -7,7 +7,7 @@ const en = {
   english: 'English',
   kinyarwanda: 'Kinyarwanda',
   getStarted: {
-    title: 'Get started',
+    title: 'Apply for loan',
     description:
       'Tell us what you need. No password yet — we will email the steps to create your account and continue.',
     haveAccount: 'Already have an account?',

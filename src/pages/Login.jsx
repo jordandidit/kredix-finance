@@ -74,8 +74,8 @@ export default function Login() {
       footer={
         <>
           New to Kredix finance?{' '}
-          <Link to="/apply" className="font-semibold text-[#073D2D]">
-            Get started
+          <Link to="/apply" className="inline-flex min-h-11 items-center font-semibold text-[#073D2D]">
+            Apply for loan
           </Link>
         </>
       }
@@ -111,8 +111,8 @@ export default function Login() {
               {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
             </button>
           </div>
-          <div className="mt-2 text-right">
-            <Link to="/reset-password" className="text-[13.5px] font-semibold text-[#0F6B4F] hover:text-[#073D2D]">
+          <div className="mt-0.5 text-right">
+            <Link to="/reset-password" className="inline-flex min-h-11 items-center text-[13.5px] font-semibold text-[#0F6B4F] hover:text-[#073D2D]">
               Forgot password?
             </Link>
           </div>

@@ -34,6 +34,11 @@ import {
 import ApplicationQueueCard from '../../components/staff/ApplicationQueueCard'
 import ReportExportButton from '../../components/staff/ReportExportButton'
 
+/** What the borrower still owes; same fields the loan detail pages read. */
+function remainingBalanceOf(loan) {
+  return loan?.outstandingBalance ?? loan?.outstandingTotal ?? null
+}
+
 const filterInputClass =
   'h-9 w-full rounded-[10px] border border-[#DDE4DF] bg-white px-2.5 text-[13px] text-[#111814] placeholder:text-[#9AA59E] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_2px_rgba(15,107,79,0.08)]'
 
@@ -45,6 +50,7 @@ export default function StaffLoanList({
   layout = 'table',
   hideStatuses = [],
   statusFilter = null,
+  showRemainingBalance = false,
   loanHref = (loan) => `/staff/applications/${loan.id}`,
 }) {
   const navigate = useNavigate()
@@ -375,6 +381,9 @@ export default function StaffLoanList({
                   <th className="px-4 py-3 font-semibold">Borrower</th>
                   <th className="px-4 py-3 font-semibold">Product</th>
                   <th className="px-4 py-3 font-semibold">Requested</th>
+                  {showRemainingBalance ? (
+                    <th className="px-4 py-3 font-semibold">Remaining balance</th>
+                  ) : null}
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Assessment</th>
                 </tr>
@@ -410,6 +419,11 @@ export default function StaffLoanList({
                       <td className="px-4 py-3 font-medium tabular-nums">
                         {formatMoney(requestedAmountOf(loan), loan.currency || 'RWF')}
                       </td>
+                      {showRemainingBalance ? (
+                        <td className="px-4 py-3 font-medium tabular-nums">
+                          {formatMoney(remainingBalanceOf(loan), loan.currency || 'RWF')}
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3">
                         <StatusBadge value={loan.status} />
                       </td>

@@ -53,7 +53,7 @@ export default function VerifyOtp() {
       description="Enter the one-time code sent to your phone or email."
       footer={
         <>
-          <Link to="/login" className="font-semibold text-[#073D2D]">
+          <Link to="/login" className="inline-flex min-h-11 items-center font-semibold text-[#073D2D]">
             Back to sign in
           </Link>
         </>

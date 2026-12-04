@@ -22,8 +22,8 @@ export default function FloatingCard({
 
   const surface =
     tone === 'mint'
-      ? 'border-fresh/25 bg-pale/95'
-      : 'border-white/80 bg-white/92'
+      ? 'border-line bg-pale/95'
+      : 'border-line bg-white/92'
 
   const card = (
     <motion.div

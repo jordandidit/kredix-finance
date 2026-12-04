@@ -15,7 +15,7 @@ export default function Register() {
     phoneNumber: '',
     email: '',
     password: '',
-    optedIn: true,
+    optedIn: false,
   })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -74,7 +74,7 @@ export default function Register() {
       title="Create an account"
       description={
         <>
-          Coming from a Get started email? Finish the password steps in that message, then{' '}
+          Coming from a loan application email? Finish the password steps in that message, then{' '}
           <Link to="/login" className="font-semibold text-[#073D2D]">
             sign in
           </Link>
@@ -84,7 +84,7 @@ export default function Register() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to={`/login?next=${encodeURIComponent('/apply')}`} className="font-semibold text-[#073D2D]">
+          <Link to={`/login?next=${encodeURIComponent('/apply')}`} className="inline-flex min-h-11 items-center font-semibold text-[#073D2D]">
             Sign in
           </Link>
         </>
@@ -102,9 +102,9 @@ export default function Register() {
         </div>
         <div>
           <p className="mb-1.5 text-[14px] font-medium text-[#111814]">Phone number</p>
-          <div className="flex items-stretch gap-2">
+          <div className="grid gap-2 min-[420px]:grid-cols-[9.75rem_minmax(0,1fr)]">
             <select
-              className="h-12 w-[9.75rem] max-w-[9.75rem] shrink-0 grow-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
+              className="h-12 w-full min-w-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
               value={form.countryCode}
               onChange={set('countryCode')}
               aria-label="Country code"
@@ -144,8 +144,8 @@ export default function Register() {
             required
           />
         </Field>
-        <label className="flex items-start gap-3 text-[14px] text-[#3D4A44]">
-          <input type="checkbox" className="mt-1" checked={form.optedIn} onChange={set('optedIn')} />
+        <label className="flex items-start gap-3 py-2 text-[14px] text-[#3D4A44]">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#073D2D]" checked={form.optedIn} onChange={set('optedIn')} />
           I agree to be contacted about my application and account.
         </label>
         <PrimaryButton type="submit" className="w-full" disabled={submitting}>

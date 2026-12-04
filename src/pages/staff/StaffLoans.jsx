@@ -24,6 +24,7 @@ export default function StaffLoans() {
       description="Open a loan to see its repayment schedule and payments."
       defaultFilters={{ sortBy: 'updatedAt', order: 'desc' }}
       statusFilter={{ options: LOAN_BOOK_FILTERS, selected, onChange: select }}
+      showRemainingBalance
       loanHref={(loan) => `/staff/loans/${loan.id}`}
     />
   )

@@ -1,4 +1,5 @@
 import { BRAND_NAME } from '../../data/brand'
+import { Mark } from '../Logo'
 
 /**
  * Modern minimal brand loader — soft green ring + mark pulse.
@@ -32,12 +33,7 @@ export default function BrandLoader({
           style={{ animationDuration: '1.6s' }}
           aria-hidden
         />
-        <svg viewBox="0 0 48 48" className="relative size-6" aria-hidden="true">
-          <path
-            fill="#073D2D"
-            d="M14 11h6.3v8.8L30.4 11h8.1L24.9 23.4 39.6 37H31.2L20.3 26.1V37H14z"
-          />
-        </svg>
+        <Mark className="relative size-7" />
       </div>
       <div className="text-center">
         <p className="text-[14px] font-semibold tracking-[-0.03em] text-[#073D2D]">{label}</p>

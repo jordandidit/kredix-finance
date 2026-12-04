@@ -311,7 +311,7 @@ export default function StaffPreApplications() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="mb-4 flex flex-wrap items-end gap-3 max-sm:[&>label:first-child]:w-full">
         <Field label="Search">
           <input
             className={inputClass}
@@ -344,7 +344,7 @@ export default function StaffPreApplications() {
                 body={
                   items.length
                     ? 'Try another name, phone, ID, or reference.'
-                    : 'When someone fills in Get started on the website, they appear here.'
+                    : 'When someone fills in Apply for loan on the website, they appear here.'
                 }
               />
             ) : (
@@ -382,7 +382,7 @@ export default function StaffPreApplications() {
           <Card>
             {!detail ? (
               <p className="text-[14.5px] leading-relaxed text-[#68736C]">
-                Choose a person on the left to see what they already shared and ask for anything still
+                Choose a person from the list to see what they already shared and ask for anything still
                 missing.
               </p>
             ) : (
