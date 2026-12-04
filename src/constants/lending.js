@@ -150,8 +150,25 @@ export const DOCUMENT_TYPE_LABELS = {
   BUSINESS_BANK_STATEMENT: 'Business bank statements',
   BUSINESS_LICENSE: 'Business license',
   DIRECTOR_ID: "Director's national ID",
+  PAYMENT_PROOF: 'Payment proof',
   OTHER: 'Other supporting document',
 }
+
+/**
+ * Staff-only document types. They have their own upload route (PAYMENT_PROOF:
+ * POST .../repayment-proofs) and are not reviewed; the backend rejects them in
+ * borrower uploads, drafts, generic staff upload and information requests.
+ */
+export const STAFF_ONLY_DOCUMENT_TYPES = ['PAYMENT_PROOF']
+
+export function isStaffOnlyDocumentType(type) {
+  return STAFF_ONLY_DOCUMENT_TYPES.includes(type)
+}
+
+/** DOCUMENT_TYPE_LABELS without staff-only types: use for upload / request pickers. */
+export const UPLOADABLE_DOCUMENT_TYPE_LABELS = Object.fromEntries(
+  Object.entries(DOCUMENT_TYPE_LABELS).filter(([type]) => !isStaffOnlyDocumentType(type)),
+)
 
 export const DOCUMENT_STATUS_LABELS = {
   UPLOADED: 'Uploaded',
