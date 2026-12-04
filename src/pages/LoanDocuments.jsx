@@ -226,7 +226,7 @@ export default function LoanDocuments() {
                         ref={(node) => {
                           checklistInputRefs.current[type] = node
                         }}
-                        className={`${inputClass} mt-3 max-w-md`}
+                        className={`${inputClass} mt-3 max-w-md py-2.5`}
                         type="file"
                         accept={ACCEPT}
                         disabled={busy}
@@ -280,7 +280,7 @@ export default function LoanDocuments() {
           <Field label="File" hint="PDF, JPG, PNG or GIF · max 10 MB" required>
             <input
               ref={generalFileRef}
-              className={inputClass}
+              className={`${inputClass} py-2.5`}
               type="file"
               accept={ACCEPT}
               onChange={(event) => setFile(event.target.files?.[0] || null)}

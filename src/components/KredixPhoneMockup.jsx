@@ -1,33 +1,7 @@
 import { motion } from 'framer-motion'
-import { Calculator, CreditCard, FilePlus2, Home, Clock, ChevronRight } from 'lucide-react'
+import { Car, CalendarDays, ChevronRight, CreditCard, FilePlus2, FolderOpen, Home, Wallet } from 'lucide-react'
 import { Mark } from './Logo'
-import { heroDemo } from '../data/demo'
 import { premiumEase } from '../lib/motion'
-
-function Sparkline({ points, color = '#8CF5A8', className = 'h-12 w-full' }) {
-  const w = 200
-  const h = 48
-  const step = w / (points.length - 1)
-  const max = Math.max(...points)
-  const min = Math.min(...points)
-  const norm = (p) => h - ((p - min) / (max - min || 1)) * (h - 6) - 3
-  const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${(i * step).toFixed(1)},${norm(p).toFixed(1)}`).join(' ')
-  const area = `${path} L${w},${h} L0,${h} Z`
-  const id = `spark-${color.replace('#', '')}`
-
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={className} preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.35" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${id})`} />
-      <path d={path} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 const screenItem = {
   hidden: { opacity: 0, y: 14 },
@@ -56,20 +30,14 @@ function Screen({ animate = true }) {
     <div className="min-h-full bg-pale px-4 pb-5 pt-12 text-forest">
       <motion.div className="flex items-center justify-between" {...item(0)}>
         <div className="flex items-center gap-2">
-          <Mark className="size-[22px]" />
+          <Mark className="size-[26px]" />
           <span className="text-[11px] font-semibold tracking-[-0.04em]">Kredix finance</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full border border-fresh/40 bg-mint px-2 py-0.5 text-[9px] font-semibold tracking-[0.08em] text-kredix">
-            DEMO
-          </span>
-          <span className="size-7 rounded-full bg-gradient-to-br from-fresh to-kredix" />
         </div>
       </motion.div>
 
       <motion.div className="mt-5" {...item(1)}>
-        <p className="text-[12px] text-muted">Good morning,</p>
-        <p className="text-[18px] font-semibold tracking-[-0.03em]">{heroDemo.userName}</p>
+        <p className="text-[12px] text-muted">Welcome to</p>
+        <p className="text-[18px] font-semibold tracking-[-0.03em]">Kredix finance</p>
       </motion.div>
 
       <motion.div
@@ -83,78 +51,41 @@ function Screen({ animate = true }) {
               'radial-gradient(circle at 85% 15%, rgba(140,245,168,0.28), transparent 50%)',
           }}
         />
-        <p className="relative text-[11px] text-white/60">Available Financing</p>
-        <p className="relative mt-1 text-[24px] font-semibold tracking-[-0.035em]">
-          {heroDemo.availableFinancing}
-        </p>
-        <div className="relative mt-3 flex items-end justify-between gap-3">
-          <span className="rounded-full bg-bright px-2.5 py-0.5 text-[10px] font-semibold text-forest">
-            Eligible for more
-          </span>
-          <Sparkline points={[12, 16, 15, 20, 19, 25, 24, 30]} className="h-8 w-20" />
-        </div>
+        <p className="relative text-[18px] font-semibold tracking-[-0.03em]">Start an application</p>
+        <p className="relative mt-1 text-[11px] text-white/70">Tell us what you need.</p>
+        <span className="relative mt-3 inline-block rounded-full bg-bright px-3 py-1 text-[10px] font-semibold text-forest">
+          Apply for loan
+        </span>
       </motion.div>
 
       <motion.div className="mt-4 grid grid-cols-3 gap-2" {...item(3)}>
         <QuickAction icon={FilePlus2} label="Apply" />
-        <QuickAction icon={Calculator} label="Calculator" />
+        <QuickAction icon={FolderOpen} label="Documents" />
         <QuickAction icon={CreditCard} label="Payments" />
       </motion.div>
 
       <motion.div className="mt-5" {...item(4)}>
-        <div className="flex items-center justify-between">
-          <p className="text-[12px] font-semibold">My Financing</p>
-          <span className="text-[10.5px] text-kredix">View all</span>
-        </div>
-
+        <p className="text-[12px] font-semibold">Financing options</p>
         <div className="mt-3 space-y-2">
-          <div className="rounded-2xl border border-line bg-white p-3">
-            <div className="flex items-center gap-3">
+          {[
+            { icon: Wallet, label: 'Money Lending' },
+            { icon: Home, label: 'Mortgage finance' },
+            { icon: Car, label: 'Asset Finance' },
+          ].map(({ icon: Icon, label }) => (
+            <div key={label} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3">
               <span className="inline-flex size-9 items-center justify-center rounded-xl bg-mint text-kredix">
-                <Home className="size-4" aria-hidden="true" />
+                <Icon className="size-4" aria-hidden="true" />
               </span>
-              <div className="flex-1">
-                <p className="text-[11px] text-muted">Mortgage finance</p>
-                <p className="text-[13px] font-semibold tracking-[-0.02em]">{heroDemo.mortgageBalance}</p>
-              </div>
+              <p className="flex-1 text-[13px] font-semibold tracking-[-0.02em]">{label}</p>
               <ChevronRight className="size-4 text-muted" aria-hidden="true" />
             </div>
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-mint">
-              <div className="h-full rounded-full bg-fresh" style={{ width: `${heroDemo.repaymentProgress}%` }} />
-            </div>
-            <div className="mt-1.5 flex justify-between text-[10px] text-muted">
-              <span>Repaid {heroDemo.repaymentProgress}%</span>
-              <span>On schedule</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3">
-            <span className="inline-flex size-9 items-center justify-center rounded-xl bg-mint text-kredix">
-              <Clock className="size-4" aria-hidden="true" />
-            </span>
-            <div className="flex-1">
-              <p className="text-[11px] text-muted">Next Payment</p>
-              <p className="text-[13px] font-semibold tracking-[-0.02em]">{heroDemo.nextPayment}</p>
-            </div>
-            <span className="rounded-full bg-forest px-2.5 py-1 text-[10px] font-semibold text-bright">
-              Due {heroDemo.nextPaymentDue}
-            </span>
-          </div>
+          ))}
         </div>
       </motion.div>
 
-      <motion.div className="mt-4" {...item(5)}>
-        <p className="text-[12px] font-semibold">Application Status</p>
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-mint p-3">
-          <div>
-            <p className="text-[11px] text-muted">Asset Finance</p>
-            <p className="text-[12.5px] font-semibold">Vehicle financing</p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-kredix">
-            <span className="size-1.5 rounded-full bg-fresh" />
-            {heroDemo.leasingStatus}
-          </span>
-        </div>
+      <motion.div className="mt-4 flex items-center gap-3 rounded-2xl bg-mint p-3" {...item(5)}>
+        <CalendarDays className="size-4 text-kredix" aria-hidden="true" />
+        <p className="text-[12px] font-semibold">Follow your repayments</p>
       </motion.div>
     </div>
   )
@@ -162,17 +93,11 @@ function Screen({ animate = true }) {
 
 /**
  * Premium KREDIX device mockup. HTML/CSS only so screen pieces can animate.
- * Demo values live in data/demo.js and are not customer information.
+ * Shows product features only: no customer names, amounts or statuses.
  */
 export default function KredixPhoneMockup({ className = '', animateScreen = true }) {
   return (
-    <div className={`relative ${className}`} role="img" aria-label="Illustrative Kredix finance mobile dashboard (demo)">
-      {/* Green reflection under device */}
-      <div
-        className="pointer-events-none absolute -bottom-8 left-1/2 h-32 w-[90%] -translate-x-1/2 rounded-full bg-fresh/50 blur-3xl"
-        aria-hidden="true"
-      />
-
+    <div className={`relative ${className}`} role="img" aria-label="Illustration of Kredix finance on a phone">
       <div className="relative rounded-[48px] bg-[#0B1511] p-[8px] shadow-[var(--shadow-phone)] ring-1 ring-white/10">
         {/* Edge highlight */}
         <div

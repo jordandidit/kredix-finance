@@ -22,7 +22,7 @@ export default function MaskedHeading({
     <motion.div {...container} variants={{ hidden: {}, show: {} }}>
       <Tag className={className}>
         {lines.map((line, i) => (
-          <span key={i} className="block overflow-hidden pb-[0.22em] -mb-[0.12em]">
+          <span key={i} className="-mx-[0.1em] -mb-[0.12em] block overflow-hidden px-[0.1em] pb-[0.22em]">
             <motion.span
               className={`inline-block will-change-transform ${lineClassName}`}
               variants={{

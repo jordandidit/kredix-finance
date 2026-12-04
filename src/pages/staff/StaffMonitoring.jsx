@@ -16,7 +16,8 @@ import { messageFromError } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
 import { canViewAllLoans, canViewLoanFinancials } from '../../auth/roles'
 import { getPortfolioSummary, getUpcomingRepayments, listAdminLoans } from '../../services/adminLendingService'
-import { pageContent } from '../../api/query'
+import { pageContent, pageMeta } from '../../api/query'
+import { listAdminPreApplications } from '../../services/preApplicationService'
 import { hydrateBorrowerNames } from '../../utils/hydrateBorrowerNames'
 import { borrowerLabel } from '../../utils/borrower'
 import { formatDate, formatMoney } from '../../utils/money'
@@ -33,7 +34,7 @@ function Stat({ label, value, hint, to = null }) {
   const body = (
     <>
       <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">{label}</p>
-      <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] text-[#111814]">{value ?? '—'}</p>
+      <p className="mt-1.5 text-[18px] break-words font-semibold sm:text-[22px] tracking-[-0.03em] text-[#111814]">{value ?? '—'}</p>
       {hint ? <p className="mt-1 text-[12px] text-[#9AA59E]">{hint}</p> : null}
       {to ? <p className="mt-2 text-[12px] font-semibold text-[#0F6B4F]">View list →</p> : null}
     </>
@@ -210,6 +211,7 @@ export default function StaffMonitoring() {
   const [summary, setSummary] = useState(null)
   const [upcoming, setUpcoming] = useState([])
   const [overdue, setOverdue] = useState([])
+  const [preApps, setPreApps] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -219,12 +221,20 @@ export default function StaffMonitoring() {
       setLoading(true)
       setError('')
       try {
-        const [summaryResult, upcomingResult, overdueResult] = await Promise.allSettled([
+        const [summaryResult, upcomingResult, overdueResult, receivedResult, claimedResult] = await Promise.allSettled([
           seePortfolio ? getPortfolioSummary() : Promise.resolve(null),
           seeUpcoming ? getUpcomingRepayments(7) : Promise.resolve([]),
           seePortfolio ? listAdminLoans({ overdueOnly: true, page: 0, limit: 20 }) : Promise.resolve({ content: [] }),
+          // Counts only: limit 1 and read totalElements from the page.
+          seePortfolio ? listAdminPreApplications({ status: 'RECEIVED', page: 0, limit: 1 }) : Promise.resolve(null),
+          seePortfolio ? listAdminPreApplications({ status: 'CLAIMED', page: 0, limit: 1 }) : Promise.resolve(null),
         ])
         if (cancelled) return
+        if (receivedResult.status === 'fulfilled' && claimedResult.status === 'fulfilled' && receivedResult.value) {
+          const waiting = pageMeta(receivedResult.value).totalElements
+          const claimed = pageMeta(claimedResult.value).totalElements
+          setPreApps({ waiting, claimed, total: waiting + claimed })
+        }
         if (summaryResult.status === 'fulfilled') setSummary(summaryResult.value)
         if (upcomingResult.status === 'fulfilled') {
           setUpcoming(Array.isArray(upcomingResult.value) ? upcomingResult.value : [])
@@ -327,13 +337,21 @@ export default function StaffMonitoring() {
       ) : null}
 
       {summary ? (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-5 grid gap-3 min-[380px]:grid-cols-2 xl:grid-cols-4">
           <Stat label="Total loans" value={summary.totalLoans} to="/staff/applications" />
           <Stat
             label="Pending applications"
             value={summary.pendingApplications}
             to="/staff/applications?status=PENDING"
           />
+          {preApps ? (
+            <Stat
+              label="Pre-apps"
+              value={preApps.total}
+              hint={`${preApps.waiting} waiting to sign up · ${preApps.claimed} have an account`}
+              to="/staff/pre-applications"
+            />
+          ) : null}
           <Stat
             label="Ready to disburse"
             value={summary.readyToDisburse}

@@ -7,12 +7,12 @@ export default function AuthLayout({ title, description, children, footer }) {
       <header className="border-b border-[#E4E9E6] bg-white">
         <div className="mx-auto flex max-w-[560px] items-center justify-between px-5 py-3 md:px-0">
           <Logo href="/" />
-          <Link to="/" className="text-[13px] font-medium text-[#68736C] hover:text-[#073D2D]">
-            Back to Kredix finance
+          <Link to="/" className="inline-flex min-h-11 items-center text-right text-[13px] font-medium text-[#68736C] hover:text-[#073D2D]">
+            Back<span className="hidden sm:inline">&nbsp;to Kredix finance</span>
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-[560px] px-5 py-10 md:px-0 md:py-16">
+      <main className="mx-auto max-w-[560px] px-5 py-7 md:px-0 md:py-16">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F6B4F]">Kredix finance account</p>
         <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.04em]">{title}</h1>
         {description ? <div className="mt-2 text-[15px] leading-relaxed text-[#68736C]">{description}</div> : null}

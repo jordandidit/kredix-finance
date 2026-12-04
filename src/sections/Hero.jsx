@@ -1,15 +1,13 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { Check, Car, CalendarDays } from 'lucide-react'
+import { Car, CalendarDays, FileText, FolderOpen, Home } from 'lucide-react'
 import Container from '../components/Container'
 import Button from '../components/Button'
 import SectionLabel from '../components/SectionLabel'
 import KredixPhoneMockup from '../components/KredixPhoneMockup'
 import FloatingCard from '../components/FloatingCard'
-import RingProgress from '../components/RingProgress'
 import MaskedHeading from '../components/motion/MaskedHeading'
 import { ParallaxLayer, useMouseParallax } from '../components/motion/Parallax'
-import { heroDemo } from '../data/demo'
 import { heroTimeline, premiumEase } from '../lib/motion'
 
 const rings = [
@@ -31,9 +29,23 @@ function CardValue({ children, className = '' }) {
   )
 }
 
+/** Scroll movement needs room around the phone, so it runs on wide screens only. */
+function useIsWide() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const update = () => setWide(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return wide
+}
+
 export default function Hero() {
   const sectionRef = useRef(null)
   const reduce = useReducedMotion()
+  const wide = useIsWide()
   const parallax = useMouseParallax(sectionRef)
 
   const { scrollYProgress } = useScroll({
@@ -42,48 +54,22 @@ export default function Hero() {
   })
 
   const phoneY = useTransform(scrollYProgress, [0, 1], [0, 320])
-  const glowOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0])
-  const glowScale = useTransform(scrollYProgress, [0, 1], [1, 1.22])
   const leftDrift = useTransform(scrollYProgress, [0, 1], [0, -140])
   const rightDrift = useTransform(scrollYProgress, [0, 1], [0, 140])
   const cardsOpacity = useTransform(scrollYProgress, [0, 0.5], [1, 0])
   const textY = useTransform(scrollYProgress, [0, 0.55], [0, -80])
   const textOpacity = useTransform(scrollYProgress, [0, 0.42], [1, 0])
 
-  const scrollStyle = (styles) => (reduce ? {} : styles)
+  const scrollStyle = (styles) => (wide && !reduce ? styles : { x: 0, y: 0, opacity: 1 })
 
   return (
     <section
       id="top"
       ref={sectionRef}
-      className="relative flex min-h-[115svh] flex-col overflow-hidden bg-cream pt-[92px] md:min-h-[1100px] md:pt-[100px] lg:min-h-[1320px] lg:pt-[108px]"
+      className="relative flex flex-col overflow-hidden bg-cream pt-[88px] md:pt-[100px] max-lg:[@media(max-height:500px)]:pt-[84px] lg:min-h-[1320px] lg:pt-[108px]"
     >
-      {/* LAYER 1 — atmospheric glow */}
-      <motion.div
-        className="pointer-events-none absolute inset-0"
-        style={scrollStyle({ opacity: glowOpacity, scale: glowScale })}
-      >
-        <ParallaxLayer parallax={parallax} depth={4} className="absolute inset-0">
-          <motion.div
-            className="absolute inset-0"
-            style={{
-              background: [
-                'radial-gradient(ellipse 70% 58% at 50% 62%, rgba(140,245,168,0.92), rgba(140,245,168,0) 68%)',
-                'radial-gradient(ellipse 48% 46% at 28% 58%, rgba(221,251,114,0.72), rgba(221,251,114,0) 70%)',
-                'radial-gradient(ellipse 50% 50% at 74% 60%, rgba(67,209,122,0.7), rgba(67,209,122,0) 70%)',
-                'radial-gradient(ellipse 90% 70% at 50% 78%, rgba(221,251,231,1), rgba(250,250,246,0) 78%)',
-              ].join(', '),
-              transformOrigin: '50% 65%',
-            }}
-            initial={{ opacity: 0, scale: 0.86 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1.6, ease: premiumEase, delay: heroTimeline.glow }}
-          />
-        </ParallaxLayer>
-      </motion.div>
-
       {/* LAYER 2 — spatial rings */}
-      <ParallaxLayer parallax={parallax} depth={3} className="pointer-events-none absolute inset-0">
+      <ParallaxLayer parallax={parallax} depth={3} className="pointer-events-none absolute inset-0 hidden lg:block">
         <motion.div
           className="absolute left-1/2 top-[64%]"
           initial={{ opacity: 0, scale: 0.92 }}
@@ -116,11 +102,11 @@ export default function Hero() {
             <MaskedHeading
               lines={['Financing your', 'way forward.']}
               delay={heroTimeline.heading}
-              className="mt-5 text-[clamp(40px,6.4vw,100px)] font-semibold leading-[1.08] tracking-[-0.055em] text-forest md:mt-6"
+              className="mt-5 text-balance text-[clamp(40px,11vw,56px)] max-lg:[@media(max-height:500px)]:mt-3 max-lg:[@media(max-height:500px)]:text-[40px] lg:text-[clamp(64px,6.4vw,100px)] font-semibold leading-[1.08] tracking-[-0.055em] text-forest md:mt-6"
             />
 
             <motion.p
-              className="mt-5 max-w-[540px] text-[15px] leading-[1.55] text-muted md:mt-6 md:text-[18px]"
+              className="mt-5 max-w-[540px] text-balance max-lg:[@media(max-height:500px)]:mt-3 text-[15px] leading-[1.55] text-muted md:mt-6 md:text-[18px]"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: premiumEase, delay: heroTimeline.copy }}
@@ -130,15 +116,15 @@ export default function Hero() {
             </motion.p>
 
             <motion.div
-              className="mt-7 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row"
+              className="mt-7 flex w-full max-lg:[@media(max-height:500px)]:mt-4 items-center justify-center gap-3 max-[359px]:flex-col sm:w-auto"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: premiumEase, delay: heroTimeline.buttons }}
             >
-              <Button href="/apply" variant="green" size="lg" className="w-full sm:w-auto">
-                Get started
+              <Button href="/apply" variant="green" size="lg" className="w-full max-sm:h-12 max-sm:shrink max-sm:px-3 sm:w-auto">
+                Apply for loan
               </Button>
-              <Button href="#solutions" variant="dark" size="lg" className="w-full sm:w-auto">
+              <Button href="#solutions" variant="dark" size="lg" className="w-full max-sm:h-12 max-sm:shrink max-sm:px-3 sm:w-auto">
                 Explore Solutions
               </Button>
             </motion.div>
@@ -147,10 +133,10 @@ export default function Hero() {
       </motion.div>
 
       {/* Stage — phone + orbiting cards. Tall enough that the device continues below the first viewport. */}
-      <div className="relative z-10 mt-10 flex min-h-[560px] flex-1 md:mt-10 md:min-h-[600px] lg:mt-8 lg:min-h-[680px]">
+      <div className="relative z-10 mt-8 flex min-h-[400px] flex-1 md:mt-10 md:min-h-[520px] lg:mt-8 lg:min-h-[680px]">
         <div className="relative mx-auto w-full max-w-[1440px] flex-1 px-2 md:px-6">
           {/* LAYER 3 — left cards */}
-          <motion.div className="absolute inset-0 max-md:z-20" style={scrollStyle({ x: leftDrift, opacity: cardsOpacity })}>
+          <motion.div className="absolute inset-0 hidden lg:block" style={scrollStyle({ x: leftDrift, opacity: cardsOpacity })}>
             <FloatingCard
               className="left-[-6px] top-[210px] w-[132px] md:left-[6%] md:top-[10%] md:w-[176px] lg:left-[max(12px,calc(50%-430px))] lg:top-[12%] lg:w-[196px]"
               rotate={-5}
@@ -160,12 +146,11 @@ export default function Hero() {
               parallax={parallax}
               depth={12}
             >
-              <CardTitle>Available Credit</CardTitle>
-              <CardValue>{heroDemo.availableCredit}</CardValue>
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-mint">
-                <div className="h-full rounded-full bg-fresh" style={{ width: `${heroDemo.availableCreditUsed}%` }} />
+              <div className="flex items-center justify-between">
+                <CardTitle>Apply</CardTitle>
+                <FileText className="size-3.5 text-kredix" aria-hidden="true" />
               </div>
-              <p className="mt-1.5 text-[10.5px] text-muted">{heroDemo.availableCreditUsed}% utilised · DEMO</p>
+              <CardValue>Online</CardValue>
             </FloatingCard>
 
             <FloatingCard
@@ -180,22 +165,12 @@ export default function Hero() {
               tone="mint"
             >
               <div className="flex items-center justify-between">
-                <CardTitle>Next Payment</CardTitle>
+                <CardTitle>Repayments</CardTitle>
                 <CalendarDays className="size-3.5 text-kredix" aria-hidden="true" />
               </div>
-              <CardValue>{heroDemo.nextPayment}</CardValue>
-              <p className="mt-1 text-[11px] font-medium text-kredix">{heroDemo.nextPaymentDueLong}</p>
+              <CardValue>See your schedule</CardValue>
             </FloatingCard>
 
-            <motion.div
-              className="pointer-events-none absolute bottom-[16%] left-[max(16px,calc(50%-400px))] hidden items-center gap-2 rounded-full border border-fresh/30 bg-white/80 px-3 py-1.5 text-[11px] font-medium text-kredix backdrop-blur lg:flex"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: premiumEase, delay: 1.3 }}
-            >
-              <span className="size-1.5 rounded-full bg-fresh" />
-              Eligibility check complete
-            </motion.div>
           </motion.div>
 
           {/* LAYER 4 — phone (central visual anchor) */}
@@ -226,7 +201,7 @@ export default function Hero() {
           </motion.div>
 
           {/* LAYER 3 — right cards */}
-          <motion.div className="absolute inset-0 max-md:z-20" style={scrollStyle({ x: rightDrift, opacity: cardsOpacity })}>
+          <motion.div className="absolute inset-0 hidden lg:block" style={scrollStyle({ x: rightDrift, opacity: cardsOpacity })}>
             <FloatingCard
               className="right-[-6px] top-[-8px] w-[142px] md:right-[6%] md:top-[6%] md:w-[176px] lg:right-[max(12px,calc(50%-430px))] lg:w-[196px]"
               rotate={5}
@@ -237,12 +212,11 @@ export default function Hero() {
               parallax={parallax}
               depth={13}
             >
-              <CardTitle>Application</CardTitle>
-              <CardValue className="text-[14.5px] md:text-[16px]">{heroDemo.applicationProduct}</CardValue>
-              <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-mint px-2.5 py-1 text-[10.5px] font-semibold text-kredix">
-                <Check className="size-3" aria-hidden="true" />
-                {heroDemo.applicationStatus}
-              </span>
+              <div className="flex items-center justify-between">
+                <CardTitle>Property</CardTitle>
+                <Home className="size-3.5 text-kredix" aria-hidden="true" />
+              </div>
+              <CardValue>Mortgage finance</CardValue>
             </FloatingCard>
 
             <FloatingCard
@@ -255,13 +229,11 @@ export default function Hero() {
               parallax={parallax}
               depth={9}
             >
-              <div className="flex items-center gap-3">
-                <RingProgress value={heroDemo.repaymentProgress} size={52} stroke={6} label={`${heroDemo.repaymentProgress}%`} />
-                <div>
-                  <CardTitle>Repayment Progress</CardTitle>
-                  <p className="mt-0.5 text-[11px] font-medium text-kredix">On schedule</p>
-                </div>
+              <div className="flex items-center justify-between">
+                <CardTitle>Documents</CardTitle>
+                <FolderOpen className="size-3.5 text-kredix" aria-hidden="true" />
               </div>
+              <CardValue>Upload online</CardValue>
             </FloatingCard>
 
             <FloatingCard
@@ -276,15 +248,16 @@ export default function Hero() {
               tone="mint"
             >
               <div className="flex items-center justify-between">
-                <CardTitle>Asset Finance</CardTitle>
+                <CardTitle>Vehicles and equipment</CardTitle>
                 <Car className="size-3.5 text-kredix" aria-hidden="true" />
               </div>
-              <CardValue className="text-[15px]">{heroDemo.assetProduct}</CardValue>
-              <p className="mt-1 text-[11px] text-muted">{heroDemo.assetTerm}</p>
+              <CardValue className="text-[15px]">Asset Finance</CardValue>
             </FloatingCard>
           </motion.div>
         </div>
       </div>
+      {/* Small screens: fade the cropped phone into the page */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-28 bg-gradient-to-t from-white to-transparent lg:hidden" aria-hidden="true" />
     </section>
   )
 }

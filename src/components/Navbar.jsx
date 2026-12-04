@@ -63,12 +63,12 @@ export default function Navbar() {
       <div
         className={`transition-[background-color,border-color,backdrop-filter] duration-500 ${
           solid
-            ? 'border-b border-fresh/20 bg-[rgba(250,250,246,0.82)] backdrop-blur-[18px]'
+            ? 'border-b border-line bg-white/85 backdrop-blur-[18px]'
             : 'border-b border-transparent bg-cream/40 backdrop-blur-[2px]'
         }`}
       >
         <Container>
-          <nav className="flex h-[76px] items-center justify-between gap-6" aria-label="Primary">
+          <nav className="flex h-16 md:h-[76px] items-center justify-between gap-6" aria-label="Primary">
             <Logo />
 
             <ul className="hidden items-center gap-8 nav:flex">
@@ -87,16 +87,16 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 to={accountHref}
-                className="hidden text-[13.5px] font-medium text-forest/65 transition-colors hover:text-forest sm:inline"
+                className="hidden px-2 py-3 text-[13.5px] font-medium text-forest/65 transition-colors hover:text-forest sm:inline"
               >
                 {accountLabel}
               </Link>
-              <Button href="/apply" variant="green" size="sm" className="hidden sm:inline-flex">
-                Get started
+              <Button href="/apply" variant="green" size="sm" className="max-sm:hidden">
+                Apply for loan
               </Button>
               <button
                 type="button"
-                className="inline-flex size-10 items-center justify-center rounded-full border border-line bg-white/80 text-forest nav:hidden"
+                className="inline-flex size-11 items-center justify-center rounded-full border border-line bg-white/80 text-forest nav:hidden"
                 aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={open}
                 aria-controls="mobile-nav"
@@ -113,13 +113,13 @@ export default function Navbar() {
         {open && (
           <motion.div
             id="mobile-nav"
-            className="absolute inset-x-0 top-full h-[calc(100vh-76px)] overflow-y-auto border-t border-line bg-cream nav:hidden"
+            className="absolute inset-x-0 top-full h-[calc(100dvh-64px)] md:h-[calc(100dvh-76px)] overflow-y-auto border-t border-line bg-cream nav:hidden"
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.3, ease: premiumEase }}
           >
-            <Container className="flex h-full flex-col py-8">
+            <Container className="flex min-h-full flex-col py-6 md:py-8">
               <ul className="space-y-1">
                 {navLinks.map((link, i) => (
                   <motion.li
@@ -143,7 +143,7 @@ export default function Navbar() {
                   {accountLabel}
                 </Button>
                 <Button href="/apply" variant="green" size="lg" full onClick={() => setOpen(false)}>
-                  Get started
+                  Apply for loan
                 </Button>
               </div>
             </Container>

@@ -6,7 +6,7 @@ import { dictionaries, translate } from '../i18n/application'
 import { defaultApplication, createLiability } from '../types/loanApplication'
 import { STEPS } from '../utils/applicationConfig'
 import { clearDraft, loadDraft, saveDraft } from '../utils/applicationDraft'
-import { applyIntentToDefaults, clearApplyIntent, loadApplyIntent } from '../utils/applyIntent'
+import { applyIntentToDefaults, clearApplyIntent, loadApplyIntent, productFromSearch } from '../utils/applyIntent'
 import { loadPriorApplication, prefillPersonalDetails } from '../utils/applicationPrefill'
 import {
   applyZodErrors,
@@ -96,8 +96,8 @@ function readApplyLang() {
 function buildInitialValues(userId, user, priorApplication = null) {
   const pointer = userId ? loadDraft(userId) : null
   const intent = loadApplyIntent()
-  let values = defaultApplication
-  values = applyIntentToDefaults(values, intent)
+  const product = productFromSearch(window.location.search)
+  let values = applyIntentToDefaults(defaultApplication, product ? { ...intent, productType: product } : intent)
   values = prefillPersonalDetails(values, { user, priorApplication })
   const step = pointer ? Math.min(Number(pointer.step) || 0, STEPS.length - 1) : 0
   return { values, step, lang: pointer?.lang || readApplyLang(), hasPointer: Boolean(pointer) }

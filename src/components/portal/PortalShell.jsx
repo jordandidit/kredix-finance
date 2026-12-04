@@ -95,7 +95,7 @@ function staffNavClass({ isActive }) {
 
 function borrowerNavClass({ isActive }) {
   return [
-    'relative inline-flex items-center gap-2 px-3 py-2 text-[13.5px] font-medium transition-colors',
+    'relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 max-md:min-h-11 text-[13.5px] font-medium transition-colors',
     isActive ? 'text-[#073D2D]' : 'text-[#5C6B64] hover:text-[#073D2D]',
     isActive ? 'after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-[#073D2D]' : '',
   ].join(' ')
@@ -151,7 +151,7 @@ export default function PortalShell({ staff = false, children }) {
             {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
           </button>
           <div className="flex items-center gap-2">
-            <Mark className="size-7" />
+            <Mark className="size-8" />
             <span className="text-[14px] font-semibold tracking-[-0.03em] text-[#073D2D]">Operations</span>
           </div>
           <div className="flex items-center gap-2">
@@ -245,7 +245,7 @@ export default function PortalShell({ staff = false, children }) {
         <div className="mx-auto flex h-[64px] max-w-[1200px] items-center justify-between gap-4 px-5 md:px-8">
           <div className="flex min-w-0 items-center gap-6">
             <NavLink to="/loans" className="inline-flex items-center gap-2.5">
-              <Mark className="size-[34px]" />
+              <Mark className="size-10" />
               <span className="whitespace-nowrap text-[17px] font-semibold tracking-[-0.045em] text-[#073D2D]">
                 {BRAND_NAME}
               </span>
@@ -292,7 +292,7 @@ export default function PortalShell({ staff = false, children }) {
             </button>
           </div>
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-t border-[#EEF2F0] px-5 py-1.5 md:hidden" aria-label="Mobile">
+        <nav className="flex gap-1 overflow-x-auto border-t border-[#EEF2F0] px-2 py-1 md:hidden" aria-label="Mobile">
           {links.map((link) => (
             <NavLink key={link.to} to={link.to} className={borrowerNavClass} end={link.to === '/loans'}>
               {link.label}
@@ -339,7 +339,7 @@ function StaffSidebar({
     >
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-[#E4E9E6] px-4">
         <NavLink to="/staff/dashboard" className="flex min-w-0 items-center gap-2.5" onClick={onNavigate}>
-          <Mark className="size-8 shrink-0" />
+          <Mark className="size-9 shrink-0" />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold tracking-[-0.03em] text-[#073D2D]">{BRAND_NAME}</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#0F6B4F]">Operations</p>

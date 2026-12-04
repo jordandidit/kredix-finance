@@ -4,7 +4,7 @@ export default function SectionLabel({ children, className = '', light = false, 
   const shell = pill
     ? light
       ? 'rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5'
-      : 'rounded-full border border-fresh/30 bg-mint/70 px-3.5 py-1.5'
+      : 'rounded-full border border-line bg-white px-3.5 py-1.5'
     : ''
 
   return (

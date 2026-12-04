@@ -25,15 +25,14 @@ export const faqs = [
   },
   {
     id: 'business',
-    question: 'Can businesses apply?',
+    question: 'Can business owners apply?',
     answer:
-      'Placeholder — this answer will be confirmed by Kredix finance. Business eligibility and requirements will be published once verified.',
-    placeholder: true,
+      'Yes. Business owners and self-employed people can apply. Depending on the product, you may need business papers such as a registration certificate, tax (TIN) certificate and financial records.',
   },
   {
     id: 'repayments',
     question: 'How do repayments work?',
     answer:
-      'Repayment structures depend on the specific financing agreement. The applicable schedule and terms should be clearly provided before completion.',
+      'Repayment structures depend on the specific financing agreement. You can read the schedule and terms in your offer before you accept it.',
   },
 ]

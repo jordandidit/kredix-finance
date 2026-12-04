@@ -28,7 +28,7 @@ export default function SectionHeading({
         </SectionLabel>
       )}
       <Tag
-        className={`mt-6 text-[36px] font-semibold leading-[1.02] tracking-[-0.045em] md:text-[48px] lg:text-[60px] ${
+        className={`mt-4 text-balance text-[clamp(29px,9vw,34px)] md:mt-6 font-semibold leading-[1.08] lg:leading-[1.02] tracking-[-0.045em] md:text-[48px] lg:text-[60px] ${
           light ? 'text-[#F1FBF4]' : 'text-forest'
         }`}
       >
@@ -36,7 +36,7 @@ export default function SectionHeading({
       </Tag>
       {description && (
         <p
-          className={`mt-6 text-[16px] leading-[1.6] md:text-[18px] ${
+          className={`mt-4 text-pretty text-[16px] leading-[1.6] md:mt-6 md:text-[18px] ${
             light ? 'text-white/70' : 'text-muted'
           } ${centered ? 'mx-auto max-w-[620px]' : 'max-w-[560px]'}`}
         >

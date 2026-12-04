@@ -124,10 +124,10 @@ export default function ClaimPreApplication() {
   if (!token) {
     return (
       <AuthLayout title="Invalid link" description="This claim link is missing a token.">
-        <Alert>Ask Kredix to resend your application email, or start again from Get started.</Alert>
+        <Alert>Ask Kredix to resend your application email, or start again from Apply for loan.</Alert>
         <div className="mt-6">
           <Link to="/apply" className="font-semibold text-[#073D2D]">
-            Get started
+            Apply for loan
           </Link>
         </div>
       </AuthLayout>
@@ -140,8 +140,8 @@ export default function ClaimPreApplication() {
         title={mode === 'create' ? 'Create your account' : 'Sign in to continue'}
         description={
           mode === 'create'
-            ? 'This link is from your Get started email. Create your Kredix account here, verify the code we send, and we will attach your financing request.'
-            : 'Use the email or phone from your Get started request, then we will link the application.'
+            ? 'This link is from your loan application email. Create your Kredix account here, verify the code we send, and we will attach your financing request.'
+            : 'Use the email or phone from your loan application, then we will link the application.'
         }
         footer={
           mode === 'create' ? (
@@ -197,9 +197,9 @@ export default function ClaimPreApplication() {
             </div>
             <div>
               <p className="mb-1.5 text-[14px] font-medium text-[#111814]">Phone number</p>
-              <div className="flex items-stretch gap-2">
+              <div className="grid gap-2 min-[420px]:grid-cols-[9.75rem_minmax(0,1fr)]">
                 <select
-                  className="h-12 w-[9.75rem] max-w-[9.75rem] shrink-0 grow-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
+                  className="h-12 w-full min-w-0 rounded-[12px] border border-[#DDE4DF] bg-white px-2.5 text-[14px] text-[#111814] focus:border-[#0F6B4F] focus:outline-none focus:shadow-[0_0_0_3px_rgba(15,107,79,0.08)]"
                   value={form.countryCode}
                   onChange={set('countryCode')}
                   aria-label="Country code"

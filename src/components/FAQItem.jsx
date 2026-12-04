@@ -15,7 +15,7 @@ export default function FAQItem({ item, open, onToggle }) {
           aria-expanded={open}
           aria-controls={panelId}
           onClick={onToggle}
-          className="flex w-full items-center justify-between gap-6 py-6 text-left"
+          className="flex w-full items-center justify-between gap-6 py-5 text-left md:py-6"
         >
           <span className="text-[17px] font-medium tracking-[-0.02em] md:text-[19px]">
             {item.question}

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import Container from '../components/Container'
 import SectionHeading from '../components/SectionHeading'
-import { steps } from '../data/services'
+import { documentsToPrepare, steps } from '../data/services'
 import { premiumEase, viewport } from '../lib/motion'
 
 const LINE_DURATION = 1.4
@@ -9,15 +9,7 @@ const STEP_DELAY = 0.25
 
 export default function HowItWorks() {
   return (
-    <section id="how-it-works" className="relative scroll-mt-24 overflow-hidden bg-cream py-24 md:py-32 lg:py-40">
-      {/* Glow transition from the dark section above */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
-        style={{
-          background: 'radial-gradient(ellipse 70% 60% at 50% 0%, rgba(140,245,168,0.28), transparent 70%)',
-        }}
-        aria-hidden="true"
-      />
+    <section id="how-it-works" className="relative scroll-mt-24 overflow-hidden bg-cream py-9 md:py-14 lg:py-32">
 
       <Container className="relative">
         <SectionHeading
@@ -31,7 +23,7 @@ export default function HowItWorks() {
         />
 
         <motion.div
-          className="relative mt-14 lg:mt-20"
+          className="relative mt-10 lg:mt-20"
           variants={{
             hidden: {},
             show: { transition: { staggerChildren: 0.18, delayChildren: 0.15 } },
@@ -41,7 +33,7 @@ export default function HowItWorks() {
           viewport={viewport}
         >
           {/* Animated connecting line */}
-          <div className="pointer-events-none absolute left-0 right-0 top-[104px] hidden h-px bg-line md:block" aria-hidden="true">
+          <div className="pointer-events-none absolute left-0 right-0 top-[104px] hidden h-px bg-line lg:block" aria-hidden="true">
             <motion.div
               className="h-full origin-left bg-gradient-to-r from-kredix via-fresh to-bright"
               variants={{ hidden: { scaleX: 0 }, show: { scaleX: 1 } }}
@@ -49,22 +41,22 @@ export default function HowItWorks() {
             />
           </div>
 
-          <ol className="grid gap-10 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          <ol className="grid gap-7 md:grid-cols-2 md:gap-x-10 md:gap-y-9 lg:gap-8 lg:grid-cols-4">
             {steps.map((step, i) => (
               <motion.li
                 key={step.number}
-                className="relative md:pr-6"
+                className="relative grid grid-cols-[52px_1fr] grid-rows-[auto_1fr] lg:block lg:pr-6"
                 variants={{
                   hidden: { opacity: 0, y: 30 },
                   show: { opacity: 1, y: 0 },
                 }}
                 transition={{ duration: 0.8, ease: premiumEase }}
               >
-                <div className="flex items-center gap-5 md:block">
-                  <span className="block text-[56px] font-semibold leading-none tracking-[-0.05em] text-kredix/25 md:h-[92px] md:text-[80px]">
+                <div className="row-span-2 lg:block">
+                  <span className="block text-[30px] font-semibold leading-none tracking-[-0.05em] text-kredix/45 lg:h-[92px] lg:text-[80px] lg:text-kredix/25">
                     {step.number}
                   </span>
-                  <span className="relative hidden h-6 items-center md:flex" aria-hidden="true">
+                  <span className="relative hidden h-6 items-center lg:flex" aria-hidden="true">
                     <motion.span
                       className="size-3 rounded-full bg-forest ring-4 ring-cream"
                       variants={{
@@ -80,14 +72,28 @@ export default function HowItWorks() {
                     />
                   </span>
                 </div>
-                <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.03em] text-forest md:mt-6 md:text-[22px]">
+                <h3 className="text-[19px] font-semibold tracking-[-0.03em] text-forest lg:mt-6 lg:text-[22px]">
                   {step.title}
                 </h3>
-                <p className="mt-2 max-w-[280px] text-[15px] leading-[1.6] text-muted">{step.description}</p>
+                <p className="col-start-2 mt-1.5 max-w-[420px] lg:mt-2 lg:max-w-[280px] text-[15px] leading-[1.6] text-muted">{step.description}</p>
               </motion.li>
             ))}
           </ol>
         </motion.div>
+
+        <div className="mt-10 rounded-[20px] border border-line bg-white p-5 md:p-8 lg:mt-16">
+          <h3 className="text-[20px] font-semibold tracking-[-0.03em] text-forest">Documents to prepare</h3>
+          <ul className="mt-2 divide-y divide-line sm:mt-4 sm:flex sm:flex-wrap sm:gap-2 sm:divide-y-0">
+            {documentsToPrepare.map((label) => (
+              <li key={label} className="py-2.5 text-[15px] text-ink sm:rounded-full sm:border sm:border-line sm:px-4 sm:py-2 sm:text-[14px]">
+                {label}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-[14px] text-muted">
+            Some products need more, such as a supplier quotation or business papers.
+          </p>
+        </div>
       </Container>
     </section>
   )
