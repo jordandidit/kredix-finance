@@ -16,7 +16,7 @@ import {
 } from '../../services/preApplicationService'
 import { nameFromObject } from '../../utils/borrower'
 import {
-  DOCUMENT_LABELS,
+  UPLOADABLE_DOCUMENT_LABELS,
   DEFAULT_REQUIRED_DOCUMENT_TYPES,
   buildDocumentChecklist,
   documentHint,
@@ -502,7 +502,7 @@ export default function StaffPreApplications() {
                             onChange={(e) => setDocType(e.target.value)}
                             required
                           >
-                            {Object.entries(DOCUMENT_LABELS).map(([value, label]) => (
+                            {Object.entries(UPLOADABLE_DOCUMENT_LABELS).map(([value, label]) => (
                               <option key={value} value={value}>
                                 {label}
                               </option>

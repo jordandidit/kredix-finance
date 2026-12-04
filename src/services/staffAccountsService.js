@@ -6,7 +6,7 @@ export const STAFF_ROLE_OPTIONS = [
   { value: 'LOAN_OFFICER', label: 'Loan officer', who: 'Reviews applications, verifies documents, appraises security, recommends' },
   { value: 'MANAGING_DIRECTOR', label: 'Managing director', who: 'Refers to committee, confirms guarantees, disburses' },
   { value: 'CREDIT_COMMITTEE', label: 'Credit committee', who: 'Records committee evidence, approves or rejects' },
-  { value: 'ACCOUNTANT', label: 'Accountant', who: 'Records bank repayments, views loan financials' },
+  { value: 'ACCOUNTANT', label: 'Accountant', who: 'Records bank repayments with a payment proof, views all loans and their financials' },
   { value: 'SUPPORT_AGENT', label: 'Support agent', who: 'Tier 1 support' },
   { value: 'PLATFORM_ADMIN', label: 'Platform admin', who: 'Platform / marketplace admin' },
   { value: 'TRUST_ADMIN', label: 'Trust admin', who: 'Users, roles, staff accounts, disputes, freezes, audit' },

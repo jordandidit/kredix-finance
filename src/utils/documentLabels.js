@@ -2,7 +2,7 @@
  * Human-readable document labels and short helper copy for staff/borrower UI.
  * Prefer these over raw API enum / camelCase field names.
  */
-import { DOCUMENT_TYPE_LABELS } from '../constants/lending.js'
+import { DOCUMENT_TYPE_LABELS, isStaffOnlyDocumentType } from '../constants/lending.js'
 
 /** Extra friendly labels (override or extend DOCUMENT_TYPE_LABELS). */
 export const DOCUMENT_LABELS = {
@@ -26,8 +26,14 @@ export const DOCUMENT_LABELS = {
   BUSINESS_BANK_STATEMENT: 'Business bank statements',
   BUSINESS_LICENSE: 'Business license',
   DIRECTOR_ID: "Director's national ID",
+  PAYMENT_PROOF: 'Payment proof',
   OTHER: 'Other supporting document',
 }
+
+/** DOCUMENT_LABELS without staff-only types: use for upload pickers. */
+export const UPLOADABLE_DOCUMENT_LABELS = Object.fromEntries(
+  Object.entries(DOCUMENT_LABELS).filter(([type]) => !isStaffOnlyDocumentType(type)),
+)
 
 export const DOCUMENT_HINTS = {
   NATIONAL_ID_OR_PASSPORT: 'Clear photo or scan of both sides if it is a national ID.',
@@ -49,6 +55,7 @@ export const DOCUMENT_HINTS = {
   BUSINESS_BANK_STATEMENT: 'Business account statements.',
   BUSINESS_LICENSE: 'Valid trading or operating license.',
   DIRECTOR_ID: 'IDs for company directors or owners.',
+  PAYMENT_PROOF: 'Bank slip or mobile money receipt for a repayment.',
   OTHER: 'Any other document requested by Kredix.',
 }
 

@@ -5,9 +5,10 @@ import {
   DOCUMENT_RECEIVED_VIA,
   DOCUMENT_RECEIVED_VIA_LABELS,
   LOAN_DOCUMENT_ORIGIN_LABELS,
+  isStaffOnlyDocumentType,
 } from '../../../constants/lending'
 import {
-  DOCUMENT_LABELS,
+  UPLOADABLE_DOCUMENT_LABELS,
   buildDocumentChecklist,
   documentHint,
   documentLabel,
@@ -42,8 +43,10 @@ function DocumentActions({ doc, canPatch, busy, viewingId, onView, onVerify, onR
   const status = doc.status
   const isBusy = Boolean(busy)
   const isViewing = viewingId === doc.id
-  const canVerify = canPatch && status !== 'VERIFIED'
-  const canReject = canPatch && status !== 'REJECTED'
+  // Payment proofs come from the staff member who recorded the repayment and are not reviewed.
+  const reviewable = canPatch && !isStaffOnlyDocumentType(doc.documentType)
+  const canVerify = reviewable && status !== 'VERIFIED'
+  const canReject = reviewable && status !== 'REJECTED'
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +59,7 @@ function DocumentActions({ doc, canPatch, busy, viewingId, onView, onVerify, onR
       >
         {isViewing ? 'Opening…' : 'View'}
       </button>
-      {canPatch ? (
+      {reviewable ? (
         <>
           <button
             type="button"
@@ -96,22 +99,27 @@ export default function DocumentsSection({
   scoringHref = null,
 }) {
   const summary = loan.documentSummary || {}
+  // Application evidence only: payment proofs are listed but stay out of the checklist and review.
+  const reviewableDocuments = useMemo(
+    () => documents.filter((doc) => !isStaffOnlyDocumentType(doc.documentType)),
+    [documents],
+  )
   const missing = Array.isArray(summary.missing) ? summary.missing : []
   const requiredTypes = missing.length
     ? [
         ...new Set([
           ...missing,
-          ...documents.map((d) => d.documentType).filter(Boolean),
+          ...reviewableDocuments.map((d) => d.documentType).filter(Boolean),
         ]),
       ]
     : summary.requiredTypes || undefined
   const checklist = useMemo(
-    () => buildDocumentChecklist(requiredTypes, documents),
-    [requiredTypes, documents],
+    () => buildDocumentChecklist(requiredTypes, reviewableDocuments),
+    [requiredTypes, reviewableDocuments],
   )
   const unverified = useMemo(
-    () => documents.filter((doc) => String(doc.status || '').toUpperCase() !== 'VERIFIED'),
-    [documents],
+    () => reviewableDocuments.filter((doc) => String(doc.status || '').toUpperCase() !== 'VERIFIED'),
+    [reviewableDocuments],
   )
   const allRequiredOk = checklist.every((row) => row.status === 'verified' || row.status === 'uploaded')
   const allVerified =
@@ -385,7 +393,7 @@ export default function DocumentsSection({
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <Field label="Document type" hint={documentHint(docType)} required>
               <select className={inputClass} value={docType} onChange={(event) => setDocType(event.target.value)}>
-                {Object.entries(DOCUMENT_LABELS).map(([value, label]) => (
+                {Object.entries(UPLOADABLE_DOCUMENT_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
+import { DOCUMENT_TYPE_LABELS, UPLOADABLE_DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { formatDateTime } from '../../../utils/money'
 import {
   Alert,
@@ -313,7 +313,7 @@ export default function InformationRequestsPanel({
                   onChange={(event) => setDocumentType(event.target.value)}
                   required
                 >
-                  {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
+                  {Object.entries(UPLOADABLE_DOCUMENT_TYPE_LABELS).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>

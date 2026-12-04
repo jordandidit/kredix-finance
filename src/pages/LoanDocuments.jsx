@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
-import { DOCUMENT_TYPE_LABELS } from '../constants/lending'
+import { DOCUMENT_TYPE_LABELS, UPLOADABLE_DOCUMENT_TYPE_LABELS } from '../constants/lending'
 import {
   getLoanAssessment,
   getMyLoan,
@@ -28,7 +28,7 @@ const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif']
 const ACCEPT =
   '.pdf,.jpg,.jpeg,.png,.gif,application/pdf,image/jpeg,image/png,image/gif'
 
-const DOC_TYPE_KEYS = Object.keys(DOCUMENT_TYPE_LABELS)
+const DOC_TYPE_KEYS = Object.keys(UPLOADABLE_DOCUMENT_TYPE_LABELS)
 
 /** Pull document type enums from assessment reason strings like "Missing required document: PROOF_OF_INCOME". */
 function typesFromAssessmentReasons(reasons) {

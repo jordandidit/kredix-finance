@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
-import { REPAYABLE_STATUSES, REPAYMENT_STATUS_LABELS } from '../constants/lending'
+import { REPAYABLE_STATUSES } from '../constants/lending'
+import AmortizationSchedule from '../components/portal/AmortizationSchedule'
 import { getMyLoan, getLoanSchedule, getRepaymentHistory } from '../services/lendingService'
 import { formatDate, formatDateTime, formatMoney } from '../utils/money'
 import EarlyPayoffCard from '../components/portal/EarlyPayoffCard'
@@ -109,40 +110,7 @@ export default function LoanRepayments() {
         <EarlyPayoffCard key={loanId} loanId={loanId} currency={currency} />
       ) : null}
 
-      <Card className="mb-4 overflow-x-auto">
-        <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Installments</h2>
-        <table className="mt-4 w-full min-w-[840px] text-left text-[13.5px]">
-          <thead className="text-[#68736C]">
-            <tr>
-              <th className="pb-2 font-medium">#</th>
-              <th className="pb-2 font-medium">Due</th>
-              <th className="pb-2 font-medium">Principal</th>
-              <th className="pb-2 font-medium">Interest</th>
-              <th className="pb-2 font-medium">Total</th>
-              <th className="pb-2 font-medium">Paid</th>
-              <th className="pb-2 font-medium">Remaining</th>
-              <th className="pb-2 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {schedule.map((row) => (
-              <tr key={row.id || row.sequence} className="border-t border-[#E4E9E6]">
-                <td className="py-3 tabular-nums">{row.sequence}</td>
-                <td className="tabular-nums">{formatDate(row.dueDate)}</td>
-                <td className="tabular-nums">{formatMoney(row.principalDue, currency)}</td>
-                <td className="tabular-nums">{formatMoney(row.interestDue, currency)}</td>
-                <td className="tabular-nums">{formatMoney(row.amountDue, currency)}</td>
-                <td className="tabular-nums">{formatMoney(row.amountPaid, currency)}</td>
-                <td className="tabular-nums">{formatMoney(row.remainingAmount, currency)}</td>
-                <td>{REPAYMENT_STATUS_LABELS[row.status] || row.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {schedule.length === 0 ? (
-          <p className="mt-3 text-[14.5px] text-[#68736C]">No schedule yet.</p>
-        ) : null}
-      </Card>
+      <AmortizationSchedule loan={loan} schedule={schedule} title="Installments" className="mb-4" />
 
       <Card>
         <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Payment history</h2>

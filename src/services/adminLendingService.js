@@ -99,10 +99,22 @@ export function getAdminRepaymentHistory(loanId) {
 /**
  * Staff records a bank repayment received outside Kredix.
  * POST /api/lending/admin/loans/{loanId}/repay
+ * Requires `proofDocumentId` from uploadRepaymentProof (one proof per repayment).
  * Permission: RECORD_BANK_REPAYMENT / TRUST_ADMIN / ADMIN
  */
 export function recordLoanRepayment(loanId, payload) {
   return api.post(`/api/lending/admin/loans/${loanId}/repay`, payload)
+}
+
+/**
+ * Upload the receipt for a bank / mobile money repayment (PAYMENT_PROOF).
+ * POST /api/lending/admin/loans/{loanId}/repayment-proofs — RECORD_BANK_REPAYMENT.
+ * Send the returned `id` as `proofDocumentId` to recordLoanRepayment.
+ */
+export function uploadRepaymentProof(loanId, file) {
+  const form = new FormData()
+  form.append('file', file)
+  return api.post(`/api/lending/admin/loans/${loanId}/repayment-proofs`, form)
 }
 
 export function getAdminSettlementQuote(loanId) {
