@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { REPAYMENT_STATUS_LABELS } from '../../../constants/lending'
+import AmortizationSchedule from '../../portal/AmortizationSchedule'
 import { uploadRepaymentProof } from '../../../services/adminLendingService'
 import { userMessageFromError } from '../../../api/errors'
 import { formatDate, formatDateTime, formatMoney } from '../../../utils/money'
@@ -322,40 +322,7 @@ export default function StaffRepaymentPanel({
         </Card>
       ) : null}
 
-      <Card className="overflow-x-auto">
-        <h2 className="text-[16px] font-semibold">Schedule</h2>
-        <table className="mt-4 w-full min-w-[840px] text-left text-[13.5px]">
-          <thead className="text-[#68736C]">
-            <tr>
-              <th className="pb-2 font-medium">#</th>
-              <th className="pb-2 font-medium">Due</th>
-              <th className="pb-2 font-medium">Principal</th>
-              <th className="pb-2 font-medium">Interest</th>
-              <th className="pb-2 font-medium">Total</th>
-              <th className="pb-2 font-medium">Paid</th>
-              <th className="pb-2 font-medium">Remaining</th>
-              <th className="pb-2 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {schedule.map((row) => (
-              <tr key={row.id || row.sequence} className="border-t border-[#E4E9E6]">
-                <td className="py-3">{row.sequence}</td>
-                <td>{formatDate(row.dueDate)}</td>
-                <td>{formatMoney(row.principalDue, currency)}</td>
-                <td>{formatMoney(row.interestDue, currency)}</td>
-                <td>{formatMoney(row.amountDue, currency)}</td>
-                <td>{formatMoney(row.amountPaid, currency)}</td>
-                <td>{formatMoney(row.remainingAmount, currency)}</td>
-                <td>{REPAYMENT_STATUS_LABELS[row.status] || row.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {schedule.length === 0 ? (
-          <p className="mt-3 text-[14.5px] text-[#68736C]">No schedule yet.</p>
-        ) : null}
-      </Card>
+      <AmortizationSchedule loan={loan} schedule={schedule} />
 
       <Card>
         <h2 className="text-[16px] font-semibold">Payment history</h2>
