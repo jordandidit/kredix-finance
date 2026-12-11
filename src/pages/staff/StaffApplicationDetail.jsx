@@ -403,12 +403,14 @@ export default function StaffApplicationDetail() {
   useEffect(() => {
     if (!loan || loan.status !== 'PENDING') return
     const terms = referredTermsFrom(committeeReferral, latestCreditReview(reviews))
+    // A referred term of 0 (e.g. a 0% rate) is a real value: keep it rather than treating it as empty.
+    const pick = (value, fallback) => (value === '' || value == null ? fallback : value)
     setApprove((current) => ({
       ...current,
-      approvedAmount: terms.approvedAmount || current.approvedAmount,
-      interestRate: terms.interestRate || current.interestRate,
-      tenureMonths: terms.tenureMonths || current.tenureMonths,
-      repaymentFrequency: terms.repaymentFrequency || current.repaymentFrequency,
+      approvedAmount: pick(terms.approvedAmount, current.approvedAmount),
+      interestRate: pick(terms.interestRate, current.interestRate),
+      tenureMonths: pick(terms.tenureMonths, current.tenureMonths),
+      repaymentFrequency: pick(terms.repaymentFrequency, current.repaymentFrequency),
     }))
   }, [committeeReferral, reviews, loan?.id, loan?.status])
 
