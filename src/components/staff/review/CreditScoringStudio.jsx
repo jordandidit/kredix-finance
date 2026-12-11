@@ -394,7 +394,12 @@ export default function CreditScoringStudio({
               ? (option) =>
                   navigate(`/staff/applications/${loanId}`, {
                     state: {
-                      recommendOption: { loanId, amount: option.amount, tenureMonths: option.tenureMonths },
+                      recommendOption: {
+                        loanId,
+                        amount: option.amount,
+                        tenureMonths: option.tenureMonths,
+                        monthlyRatePercent: option.monthlyRatePercent,
+                      },
                     },
                   })
               : null

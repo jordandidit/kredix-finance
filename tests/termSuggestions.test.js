@@ -23,6 +23,24 @@ describe('term suggestions', () => {
     })
   })
 
+  it('keeps an officer-entered rate even when the option carries the pilot rate', () => {
+    const next = applyOptionToRecommendation(form, { amount: 3862000, tenureMonths: 10, monthlyRatePercent: 4.5 })
+    assert.equal(next.recommendedInterestRate, '3')
+  })
+
+  it('fills an empty rate with the pilot rate the option was scored at', () => {
+    const empty = { ...form, recommendedInterestRate: '' }
+    const next = applyOptionToRecommendation(empty, { amount: 3862000, tenureMonths: 12, monthlyRatePercent: 4.5 })
+    assert.equal(next.recommendedInterestRate, '4.5')
+    assert.equal(next.recommendedAmount, '3862000')
+    assert.equal(next.recommendedTenureMonths, '12')
+  })
+
+  it('leaves the rate empty when no pilot rate is known', () => {
+    const empty = { ...form, recommendedInterestRate: '' }
+    assert.equal(applyOptionToRecommendation(empty, { amount: 1, tenureMonths: 1 }).recommendedInterestRate, '')
+  })
+
   it('only allows recommending on a pending loan without a current recommendation', () => {
     assert.equal(canStillRecommend({ status: 'PENDING' }), true)
     assert.equal(canStillRecommend({ status: 'PENDING', currentRecommendation: 'RECOMMEND_DECLINE' }), false)

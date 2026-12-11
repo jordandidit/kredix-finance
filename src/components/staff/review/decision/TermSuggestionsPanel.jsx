@@ -253,7 +253,12 @@ export default function TermSuggestionsPanel({
               option={option}
               highlight
               busy={busy}
-              onRecommend={onRecommendOption}
+              onRecommend={
+                onRecommendOption
+                  ? (picked) =>
+                      onRecommendOption({ ...picked, monthlyRatePercent: data.monthlyRatePercent })
+                  : null
+              }
             />
           ))}
         </div>
