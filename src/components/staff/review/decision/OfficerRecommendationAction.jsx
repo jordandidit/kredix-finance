@@ -83,6 +83,14 @@ export default function OfficerRecommendationAction({
   }
 
   const blocked = !scoringCompleted || scoringStale
+  // The submit sends Number(value), so a blank field would silently become 0. Require every term.
+  const isBlank = (value) => String(value ?? '').trim() === ''
+  const termsMissing =
+    recommend.recommendation === 'RECOMMEND_APPROVAL' &&
+    (isBlank(recommend.recommendedAmount) ||
+      isBlank(recommend.recommendedInterestRate) ||
+      isBlank(recommend.recommendedTenureMonths) ||
+      isBlank(recommend.recommendedRepaymentFrequency))
 
   return (
     <div className="space-y-4">
@@ -220,7 +228,12 @@ export default function OfficerRecommendationAction({
           </>
         ) : null}
       </div>
-      <PrimaryButton className="mt-4" disabled={Boolean(busy) || blocked} onClick={onSubmit}>
+      {termsMissing && !blocked ? (
+        <p className="mt-3 text-[13px] text-[#68736C]">
+          Fill in amount, interest rate, tenure and frequency to recommend approval.
+        </p>
+      ) : null}
+      <PrimaryButton className="mt-4" disabled={Boolean(busy) || blocked || termsMissing} onClick={onSubmit}>
         {busy === 'recommend' ? 'Saving…' : 'Submit recommendation'}
       </PrimaryButton>
       <ActionFeedback action="recommend" />
