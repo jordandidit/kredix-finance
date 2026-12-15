@@ -113,6 +113,7 @@ function Offer({ loanId }) {
         )
         try {
           await load()
+          setStaleOffer(false)
         } catch {
           /* keep prior offer until reload succeeds */
         }
@@ -136,9 +137,10 @@ function Offer({ loanId }) {
   })
   const terms = agreementText(agreement, offer, loan)
   const revision = reviewKey(loanId, agreementVersion, termsHash)
-  const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(revision && (opened === revision || reviewedInTab(revision))) })
+  const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(terms && revision && (opened === revision || reviewedInTab(revision))) })
   const canAccept = gate.canAccept &&
     offered &&
+    Boolean(terms) &&
     canAcceptLoan(user) &&
     agreementVersion != null &&
     Boolean(termsHash) &&
@@ -329,7 +331,7 @@ function Offer({ loanId }) {
             <summary className="cursor-pointer font-semibold underline">View agreement</summary>
             <p className="mt-3 whitespace-pre-wrap break-words">{terms}</p>
           </details>
-        ) : offered && <p className="mt-4">Agreement text unavailable. Contact Kredix for a copy.</p>}
+        ) : offered && <p className="mt-4">Agreement terms unavailable. Contact Kredix for a copy.</p>}
 
         {offered ? (
           <div className="mt-6 space-y-3">

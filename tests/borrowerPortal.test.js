@@ -118,3 +118,19 @@ test('old profile flag cannot override pending verification or a conflicting acc
   assert.equal(resolveKycView({ user, profile: { dateOfBirth: '1991-01-01' },
     details: { verifiedDateOfBirth: '1991-01-01' } }).state, 'mismatch')
 })
+
+test('borrower can review structured agreement terms from the agreement endpoint', () => {
+  const terms = {
+    loan: { approvedPrincipal: 2000000, monthlyInterestRate: 2.5, currency: 'RWF' },
+    fees: [{ amount: 0 }, { amount: 500 }],
+    repayment: { earlyPaymentPenalty: false },
+    governingLaw: 'Republic of Rwanda',
+  }
+  const text = agreementText({ terms }, { termsText: 'Offer summary' })
+  assert.match(text, /Approved Principal: 2000000/)
+  assert.match(text, /Monthly Interest Rate: 2.5/)
+  assert.match(text, /Item 1\s+Amount: 0\s+Item 2\s+Amount: 500/)
+  assert.match(text, /Early Payment Penalty: false/)
+  assert.match(text, /Governing Law: Republic of Rwanda/)
+  assert.equal(agreementText({ terms: { loan: {}, fees: [], text: ' ' } }), '')
+})
