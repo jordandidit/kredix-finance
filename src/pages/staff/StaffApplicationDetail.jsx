@@ -77,6 +77,8 @@ import {
   rejectLoan,
   submitStaffInformationResponse,
   updateAdminLoanCrb,
+  acceptChecklistEvidence,
+  linkCollateralDocument,
   updateAppraisalChecklist,
   updateDocumentStatus,
 } from '../../services/adminLendingService'
@@ -638,6 +640,9 @@ export default function StaffApplicationDetail() {
       ) : null}
       {activeTab === 'documents' ? (
         <DocumentsSection
+          loanId={loanId}
+          onLink={(id, payload) => run('doc', () => linkCollateralDocument(loanId, id, payload),
+            payload ? 'Ownership document linked.' : 'Ownership link removed.')}
           loan={loan}
           documents={documents}
           scoringCompleted={scoringCompleted}
@@ -710,6 +715,18 @@ export default function StaffApplicationDetail() {
 
       <div hidden={activeTab !== 'appraisal'}>
         <AppraisalChecklistPanel
+          onAccept={async payload => {
+            setBusy('accept-evidence')
+            setActionFeedback(null)
+            try {
+              const next = await acceptChecklistEvidence(loanId, payload)
+              setAppraisalChecklist(next)
+              loadReviewExtras().catch(() => {})
+              return next
+            } finally {
+              setBusy('')
+            }
+          }}
           key={loanId}
           loanId={loanId}
           active={activeTab === 'appraisal'}

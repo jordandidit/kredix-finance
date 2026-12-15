@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { formatDateTime, formatMoney } from '../src/lib/format.js'
 import { enumLabel, productLabel, loanStatusLabel, repaymentFrequencyLabel } from '../src/utils/displayLabels.js'
 import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../src/utils/documentIntegrity.js'
-import { applicableSections, suggestedAnswer, suggestedDrafts, completion, checklistChanges } from '../src/utils/appraisalChecklist.js'
+import { applicableSections, suggestedAnswer, selectedSuggestions, completion, checklistChanges } from '../src/utils/appraisalChecklist.js'
 import { affordability, compareDeclaredVsScoring, crbPayload, crbValidation } from '../src/utils/affordability.js'
 import { maskId } from '../src/utils/maskId.js'
 import { scoreExplanation, scoringInstallment, scoringText, formatFigure } from '../src/components/staff/review/ratiosForm.js'
@@ -34,18 +34,17 @@ test('only matching hashes identify the same file, even across names or under th
   assert.equal(duplicateWarnings(findDuplicateDocuments([first, { ...first }]), String).get(first), 'Same file as A.')
 })
 
-const question = { code: 'q', answerable: true, systemFact: { status: 'SATISFIED' } }
-test('suggestions are drafts, preserve saved answers and require remarks for disagreements', () => {
+const question = { code: 'q', answerable: true, suggestion: { answer: 'YES' }, systemFact: { status: 'SATISFIED' } }
+test('suggestions stay separate from manual answers and disagreements require remarks', () => {
   const saved = { ...question, code: 'saved', currentAnswer: { answer: 'NO', remarks: 'Reviewed' } }
   const items = [question, saved]
   assert.equal(suggestedAnswer(question), 'YES')
-  assert.equal(suggestedAnswer({ systemFact: { status: 'NOT_SATISFIED' } }), 'NO')
+  assert.equal(suggestedAnswer({ systemFact: { status: 'NOT_SATISFIED' } }), '')
   assert.equal(suggestedAnswer({}), '')
-  const drafts = suggestedDrafts(items, {})
+  assert.deepEqual(selectedSuggestions(items, {}, new Set()), ['q'])
   assert.deepEqual(completion(items), { answered: 1, total: 2 })
-  assert.deepEqual(completion(items, drafts), { answered: 2, total: 2 })
-  assert.deepEqual(checklistChanges(items, drafts).answers, [{ itemCode: 'q', answer: 'YES', remarks: undefined }])
-  const changed = suggestedDrafts(items, { q: { answer: 'NO' } })
+  assert.deepEqual(checklistChanges(items, {}).answers, [])
+  const changed = { q: { answer: 'NO' } }
   assert.equal(checklistChanges(items, changed).problems.length, 1)
 })
 

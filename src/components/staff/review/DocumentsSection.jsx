@@ -1,3 +1,4 @@
+import { EmployerConfirmation, OwnershipLink } from './DocumentEvidence'
 import { enumLabel } from '../../../utils/displayLabels.js'
 import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../../../utils/documentIntegrity.js'
 import { useMemo, useRef, useState } from 'react'
@@ -88,6 +89,8 @@ function DocumentActions({ doc, canPatch, busy, viewingId, onView, onVerify, onR
 }
 
 export default function DocumentsSection({
+  loanId,
+  onLink,
   loan,
   documents,
   canPatch,
@@ -326,6 +329,8 @@ export default function DocumentsSection({
         </div>
         <ActionFeedback action="doc-bulk" />
         <ActionFeedback action="doc" />
+        <EmployerConfirmation key={loanId} loanId={loanId} employment={loan.application?.employment}
+          canPatch={canPatch} busy={busy} />
         {viewError ? (
           <div className="mt-3">
             <Alert>{viewError}</Alert>
@@ -381,6 +386,9 @@ export default function DocumentsSection({
                   onVerify={onVerify}
                   onReject={onReject}
                 />
+                {doc.documentType === 'COLLATERAL_DOCUMENT' && <OwnershipLink
+                  key={`${doc.collateralId}:${doc.ownershipProofType}`} doc={doc} collateral={loan.application?.collateral}
+                  canPatch={canPatch} busy={busy} onLink={onLink} />}
               </li>
             )
           })}

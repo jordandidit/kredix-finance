@@ -42,7 +42,24 @@ export function crbValidation(status, reference) {
   return { required, valid: status === 'PENDING' || (required && Boolean(reference?.trim())) }
 }
 
-export function crbPayload(status, reference, notes) {
-  if (!crbValidation(status, reference).valid) return null
-  return { status, reference: reference.trim() || undefined, notes: notes.trim() || undefined }
+export function crbPayload(status, reference, notes, review = {}) {
+  const { valid, required } = crbValidation(status, reference)
+  if (!valid) return null
+  const payload = { status, reference: reference.trim() || undefined, notes: notes.trim() || undefined }
+  if (!required) return payload
+  const { standing, days, result, differences } = review
+  if (standing) {
+    if (!['CLEAR', 'IN_ARREARS', 'DEFAULT'].includes(standing) || (status === 'CLEAR' && standing !== 'CLEAR')) return null
+    payload.currentStanding = standing
+  }
+  if (days != null && days !== '') {
+    if (!/^\d+$/.test(days) || !Number.isSafeInteger(Number(days))) return null
+    payload.worstDaysPastDue24Months = Number(days)
+  }
+  if (result === 'MATCHES') payload.liabilitiesCheck = { result }
+  else if (result === 'DIFFERENCES_FOUND') {
+    if (!differences?.trim() || differences.length > 4000) return null
+    payload.liabilitiesCheck = { result, notes: differences.trim() }
+  } else if (result) return null
+  return payload
 }
