@@ -11,8 +11,8 @@ import {
   isStaffOnlyDocumentType,
 } from '../../../constants/lending'
 import {
-  UPLOADABLE_DOCUMENT_LABELS,
   buildDocumentChecklist,
+  documentTypeOptionGroups,
   documentHint,
   documentLabel,
 } from '../../../utils/documentLabels'
@@ -417,10 +417,14 @@ export default function DocumentsSection({
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <Field label="Document type" hint={documentHint(docType)} required>
               <select className={inputClass} value={docType} onChange={(event) => setDocType(event.target.value)}>
-                {Object.entries(UPLOADABLE_DOCUMENT_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
+                {documentTypeOptionGroups().map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </Field>
