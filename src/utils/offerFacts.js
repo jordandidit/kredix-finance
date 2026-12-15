@@ -1,7 +1,52 @@
+import { payoutDetails } from './payoutDetails.js'
+import { enumLabel } from './displayLabels.js'
+
+export function agreementLabel(status) {
+  return status === 'GENERATED' ? 'Ready to sign' : enumLabel(status)
+}
+
+export function acknowledged(k) {
+  return Boolean(k?.kfsAcknowledgedAt || k?.acknowledgedAt || k?.kfsStatus === 'ACKNOWLEDGED' || k?.status === 'ACKNOWLEDGED')
+}
+
+export function acceptGate({ loan, keyFacts, agreement, agreementOpened }) {
+  let reason = ''
+  if (loan?.status !== 'OFFERED') reason = 'No offer awaiting acceptance.'
+  else if (!acknowledged(keyFacts)) reason = 'Acknowledge the key facts first.'
+  else if ((agreement?.version != null && keyFacts?.agreementVersion != null &&
+      String(agreement.version) !== String(keyFacts.agreementVersion)) ||
+      (agreement?.termsHash && keyFacts?.termsHash && agreement.termsHash !== keyFacts.termsHash)) {
+    reason = 'Agreement changed. Reload the offer.'
+  } else if (!(agreementOpened || agreement?.borrowerOpenedAt || agreement?.openedAt || keyFacts?.agreementOpenedAt)) {
+    reason = 'Open the agreement first.'
+  }
+  return { canAccept: !reason, reason }
+}
+
+// Only remember the revision. Never persist the agreement body or borrower data.
+export function reviewKey(loanId, version, hash) {
+  return loanId && version != null && hash ? 'kredix.review.' + JSON.stringify([loanId, version, hash]) : null
+}
+
+export function reviewedInTab(key, record = false) {
+  if (!key) return false
+  try {
+    if (record) sessionStorage.setItem(key, 'opened')
+    return sessionStorage.getItem(key) === 'opened'
+  } catch {
+    return false
+  }
+}
+
+export function agreementText(...sources) {
+  return sources.flatMap(item => [item?.agreementText, item?.termsText, item?.agreementTerms, item?.terms])
+    .find(value => typeof value === 'string' && value.trim()) || ''
+}
+
 /**
  * Offer / Key Fact Statement display helpers (pure — safe for Node tests).
  * The KFS is generated from the same approved terms as the offer, so the offer's field names
- * are read as fallbacks. Nothing is calculated here: missing values stay null.
+ * are read as fallbacks. Derived amounts require numeric inputs.
  */
 
 function first(...values) {
@@ -21,7 +66,23 @@ export function keyFactsView(keyFacts) {
   const k = keyFacts || {}
   const rate = first(k.interestRate)
   const unit = first(k.interestRateUnit)
+  const principal = first(k.approvedPrincipal, k.approvedAmount, k.principal, k.loanAmount)
+  const feeTotal = first(k.totalKnownFees, k.totalFeesAndCharges, k.totalFees)
+  const fees = feeTotal ?? (Array.isArray(k.fees) && !k.fees.length ? 0 : null)
+  const total = first(k.totalAmountToRepay, k.scheduledTotalPayable, k.totalRepayable)
+  const numeric = n => (typeof n === 'number' || typeof n === 'string') && String(n).trim() && Number.isFinite(Number(n))
+  const monthly = first(k.monthlyRate, ['PERCENT_PER_MONTH', 'MONTHLY', 'PER_MONTH'].includes(unit) ? rate : null)
+  const payout = k.payoutDetails || {}
+  const destination = payout.disbursementDestination || payout.accountNumber || payout.accountMask || payout.destinationAccountMasked ||
+    payoutDetails({}, k.application?.loanRequest || k.loanRequest || k).accountMask
+  const dates = Array.isArray(k.schedule) ? k.schedule.map(row => row.dueDate).filter(Boolean).sort() : []
   return {
+    knownFees: fees,
+    totalInterest: [total, principal, fees].every(numeric) ? total - principal - fees : null,
+    annualRateNominal: numeric(monthly) ? Number((monthly * 12).toFixed(8)) : null,
+    firstDueDate: first(k.firstDueDate, k.firstPaymentDate, dates[0], k.nextPaymentDate),
+    payoutAccount: destination ? '****' + String(destination).slice(-4) : null,
+    latePaymentTerms: first(k.latePaymentTerms, k.penaltyTerms),
     principal: first(k.principal, k.loanAmount, k.approvedPrincipal, k.approvedAmount, k.amount),
     interest: first(
       k.interestTypeDisplay,

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { enumLabel } from '../utils/displayLabels'
+import { loadPriorApplication, formProvince } from '../utils/applicationPrefill'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
 import { useAuth } from '../auth/AuthContext'
-import { homePathFor, isBorrowerUser, roleNamesOf } from '../auth/roles'
+import { homePathFor, isBorrowerUser } from '../auth/roles'
 import {
   RWANDA_PROVINCES,
   districtsOf,
@@ -52,7 +54,7 @@ function profileRows(entries) {
   return entries
     .map(([label, value, wide]) => {
       const display = profileValue(value)
-      if (display == null) return null
+      if (display == null) return { label, value: 'Not provided' }
       return { label, value: display, wide: Boolean(wide) }
     })
     .filter(Boolean)
@@ -65,13 +67,12 @@ export default function Profile() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
+  const [address, setAddress] = useState({})
 
   useEffect(() => {
     if (!editing) setForm(formFromUser(user))
   }, [user, editing])
 
-  const roles = useMemo(() => roleNamesOf(user).join(', ') || '—', [user])
   const homePath = homePathFor(user)
   const showBorrowerLinks = isBorrowerUser(user)
 
@@ -79,17 +80,23 @@ export default function Profile() {
     setForm((current) => ({ ...current, [key]: event.target.value }))
   }
 
-  const onRefresh = async () => {
-    setRefreshing(true)
-    setError('')
-    try {
-      await refreshUser({ clearOn401: false, retryOn401: true })
-    } catch (err) {
-      setError(messageFromError(err, 'Could not refresh your profile.'))
-    } finally {
-      setRefreshing(false)
+  useEffect(() => {
+    let cancelled = false
+    setAddress({})
+    if (showBorrowerLinks && !user?.province && !user?.district && !user?.sector && !user?.locationDescription) {
+      loadPriorApplication().then(application => {
+        const p = application?.personal
+        if (cancelled || !p) return
+        setAddress({
+          province: formProvince(p.residenceProvince),
+          district: p.residenceDistrict || '',
+          sector: p.residenceSector || '',
+          locationDescription: [p.residenceCell, p.residenceVillage].filter(Boolean).join(', '),
+        })
+      })
     }
-  }
+    return () => { cancelled = true }
+  }, [user, showBorrowerLinks])
 
   const onCancel = () => {
     setForm(formFromUser(user))
@@ -145,14 +152,11 @@ export default function Profile() {
       <PageHeader
         eyebrow="Account"
         title="Profile"
-        description="View your Kredix finance account details. You can update personal contact and location fields when editing is available."
+        description="Review your account and edit your contact and address details."
         actions={
           <div className="flex flex-wrap gap-2">
-            <SecondaryButton type="button" onClick={onRefresh} disabled={refreshing || saving}>
-              {refreshing ? 'Refreshing…' : 'Refresh'}
-            </SecondaryButton>
             {!editing ? (
-              <PrimaryButton type="button" onClick={() => setEditing(true)}>
+              <PrimaryButton type="button" onClick={() => { setForm({ ...form, ...address }); setEditing(true) }}>
                 Edit profile
               </PrimaryButton>
             ) : null}
@@ -319,14 +323,7 @@ export default function Profile() {
             <div className="mt-5">
               <DefinitionList
                 items={profileRows([
-                  ['Username', user.username],
-                  ['Account status', user.accountStatus],
-                  ['Roles', roles],
-                  [
-                    'Identity',
-                    user.kycVerified == null ? null : user.kycVerified ? 'Verified' : 'Not verified',
-                  ],
-                  ['User id', user.id || user.userId, true],
+                  ['Account status', enumLabel(user.accountStatus)],
                 ])}
               />
             </div>

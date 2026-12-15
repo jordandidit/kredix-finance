@@ -1,3 +1,5 @@
+import { loanStatusLabel } from '../utils/displayLabels'
+import { borrowerDocumentGroups } from '../utils/documentLabels'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
@@ -16,6 +18,7 @@ import {
   Alert,
   Card,
   DocumentStatusBadge,
+  StatusBadge,
   Field,
   LoadingScreen,
   PageHeader,
@@ -54,10 +57,14 @@ function validateFile(file) {
 
 export default function LoanDocuments() {
   const { loanId } = useParams()
+  return <LoanView key={loanId} loanId={loanId} />
+}
+
+function LoanView({ loanId }) {
   const [loan, setLoan] = useState(null)
   const [assessment, setAssessment] = useState(null)
   const [documents, setDocuments] = useState([])
-  const [documentType, setDocumentType] = useState('NATIONAL_ID_OR_PASSPORT')
+  const [documentType, setDocumentType] = useState('')
   const [file, setFile] = useState(null)
   const [checklistFiles, setChecklistFiles] = useState({})
   const [error, setError] = useState('')
@@ -116,16 +123,7 @@ export default function LoanDocuments() {
     return [...new Set(combined.filter((type) => DOC_TYPE_KEYS.includes(type)))]
   }, [loan, assessment, documents])
 
-  const orderedTypes = useMemo(() => {
-    const rest = DOC_TYPE_KEYS.filter((type) => !missingTypes.includes(type))
-    return [...missingTypes, ...rest]
-  }, [missingTypes])
-
-  useEffect(() => {
-    if (missingTypes.length && !missingTypes.includes(documentType)) {
-      setDocumentType(missingTypes[0])
-    }
-  }, [missingTypes, documentType])
+  const groups = borrowerDocumentGroups(DOC_TYPE_KEYS, missingTypes)
 
   const uploadType = async (type, selectedFile) => {
     const validationError = validateFile(selectedFile)
@@ -168,6 +166,7 @@ export default function LoanDocuments() {
     setUploading(true)
     const ok = await uploadType(documentType, file)
     if (ok) {
+      setDocumentType('')
       setFile(null)
       if (generalFileRef.current) generalFileRef.current.value = ''
     }
@@ -183,6 +182,7 @@ export default function LoanDocuments() {
       <PageHeader
         eyebrow={loan?.reference || 'Loan'}
         title="Documents"
+        actions={loan && <StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} />}
         description="Upload the files requested for this application. Completeness is determined by Kredix finance."
       />
       <LoanSubnav />
@@ -267,13 +267,15 @@ export default function LoanDocuments() {
           <Field label="Document type" required>
             <select
               className={inputClass}
+              required
               value={documentType}
               onChange={(event) => setDocumentType(event.target.value)}
             >
-              {orderedTypes.map((type) => (
-                <option key={type} value={type}>
-                  {missingTypes.includes(type) ? `Needed · ${DOCUMENT_TYPE_LABELS[type]}` : DOCUMENT_TYPE_LABELS[type]}
-                </option>
+              <option value="">Choose a document type</option>
+              {groups.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.types.map(type => <option key={type} value={type}>{DOCUMENT_TYPE_LABELS[type]}</option>)}
+                </optgroup>
               ))}
             </select>
           </Field>
@@ -287,7 +289,7 @@ export default function LoanDocuments() {
             />
           </Field>
           <div className="md:col-span-2">
-            <PrimaryButton type="submit" disabled={busy}>
+            <PrimaryButton type="submit" disabled={busy || !documentType}>
               {uploading ? 'Uploading…' : 'Upload'}
             </PrimaryButton>
           </div>

@@ -1,3 +1,5 @@
+import { matchPreAppToApplication } from '../../utils/preAppMatch'
+import { useAuth } from '../../auth/AuthContext'
 import { useEffect, useState } from 'react'
 import { listMyPreApplications } from '../../services/preApplicationService'
 import { productLabel } from '../../utils/displayLabels'
@@ -5,7 +7,9 @@ import { formatDate, formatMoney } from '../../utils/money'
 import { Alert, Card } from './ui'
 
 /** What the borrower sent before they had an account, with the messages Kredix sent back. Hidden when there is none. */
-export default function MyPreApplications() {
+export default function MyPreApplications({ loans = [] }) {
+  const { user } = useAuth()
+  const userId = user?.id || user?.userId
   const [items, setItems] = useState([])
   const [failed, setFailed] = useState(false)
 
@@ -30,13 +34,15 @@ export default function MyPreApplications() {
       </div>
     )
   }
-  if (!items.length) return null
+  const ownLoans = loans.map(loan => ({ userId, ...loan }))
+  const remaining = items.filter(item => !matchPreAppToApplication({ userId, ...item }, ownLoans))
+  if (!remaining.length) return null
 
   return (
     <section className="mt-8">
       <h2 className="text-[17px] font-semibold text-[#073D2D]">Sent before you signed up</h2>
       <div className="mt-3 grid gap-3">
-        {items.map((item) => (
+        {remaining.map((item) => (
           <Card key={item.id}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -46,7 +52,7 @@ export default function MyPreApplications() {
                 </p>
               </div>
               <p className="text-[12.5px] text-[#68736C]">
-                {item.status === 'CLOSED' ? 'Closed' : 'Linked to your account'} · {formatDate(item.createdAt)}
+                {item.status === 'CLOSED' ? 'Closed' : 'Kredix will contact you'} · {formatDate(item.createdAt)}
               </p>
             </div>
             {(item.followUps || []).map((followUp) => (

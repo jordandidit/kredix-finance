@@ -1,3 +1,5 @@
+import { acceptGate, acknowledged, agreementLabel, agreementText, keyFactsView, reviewKey, reviewedInTab } from '../utils/offerFacts'
+import { loanStatusLabel, enumLabel } from '../utils/displayLabels'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { userMessageFromError } from '../api/errors'
@@ -10,12 +12,13 @@ import {
   declineLoan,
   getLoanAgreement,
   getLoanOffer,
+  getLoanSchedule,
   getMyLoan,
 } from '../services/lendingService'
 import { formatDate, formatDateTime, formatMoney } from '../utils/money'
 import LoanSubnav from '../components/portal/LoanSubnav'
 import {
-  AgreementStatusBadge,
+
   Alert,
   Card,
   DefinitionList,
@@ -32,7 +35,13 @@ import {
  */
 export default function LoanAgreement() {
   const { loanId } = useParams()
+  return <Offer key={loanId} loanId={loanId} />
+}
+
+function Offer({ loanId }) {
   const { user } = useAuth()
+  const [opened, setOpened] = useState(null)
+  const [schedule, setSchedule] = useState([])
   const [loan, setLoan] = useState(null)
   const [offer, setOffer] = useState(null)
   const [agreement, setAgreement] = useState(null)
@@ -49,7 +58,10 @@ export default function LoanAgreement() {
     // GET /offer presents the KFS. Call it only when the borrower intentionally
     // opens an offer that is still awaiting acceptance.
     if (status === 'OFFERED') {
-      const offerResult = await getLoanOffer(loanId)
+      const [offerResult, rows] = await Promise.all([
+        getLoanOffer(loanId), getLoanSchedule(loanId).catch(() => []),
+      ])
+      setSchedule(rows)
       setOffer(offerResult)
     } else {
       setOffer(null)
@@ -65,6 +77,9 @@ export default function LoanAgreement() {
 
   useEffect(() => {
     let cancelled = false
+    setLoan(null)
+    setOffer(null)
+    setAgreement(null)
     setLoading(true)
     setError('')
     setStaleOffer(false)
@@ -115,7 +130,14 @@ export default function LoanAgreement() {
   const currency = loan?.currency || offer?.currency || 'RWF'
   const agreementVersion = offer?.agreementVersion ?? agreement?.version
   const termsHash = offer?.termsHash ?? agreement?.termsHash
-  const canAccept =
+  const facts = keyFactsView({
+    ...loan, ...offer, schedule: offer?.schedule || schedule,
+    latePaymentTerms: offer?.latePaymentTerms || agreement?.latePaymentTerms || loan?.latePaymentTerms,
+  })
+  const terms = agreementText(agreement, offer, loan)
+  const revision = reviewKey(loanId, agreementVersion, termsHash)
+  const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(revision && (opened === revision || reviewedInTab(revision))) })
+  const canAccept = gate.canAccept &&
     offered &&
     canAcceptLoan(user) &&
     agreementVersion != null &&
@@ -128,8 +150,8 @@ export default function LoanAgreement() {
       <PageHeader
         eyebrow={loan?.reference || offer?.loanReference || 'Loan'}
         title="Offer"
-        description="Review the key facts and agreement. Accepting confirms these terms — Kredix sends the money afterward."
-        actions={loan ? <StatusBadge value={loan.status} /> : null}
+        description={offered ? 'Review the key facts and agreement before accepting.' : 'Offer and agreement details for this application.'}
+        actions={loan ? <StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} /> : null}
       />
       <LoanSubnav />
       {error ? (
@@ -140,8 +162,7 @@ export default function LoanAgreement() {
       {staleOffer ? (
         <div className="mb-4">
           <Alert tone="warning">
-            Terms changed after you opened them. Review the current offer below, then accept again
-            only when you confirm these are the terms you agree to.
+            The offer changed. Reload this page and review the new terms before accepting.
           </Alert>
         </div>
       ) : null}
@@ -149,13 +170,7 @@ export default function LoanAgreement() {
       {offer ? (
         <Card className="mb-4">
           <h2 className="text-[16px] font-semibold">Final offer terms</h2>
-          {offer.displayNote ? (
-            <p className="mt-1 text-[13px] text-[#68736C]">{offer.displayNote}</p>
-          ) : (
-            <p className="mt-1 text-[13px] text-[#68736C]">
-              These are the approved terms for your offer.
-            </p>
-          )}
+          <p>These are the approved terms. Your repayments are fixed at the amounts below.</p>
           <div className="mt-4">
             <DefinitionList
               items={[
@@ -177,7 +192,7 @@ export default function LoanAgreement() {
                   value:
                     offer.interestTypeDisplay ||
                     INTEREST_METHOD_LABELS[offer.interestCalculationMethod] ||
-                    offer.interestCalculationMethod ||
+                    enumLabel(offer.interestCalculationMethod) ||
                     '—',
                 },
                 { label: 'Tenure', value: offer.tenureMonths != null ? `${offer.tenureMonths} months` : '—' },
@@ -185,7 +200,7 @@ export default function LoanAgreement() {
                   label: 'Frequency',
                   value:
                     REPAYMENT_FREQUENCY_LABELS[offer.repaymentFrequency] ||
-                    offer.repaymentFrequency ||
+                    enumLabel(offer.repaymentFrequency) ||
                     '—',
                 },
                 {
@@ -199,26 +214,31 @@ export default function LoanAgreement() {
                 {
                   label: 'Total known fees',
                   value:
-                    offer.totalKnownFees == null
-                      ? 'None / not charged'
-                      : formatMoney(offer.totalKnownFees, currency),
+                    facts.knownFees == null ? 'Not provided' : formatMoney(facts.knownFees, currency),
                 },
                 {
                   label: 'Total amount to repay',
                   value: formatMoney(offer.totalAmountToRepay ?? offer.scheduledTotalPayable, currency),
                 },
+                ...(offer.totalInterest != null ? [{ label: 'Total interest', value: formatMoney(offer.totalInterest, currency) }]
+                  : facts.totalInterest != null ? [{ label: 'Total interest (derived)', value: formatMoney(facts.totalInterest, currency) }] : []),
+                ...(offer.annualRateNominal != null ? [{ label: 'Nominal annual rate', value: offer.annualRateNominal + '%' }]
+                  : facts.annualRateNominal != null ? [{ label: 'Nominal annual rate (derived)', value: facts.annualRateNominal + '%' }] : []),
+                ...(facts.firstDueDate ? [{ label: 'First payment', value: formatDate(facts.firstDueDate) }] : []),
+                ...(facts.payoutAccount ? [{ label: 'Payout account', value: facts.payoutAccount }] : []),
+                ...(typeof facts.latePaymentTerms === 'string' ? [{ label: 'Late payment', value: facts.latePaymentTerms }] : []),
                 {
                   label: 'Key facts',
                   value: offer.kfsAcknowledgedAt
                     ? `Acknowledged ${formatDateTime(offer.kfsAcknowledgedAt)}`
-                    : offer.kfsPresentedAt
+                    : acknowledged(offer) ? 'Acknowledged' : offer.kfsPresentedAt
                       ? 'Ready to acknowledge'
                       : 'Pending',
                 },
                 { label: 'Agreement number', value: offer.agreementNumber || '—' },
                 {
                   label: 'Agreement',
-                  value: offer.agreementStatus || (offer.agreementVersion != null ? `Version ${offer.agreementVersion}` : '—'),
+                  value: offer.agreementStatus ? agreementLabel(offer.agreementStatus) : (offer.agreementVersion != null ? `Version ${offer.agreementVersion}` : '—'),
                 },
               ]}
             />
@@ -228,7 +248,7 @@ export default function LoanAgreement() {
               {offer.fees.map((fee, index) => (
                 <li key={fee.feeType || index} className="flex justify-between gap-3 py-2">
                   <span>
-                    {fee.feeType || 'Fee'}
+                    {fee.feeType ? enumLabel(fee.feeType) : 'Fee'}
                     {fee.description ? ` — ${fee.description}` : ''}
                   </span>
                   <span className="font-medium">{formatMoney(fee.amount, currency)}</span>
@@ -238,7 +258,7 @@ export default function LoanAgreement() {
           ) : (
             <p className="mt-3 text-[13.5px] text-[#68736C]">No fee lines on this offer.</p>
           )}
-          {offer.kfsStatus !== 'ACKNOWLEDGED' && offered ? (
+          {!acknowledged(offer) && offered ? (
             <PrimaryButton
               className="mt-5"
               disabled={Boolean(busy)}
@@ -264,7 +284,7 @@ export default function LoanAgreement() {
       <Card>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-[16px] font-semibold">Loan agreement</h2>
-          <AgreementStatusBadge value={agreement?.status || offer?.agreementStatus} />
+          <span>{agreementLabel(agreement?.status || offer?.agreementStatus)}</span>
         </div>
         {agreement || offer ? (
           <div className="mt-4">
@@ -295,6 +315,18 @@ export default function LoanAgreement() {
           <p className="mt-3 text-[14.5px] text-[#68736C]">No agreement is available yet.</p>
         )}
 
+        {terms ? (
+          <details key={revision} className="mt-4" onToggle={event => {
+            if (event.currentTarget.open && revision) {
+              reviewedInTab(revision, true)
+              setOpened(revision)
+            }
+          }}>
+            <summary className="cursor-pointer font-semibold underline">View agreement</summary>
+            <p className="mt-3 whitespace-pre-wrap break-words">{terms}</p>
+          </details>
+        ) : offered && <p className="mt-4">Agreement text unavailable. Contact Kredix for a copy.</p>}
+
         {offered ? (
           <div className="mt-6 space-y-3">
             {!termsHash || agreementVersion == null ? (
@@ -324,6 +356,7 @@ export default function LoanAgreement() {
               </SecondaryButton>
             </div>
             <p className="text-[12.5px] text-[#68736C]">
+              {gate.reason && <strong className="block">{gate.reason}</strong>}
               Accepting confirms you agree to these terms. It does not send the money yet — Kredix
               completes the transfer afterward.
             </p>

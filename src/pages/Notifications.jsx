@@ -1,3 +1,7 @@
+import { Link } from 'react-router-dom'
+import { notificationLink, requestResolved } from '../utils/borrowerMessages'
+import { listMyLoans } from '../services/lendingService'
+import { isBorrowerUser } from '../auth/roles'
 import { useEffect, useState } from 'react'
 import { messageFromError } from '../api/errors'
 import { pageContent, pageMeta } from '../api/query'
@@ -9,6 +13,7 @@ import { Alert, Card, EmptyState, LoadingScreen, PageHeader, SecondaryButton } f
 export default function Notifications() {
   const { user } = useAuth()
   const userId = user?.id || user?.userId
+  const [loans, setLoans] = useState([])
   const [items, setItems] = useState([])
   const [meta, setMeta] = useState({ totalPages: 1 })
   const [page, setPage] = useState(0)
@@ -23,9 +28,13 @@ export default function Notifications() {
     let cancelled = false
     setLoading(true)
     setLoadError('')
-    listMyNotifications(userId, { page })
-      .then((result) => {
+    Promise.all([
+      listMyNotifications(userId, { page }),
+      isBorrowerUser(user) ? listMyLoans({ page: 0, limit: 100 }).catch(() => null) : null,
+    ])
+      .then(([result, loanPage]) => {
         if (cancelled) return
+        setLoans(loanPage ? pageContent(loanPage) : [])
         setItems(pageContent(result))
         setMeta(pageMeta(result))
       })
@@ -85,27 +94,33 @@ export default function Notifications() {
         <EmptyState title="No messages yet" body="Updates about your loans will appear here." />
       ) : (
         <div className="space-y-3">
-          {items.map((item) => (
-            <Card key={item.id} className={item.viewed ? '' : 'border-[#0F6B4F]'}>
+          {items.map((item) => {
+            const resolved = isBorrowerUser(user) && requestResolved(item, items, loans)
+            const link = isBorrowerUser(user) && notificationLink(item, loans)
+            return (
+            <Card key={item.id} className={resolved ? "bg-gray-50 grayscale" : item.viewed ? '' : 'border-[#0F6B4F]'}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-[15px] font-semibold text-[#073D2D]">
-                    {item.title || 'Message'}
-                    {item.viewed ? null : (
+                    {item.title || 'Message'} {resolved && '· Resolved'}
+                    {resolved || item.viewed ? null : (
                       <span className="ml-2 rounded-full bg-[#E8F3EE] px-2 py-0.5 text-[11px] text-[#0F6B4F]">New</span>
                     )}
                   </h2>
                   <p className="mt-1 whitespace-pre-line break-words text-[14px] text-[#3D4A44]">{item.content}</p>
+                  {link && <Link className="underline" to={link}>
+                    {!resolved && link.endsWith('/documents') ? 'See what Kredix needs' : 'View loan details'}
+                  </Link>}
                   <p className="mt-2 text-[12.5px] text-[#68736C]">{formatDateTime(item.createdAt)}</p>
                 </div>
-                {item.viewed ? null : (
+                {resolved || item.viewed ? null : (
                   <SecondaryButton type="button" disabled={busyId != null} onClick={() => markRead(item.id)}>
                     {busyId === item.id ? 'Saving…' : 'Mark as read'}
                   </SecondaryButton>
                 )}
               </div>
             </Card>
-          ))}
+          )})}
           {meta.totalPages > 1 ? (
             <div className="flex items-center justify-end gap-3 text-[13px]">
               <span className="text-[#68736C]">

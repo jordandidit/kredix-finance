@@ -1,28 +1,25 @@
+import { loanStatusLabel } from '../utils/displayLabels'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
-import {
-  ASSESSMENT_OUTCOME_LABELS,
-  BORROWER_LOAN_STATUS_LABELS,
-  assessmentOutcomeForDisplay,
-} from '../constants/lending'
+import { borrowerSnapshot, borrowerRequests } from '../utils/loanSnapshot'
+import { documentLabel } from '../utils/documentLabels'
 import { loanReference, productLabel, productTypeOf } from '../utils/displayLabels'
-import { getLoanAssessment, getMyLoan, refreshLoanAssessment } from '../services/lendingService'
-import { assessmentNotesForDisplay } from '../components/staff/review/display'
+import { getLoanAssessment, getMyLoan, listLoanInformationRequests } from '../services/lendingService'
 import { borrowerNextAction } from '../utils/borrowerNextAction'
 import { borrowerTimeline } from '../utils/borrowerTimeline'
-import { formatDate, formatMoney, formatPercent } from '../utils/money'
+import { formatMoney } from '../utils/money'
 import LoanSubnav from '../components/portal/LoanSubnav'
 import {
   Alert,
-  AssessmentBadge,
+
   Card,
   DefinitionList,
   LoadingScreen,
   Money,
   NextActionCard,
   PageHeader,
-  PrimaryButton,
+
   StatusBadge,
 } from '../components/portal/ui'
 
@@ -98,20 +95,26 @@ function Timeline({ status }) {
 
 export default function LoanDetail() {
   const { loanId } = useParams()
+  return <LoanView key={loanId} loanId={loanId} />
+}
+
+function LoanView({ loanId }) {
   const [loan, setLoan] = useState(null)
   const [assessment, setAssessment] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
+  const [requests, setRequests] = useState([])
 
   const load = async () => {
     setError('')
-    const [loanResult, assessmentResult] = await Promise.allSettled([
+    const [loanResult, assessmentResult, requestResult] = await Promise.allSettled([
       getMyLoan(loanId),
       getLoanAssessment(loanId),
+      listLoanInformationRequests(loanId),
     ])
     if (loanResult.status === 'fulfilled') setLoan(loanResult.value)
     else setError(messageFromError(loanResult.reason, 'Could not load this loan.'))
+    setRequests(requestResult.status === 'fulfilled' ? requestResult.value : null)
     if (assessmentResult.status === 'fulfilled') setAssessment(assessmentResult.value)
   }
 
@@ -126,26 +129,14 @@ export default function LoanDetail() {
     }
   }, [loanId])
 
-  const onRefreshAssessment = async () => {
-    setRefreshing(true)
-    setError('')
-    try {
-      const next = await refreshLoanAssessment(loanId)
-      setAssessment(next)
-      const updated = await getMyLoan(loanId)
-      setLoan(updated)
-    } catch (err) {
-      setError(messageFromError(err, 'Could not refresh the assessment.'))
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
   if (loading) return <LoadingScreen label="Loading loan" />
   if (!loan) return <Alert>{error || 'Loan not found.'}</Alert>
 
   const missing = loan.documentSummary?.missing || []
   const next = borrowerNextAction(loan)
+  const open = borrowerRequests(loan, requests)
+  const identityNeeded = assessment?.kycVerified === false
+  const checkFailed = requests === null && ['PENDING', 'AWAITING_BORROWER_INFORMATION'].includes(loan.status)
 
   return (
     <div>
@@ -153,7 +144,7 @@ export default function LoanDetail() {
         eyebrow={loanReference(loan)}
         title={productLabel(productTypeOf(loan)) === '—' ? 'Financing' : productLabel(productTypeOf(loan))}
         description="Your application status, terms, and next steps in one place."
-        actions={<StatusBadge value={loan.status} labels={BORROWER_LOAN_STATUS_LABELS} />}
+        actions={<StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} />}
       />
       <LoanSubnav />
       {error ? (
@@ -182,16 +173,6 @@ export default function LoanDetail() {
         </div>
       ) : null}
 
-      {loan.informationRequestMessage ? (
-        <div className="mb-4">
-          <Alert tone="warning">
-            {loan.informationRequestMessage}{' '}
-            <Link to={`/loans/${loanId}/documents`} className="font-semibold underline">
-              Upload documents
-            </Link>
-          </Alert>
-        </div>
-      ) : null}
       {loan.declineReason ? (
         <div className="mb-4">
           <Card>
@@ -211,116 +192,41 @@ export default function LoanDetail() {
           <div className="mt-4">
             <DefinitionList
               items={[
-                { label: 'Status', children: <StatusBadge value={loan.status} labels={BORROWER_LOAN_STATUS_LABELS} /> },
+                { label: 'Status', children: <StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} /> },
                 { label: 'Requested', value: formatMoney(loan.requestedAmount, loan.currency) },
                 { label: 'Tenure', value: loan.requestedTenureMonths ? `${loan.requestedTenureMonths} months` : '—' },
                 { label: 'Principal', value: formatMoney(loan.principal, loan.currency) },
                 { label: 'Interest rate', value: loan.interestRate != null ? `${loan.interestRate}% monthly` : '—' },
                 { label: 'Total payable', value: formatMoney(loan.totalPayable, loan.currency) },
-                { label: 'Outstanding', value: formatMoney(loan.outstandingBalance ?? loan.outstandingTotal, loan.currency) },
-                { label: 'Overdue', value: formatMoney(loan.overdueAmount, loan.currency) },
-                { label: 'Days past due', value: loan.daysPastDue ?? '—' },
-                {
-                  label: 'Next payment',
-                  value: loan.nextPaymentDate
-                    ? `${formatDate(loan.nextPaymentDate)} · ${formatMoney(loan.nextPaymentAmount, loan.currency)}`
-                    : '—',
-                },
-                { label: 'Paid / remaining', value: `${loan.installmentsPaid ?? '—'} / ${loan.installmentsRemaining ?? '—'}` },
+                ...borrowerSnapshot(loan),
               ]}
             />
           </div>
         </Card>
 
-        <Card className="overflow-hidden">
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Progress check</h2>
-              <p className="mt-1 text-[13.5px] text-[#68736C]">A snapshot of your file while Kredix reviews it.</p>
-            </div>
-            <div className="min-w-0 shrink sm:max-w-[55%] sm:self-start">
-              <AssessmentBadge value={assessment?.outcome || loan.assessmentOutcome} loan={loan} />
-            </div>
-          </div>
-          <div className="mt-4">
-            <DefinitionList
-              items={[
-                {
-                  label: 'Outcome',
-                  value:
-                    ASSESSMENT_OUTCOME_LABELS[assessmentOutcomeForDisplay(loan, assessment)] ||
-                    assessmentOutcomeForDisplay(loan, assessment) ||
-                    '—',
-                },
-                { label: 'Documents complete', value: assessment?.documentsComplete ? 'Yes' : 'No' },
-                {
-                  label: 'Completion',
-                  value:
-                    assessment?.documentCompletionPercentage != null
-                      ? formatPercent(assessment.documentCompletionPercentage)
-                      : '—',
-                },
-                { label: 'Monthly income', value: formatMoney(assessment?.totalMonthlyIncome, loan.currency) },
-                { label: 'Monthly expenses', value: formatMoney(assessment?.totalMonthlyExpenses, loan.currency) },
-                { label: 'Disposable income', value: formatMoney(assessment?.disposableIncome, loan.currency) },
-                {
-                  label: 'Expected installment',
-                  value:
-                    assessment?.expectedInstallment != null
-                      ? `${formatMoney(assessment.expectedInstallment, loan.currency)}${
-                          assessment.expectedInstallmentEstimated ? ' (estimated)' : ''
-                        }`
-                      : '—',
-                },
-                {
-                  label: 'Identity',
-                  value: assessment?.kycVerified == null ? '—' : assessment.kycVerified ? 'Verified' : 'Not verified yet',
-                },
-                {
-                  label: 'Collateral',
-                  value:
-                    assessment?.collateralPresent == null ? '—' : assessment.collateralPresent ? 'On file' : 'Not on file',
-                },
-                {
-                  label: 'Guarantor',
-                  value: assessment?.guarantorPresent == null ? '—' : assessment.guarantorPresent ? 'On file' : 'Not on file',
-                },
-              ]}
-            />
-          </div>
-          {assessmentNotesForDisplay(assessment?.reasons).length ? (
-            <ul className="mt-4 list-disc space-y-1 pl-5 text-[13.5px] text-[#3D4A44]">
-              {assessmentNotesForDisplay(assessment?.reasons).map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          ) : null}
-          <PrimaryButton className="mt-5" onClick={onRefreshAssessment} disabled={refreshing}>
-            {refreshing ? 'Updating…' : 'Update progress check'}
-          </PrimaryButton>
+        <Card>
+          <h2 className="font-semibold">What we need from you</h2>
+          {checkFailed && <p>We could not check information requests.</p>}
+          {!checkFailed && !open.length && !missing.length && !identityNeeded && <p>Nothing needed from you right now.</p>}
+          {open.map((message, index) => <p key={index}>{message}</p>)}
+          {missing.map(type => <p key={type}>Upload {documentLabel(type)}</p>)}
+          {(open.length > 0 || missing.length > 0 || checkFailed) && (
+            <Link className="underline" to={`/loans/${loanId}/documents`}>Review requests and documents</Link>
+          )}
+          {identityNeeded && <p><Link className="underline" to="/kyc">Check your identity</Link></p>}
+          <details className="mt-5">
+            <summary className="cursor-pointer font-medium">Your application details</summary>
+            <DefinitionList items={[
+              { label: 'Monthly income', value: formatMoney(assessment?.totalMonthlyIncome, loan.currency) },
+              { label: 'Monthly expenses', value: formatMoney(assessment?.totalMonthlyExpenses, loan.currency) },
+            ]} />
+          </details>
         </Card>
       </div>
 
-      {missing.length ? (
-        <Card className="mt-4">
-          <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Missing documents</h2>
-          <ul className="mt-3 list-disc pl-5 text-[14.5px] text-[#3D4A44]">
-            {missing.map((item) => (
-              <li key={item}>{item.replaceAll('_', ' ')}</li>
-            ))}
-          </ul>
-          <Link
-            to={`/loans/${loanId}/documents`}
-            className="mt-4 inline-flex min-h-11 items-center rounded-[14px] border border-[#CDEAD9] bg-[#E9F8EF] px-4 text-[14px] font-semibold text-[#0F6B4F]"
-          >
-            Upload documents
-          </Link>
-        </Card>
-      ) : null}
-
       {loan.status === 'OFFERED' ? (
         <Card className="mt-4">
-          <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Offer ready</h2>
+          <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">{loanStatusLabel(loan.status, 'borrower')}</h2>
           <p className="mt-2 text-[14.5px] text-[#68736C]">
             Review the offer carefully, then accept if you agree. Accepting confirms the terms — Kredix
             still sends the money separately.
@@ -336,7 +242,7 @@ export default function LoanDetail() {
 
       {loan.status === 'READY_TO_DISBURSE' ? (
         <Card className="mt-4">
-          <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">Awaiting disbursement</h2>
+          <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">{loanStatusLabel(loan.status, 'borrower')}</h2>
           <p className="mt-2 text-[14.5px] text-[#68736C]">
             You've accepted. Kredix will send the money to you and let you know. No money has moved yet.
           </p>

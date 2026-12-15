@@ -332,3 +332,6 @@ export const MIN_PRINCIPAL_RWF = 1000
 export const REPAYABLE_STATUSES = ['DISBURSED', 'ACTIVE', 'OVERDUE', 'DEFAULTED']
 export const OFFER_STATUSES = ['OFFERED']
 export const STAFF_QUEUE_DEFAULT_STATUS = 'PENDING'
+
+// Approved borrower collection instructions, one display line per account.
+export const COLLECTION_ACCOUNTS = []
