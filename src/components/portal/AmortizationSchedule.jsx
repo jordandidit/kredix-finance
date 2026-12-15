@@ -23,7 +23,14 @@ function SummaryItem({ label, children, emphasis = false }) {
  * staff loan book and the borrower repayments page. Figures are derived from
  * the schedule rows (see utils/amortization).
  */
-export default function AmortizationSchedule({ loan, schedule = [], title = 'Repayment schedule', className = '' }) {
+export default function AmortizationSchedule({
+  loan,
+  schedule = [],
+  title = 'Repayment schedule',
+  className = '',
+  /** Loan not paid out yet: say the figures are a projection. */
+  projected = false,
+}) {
   const currency = loan?.currency || 'RWF'
   const { rows, summary } = buildAmortization(schedule)
   const money = (value) => formatMoney(value, currency)
@@ -32,6 +39,11 @@ export default function AmortizationSchedule({ loan, schedule = [], title = 'Rep
   return (
     <Card className={`overflow-x-auto ${className}`}>
       <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[#073D2D]">{title}</h2>
+      {projected ? (
+        <p className="mt-1 text-[12.5px] text-[#68736C]">
+          Dates and amounts are projected. They are confirmed when the loan is disbursed.
+        </p>
+      ) : null}
 
       {rows.length === 0 ? (
         <p className="mt-3 text-[14.5px] text-[#68736C]">No schedule yet.</p>

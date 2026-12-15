@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { DOCUMENT_TYPE_LABELS, UPLOADABLE_DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
+import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
+import { documentTypeOptionGroups } from '../../../utils/documentLabels'
 import { formatDateTime } from '../../../utils/money'
 import {
   Alert,
@@ -23,9 +24,23 @@ function asList(value) {
 }
 
 const ITEM_TYPES = [
-  { value: 'DOCUMENT', label: 'Document' },
-  { value: 'INFORMATION', label: 'Information' },
+  { value: 'DOCUMENT', label: 'A document' },
+  { value: 'INFORMATION', label: 'Information or an answer' },
 ]
+
+const ITEM_TYPE_LABELS = { DOCUMENT: 'Document', INFORMATION: 'Information' }
+
+const REQUEST_STATUS_LABELS = {
+  OPEN: 'Waiting for the borrower',
+  PENDING: 'Waiting for the borrower',
+  AWAITING_RESPONSE: 'Waiting for the borrower',
+  RESPONDED: 'Borrower replied',
+  RETURNED: 'Sent back for more',
+  RESOLVED: 'Done',
+  CANCELLED: 'Cancelled',
+}
+
+const DOCUMENT_TYPE_GROUPS = documentTypeOptionGroups()
 
 export default function InformationRequestsPanel({
   requests,
@@ -97,8 +112,8 @@ export default function InformationRequestsPanel({
           <div>
             <h2 className="text-[16px] font-semibold">Information requests</h2>
             <p className="mt-1 text-[13px] text-[#68736C]">
-              Structured requests (create / return / resolve / cancel). Prefer this over the legacy
-              notes-only deferral.
+              Ask the borrower for documents or details. When they reply, check it, then mark the request
+              as done or send it back with a note.
             </p>
           </div>
           {onReload ? (
@@ -129,17 +144,19 @@ export default function InformationRequestsPanel({
                 <li key={id || item.createdAt} className="py-4">
                   <p className="text-[14.5px] font-medium">
                     {item.explanation || item.notes || 'Information request'}{' '}
-                    <span className="text-[12.5px] font-semibold text-[#68736C]">{status}</span>
+                    <span className="text-[12.5px] font-semibold text-[#68736C]">
+                      {REQUEST_STATUS_LABELS[status] || status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ')}
+                    </span>
                   </p>
                   <p className="mt-1 text-[12.5px] text-[#9AA59E]">
                     {item.createdAt ? formatDateTime(item.createdAt) : ''}
-                    {item.roundStartedAt ? ` · Round ${formatDateTime(item.roundStartedAt)}` : ''}
+                    {item.roundStartedAt ? ` · Latest round ${formatDateTime(item.roundStartedAt)}` : ''}
                   </p>
                   {Array.isArray(item.items) && item.items.length ? (
                     <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] text-[#3D4A44]">
                       {item.items.map((row, index) => (
                         <li key={row.id || index}>
-                          {row.type}
+                          {ITEM_TYPE_LABELS[row.type] || row.type}
                           {row.documentType ? ` · ${DOCUMENT_TYPE_LABELS[row.documentType] || row.documentType}` : ''}
                           {row.description ? ` — ${row.description}` : ''}
                         </li>
@@ -151,7 +168,7 @@ export default function InformationRequestsPanel({
                     <div className="mt-3 grid gap-3 rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] p-3">
                       {canStaffRespond ? (
                         <>
-                          <Field label="Staff response message">
+                          <Field label="What the borrower gave you (if they replied to you directly)">
                             <textarea
                               className={textareaClass}
                               rows={2}
@@ -164,7 +181,7 @@ export default function InformationRequestsPanel({
                               }
                             />
                           </Field>
-                          <Field label="Received via">
+                          <Field label="How you received it">
                             <select
                               className={inputClass}
                               value={draft.receivedVia}
@@ -182,7 +199,7 @@ export default function InformationRequestsPanel({
                               <option value="OTHER">Other</option>
                             </select>
                           </Field>
-                          <Field label="Link borrower/staff documents">
+                          <Field label="Documents they sent (select all that apply)">
                             <select
                               className={inputClass}
                               multiple
@@ -214,7 +231,7 @@ export default function InformationRequestsPanel({
                               })
                             }
                           >
-                            {busy === `info-staff-${id}` ? 'Saving…' : 'Record borrower response'}
+                            {busy === `info-staff-${id}` ? 'Saving…' : 'Record their reply'}
                           </PrimaryButton>
                           <ActionFeedback action={`info-staff-${id}`} />
                         </>
@@ -222,7 +239,7 @@ export default function InformationRequestsPanel({
 
                       {canDefer ? (
                         <>
-                          <Field label="Action notes / reason">
+                          <Field label="Note">
                             <textarea
                               className={textareaClass}
                               rows={2}
@@ -241,14 +258,14 @@ export default function InformationRequestsPanel({
                               disabled={Boolean(busy) || !draft.notes.trim()}
                               onClick={() => onReturn?.(id, { notes: draft.notes.trim() })}
                             >
-                              {busy === `info-return-${id}` ? '…' : 'Return (need more)'}
+                              {busy === `info-return-${id}` ? '…' : 'Send back for more'}
                             </SecondaryButton>
                             <SecondaryButton
                               type="button"
                               disabled={Boolean(busy)}
                               onClick={() => onResolve?.(id, { notes: draft.notes.trim() || undefined })}
                             >
-                              {busy === `info-resolve-${id}` ? '…' : 'Resolve'}
+                              {busy === `info-resolve-${id}` ? '…' : 'Mark as done'}
                             </SecondaryButton>
                             <DestructiveButton
                               disabled={Boolean(busy) || !draft.notes.trim()}
@@ -258,7 +275,7 @@ export default function InformationRequestsPanel({
                             </DestructiveButton>
                           </div>
                           <ActionFeedback action={`info-return-${id}`} />
-                          <p className="text-[12.5px] text-[#68736C]">A reason is required to return or cancel.</p>
+                          <p className="text-[12.5px] text-[#68736C]">Add a note to send the request back or cancel it.</p>
                           <ActionFeedback action={`info-resolve-${id}`} />
                         </>
                       ) : null}
@@ -283,10 +300,10 @@ export default function InformationRequestsPanel({
 
       {canDefer && onCreate ? (
         <Card>
-          <h2 className="text-[16px] font-semibold">Create information request</h2>
+          <h2 className="text-[16px] font-semibold">Ask the borrower for something</h2>
           <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={create}>
             <div className="md:col-span-2">
-              <Field label="Explanation for borrower" required>
+              <Field label="Message to the borrower" required>
                 <textarea
                   className={textareaClass}
                   rows={3}
@@ -296,7 +313,7 @@ export default function InformationRequestsPanel({
                 />
               </Field>
             </div>
-            <Field label="Item type" required>
+            <Field label="What you need" required>
               <select className={inputClass} value={itemType} onChange={(event) => setItemType(event.target.value)} required>
                 {ITEM_TYPES.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -313,10 +330,14 @@ export default function InformationRequestsPanel({
                   onChange={(event) => setDocumentType(event.target.value)}
                   required
                 >
-                  {Object.entries(UPLOADABLE_DOCUMENT_TYPE_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
+                  {DOCUMENT_TYPE_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </Field>
@@ -324,18 +345,18 @@ export default function InformationRequestsPanel({
               <div />
             )}
             <div className="md:col-span-2">
-              <Field label="Item description">
+              <Field label="Details (optional)">
                 <input
                   className={inputClass}
                   value={itemDescription}
                   onChange={(event) => setItemDescription(event.target.value)}
-                  placeholder="Optional detail for this item"
+                  placeholder="For example: statements for June to November"
                 />
               </Field>
             </div>
             <div className="md:col-span-2">
               <PrimaryButton type="submit" disabled={Boolean(busy) || !explanation.trim()}>
-                {busy === 'info-create' ? 'Creating…' : 'Create information request'}
+                {busy === 'info-create' ? 'Saving…' : 'Ask the borrower'}
               </PrimaryButton>
               <ActionFeedback action="info-create" />
             </div>
