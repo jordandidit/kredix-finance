@@ -3,10 +3,12 @@ import AmortizationSchedule from '../../portal/AmortizationSchedule'
 import { uploadRepaymentProof } from '../../../services/adminLendingService'
 import { userMessageFromError } from '../../../api/errors'
 import { formatDate, formatDateTime, formatMoney } from '../../../utils/money'
+import { isBeforeDisbursement } from '../../../utils/portfolioSummary'
 import {
   Alert,
   Card,
   Field,
+  Notice,
   PrimaryButton,
   SecondaryButton,
   inputClass,
@@ -149,6 +151,19 @@ export default function StaffRepaymentPanel({
     }))
   }
 
+  // Before payout there is nothing to repay: show the schedule as a projection only.
+  if (isBeforeDisbursement(loan)) {
+    return (
+      <div className="space-y-4">
+        <Notice tone="neutral" title="Not disbursed yet">
+          Repayments can be recorded once the loan has been paid out. The schedule below is what the borrower
+          will repay if the loan goes ahead on these terms.
+        </Notice>
+        <AmortizationSchedule loan={loan} schedule={schedule} title="Projected schedule (not yet disbursed)" projected />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <Card>
@@ -270,8 +285,8 @@ export default function StaffRepaymentPanel({
         ) : (
           <div className="mt-4">
             <Alert tone="warning">
-              Your account cannot record repayments. Ask a trust admin to grant this action, then
-              sign in again.
+              Your account cannot record repayments. Ask an administrator to give you this permission,
+              then sign in again.
             </Alert>
           </div>
         )}

@@ -15,7 +15,13 @@ import {
 import { messageFromError } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
 import { canViewAllLoans, canViewLoanFinancials } from '../../auth/roles'
-import { getPortfolioSummary, getUpcomingRepayments, listAdminLoans } from '../../services/adminLendingService'
+import {
+  getAdminLoan,
+  getCommitteeReferral,
+  getPortfolioSummary,
+  getUpcomingRepayments,
+  listAdminLoans,
+} from '../../services/adminLendingService'
 import { pageContent, pageMeta } from '../../api/query'
 import { listAdminPreApplications } from '../../services/preApplicationService'
 import { hydrateBorrowerNames } from '../../utils/hydrateBorrowerNames'
@@ -27,6 +33,8 @@ import {
   downloadReportPdf,
 } from '../../utils/reportExport'
 import { productLabel } from '../../utils/displayLabels'
+import { outstandingCard } from '../../utils/portfolioSummary'
+import { formatAge, loadStaffQueues, queuesForUser } from '../../utils/staffQueues'
 import { Alert, Card, LoadingScreen, PageHeader, StatusBadge } from '../../components/portal/ui'
 import ReportExportButton from '../../components/staff/ReportExportButton'
 
@@ -53,6 +61,32 @@ function Stat({ label, value, hint, to = null }) {
     <div className="rounded-[14px] border border-[#E4E9E6] bg-white p-4 shadow-[0_1px_0_rgba(17,24,20,0.03)]">
       {body}
     </div>
+  )
+}
+
+function QueueCard({ queue }) {
+  return (
+    <Link
+      to={queue.href}
+      className="block rounded-[14px] border border-[#CFE3D8] bg-white p-4 shadow-[0_1px_0_rgba(17,24,20,0.03)] transition-colors hover:border-[#0F6B4F]/45 hover:bg-[#F7FBF9]"
+    >
+      <p className="text-[12.5px] font-semibold text-[#073D2D]">{queue.label}</p>
+      <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.03em] text-[#111814]">
+        {queue.count}
+        {queue.incomplete ? '+' : ''}
+      </p>
+      <p className="mt-1 text-[12px] text-[#68736C]">
+        {queue.count
+          ? `Oldest waiting: ${formatAge(queue.oldestAgeDays)}`
+          : queue.incomplete
+            ? 'Nothing found in the files checked'
+            : 'Nothing waiting'}
+      </p>
+      {queue.incomplete ? (
+        <p className="mt-1 text-[12px] font-medium text-[#7A5B00]">Queue may be incomplete</p>
+      ) : null}
+      <p className="mt-2 text-[12px] font-semibold text-[#0F6B4F]">Open queue →</p>
+    </Link>
   )
 }
 
@@ -212,6 +246,10 @@ export default function StaffMonitoring() {
   const [upcoming, setUpcoming] = useState([])
   const [overdue, setOverdue] = useState([])
   const [preApps, setPreApps] = useState(null)
+  const [outstandingPage, setOutstandingPage] = useState(null)
+  const [queues, setQueues] = useState(null)
+  const [queueError, setQueueError] = useState('')
+  const hasQueues = seePortfolio && queuesForUser(user).length > 0
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -221,13 +259,15 @@ export default function StaffMonitoring() {
       setLoading(true)
       setError('')
       try {
-        const [summaryResult, upcomingResult, overdueResult, receivedResult, claimedResult] = await Promise.allSettled([
+        const [summaryResult, upcomingResult, overdueResult, receivedResult, claimedResult, outstandingResult] = await Promise.allSettled([
           seePortfolio ? getPortfolioSummary() : Promise.resolve(null),
           seeUpcoming ? getUpcomingRepayments(7) : Promise.resolve([]),
           seePortfolio ? listAdminLoans({ overdueOnly: true, page: 0, limit: 20 }) : Promise.resolve({ content: [] }),
           // Counts only: limit 1 and read totalElements from the page.
           seePortfolio ? listAdminPreApplications({ status: 'RECEIVED', page: 0, limit: 1 }) : Promise.resolve(null),
           seePortfolio ? listAdminPreApplications({ status: 'CLAIMED', page: 0, limit: 1 }) : Promise.resolve(null),
+          // Loans with a balance, to check the Outstanding total against disbursed loans only.
+          seePortfolio ? listAdminLoans({ outstandingOnly: true, page: 0, limit: 100 }) : Promise.resolve(null),
         ])
         if (cancelled) return
         if (receivedResult.status === 'fulfilled' && claimedResult.status === 'fulfilled' && receivedResult.value) {
@@ -236,6 +276,7 @@ export default function StaffMonitoring() {
           setPreApps({ waiting, claimed, total: waiting + claimed })
         }
         if (summaryResult.status === 'fulfilled') setSummary(summaryResult.value)
+        setOutstandingPage(outstandingResult.status === 'fulfilled' ? outstandingResult.value : null)
         if (upcomingResult.status === 'fulfilled') {
           setUpcoming(Array.isArray(upcomingResult.value) ? upcomingResult.value : [])
         }
@@ -256,6 +297,21 @@ export default function StaffMonitoring() {
       cancelled = true
     }
   }, [seePortfolio, seeUpcoming])
+
+  useEffect(() => {
+    if (!hasQueues) return undefined
+    let cancelled = false
+    loadStaffQueues(user, { listLoans: listAdminLoans, getReferral: getCommitteeReferral, getLoan: getAdminLoan })
+      .then((result) => {
+        if (!cancelled) setQueues(result.queues)
+      })
+      .catch((err) => {
+        if (!cancelled) setQueueError(messageFromError(err, 'Could not load your work queues.'))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hasQueues, user])
 
   const pipelineData = useMemo(() => {
     if (!summary) return []
@@ -284,15 +340,18 @@ export default function StaffMonitoring() {
   const balanceData = useMemo(() => {
     if (!summary) return []
     return [
-      { name: 'Outstanding', value: Number(summary.totalOutstanding) || 0 },
+      // Same figure as the Outstanding card (disbursed loans only when it can be checked).
+      { name: 'Outstanding', value: Number(outstandingCard(summary, outstandingPage).value) || 0 },
       { name: 'Disbursed', value: Number(summary.totalPrincipalDisbursed) || 0 },
       { name: 'Repaid', value: Number(summary.totalRepaid) || 0 },
       { name: 'Overdue amt', value: Number(summary.totalOverdue) || 0 },
       { name: 'Due 7 days', value: Number(summary.dueNext7DaysAmount) || 0 },
     ].filter((row) => row.value > 0)
-  }, [summary])
+  }, [summary, outstandingPage])
 
   if (loading) return <LoadingScreen label="Loading dashboard" />
+
+  const outstanding = outstandingCard(summary, outstandingPage)
 
   const exportReport = () =>
     buildPortfolioReport({
@@ -336,6 +395,25 @@ export default function StaffMonitoring() {
         </div>
       ) : null}
 
+      {hasQueues ? (
+        <section className="mb-5" aria-labelledby="your-work-heading">
+          <h2 id="your-work-heading" className="mb-2 text-[15px] font-semibold tracking-[-0.02em]">
+            Your work
+          </h2>
+          {queueError ? (
+            <Alert>{queueError}</Alert>
+          ) : !queues ? (
+            <p className="text-[13px] text-[#68736C]">Loading your queues…</p>
+          ) : (
+            <div className="grid gap-3 min-[380px]:grid-cols-2 xl:grid-cols-4">
+              {queues.map((queue) => (
+                <QueueCard key={queue.id} queue={queue} />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
+
       {summary ? (
         <div className="mb-5 grid gap-3 min-[380px]:grid-cols-2 xl:grid-cols-4">
           <Stat label="Total loans" value={summary.totalLoans} to="/staff/applications" />
@@ -364,7 +442,12 @@ export default function StaffMonitoring() {
             hint="Needs collections follow-up"
             to="/staff/loans?status=OVERDUE"
           />
-          <Stat label="Outstanding" value={formatMoney(summary.totalOutstanding)} to="/staff/loans" />
+          <Stat
+            label={outstanding.label}
+            value={formatMoney(outstanding.value)}
+            hint={outstanding.hint}
+            to="/staff/loans"
+          />
           <Stat
             label="Due next 7 days"
             value={formatMoney(summary.dueNext7DaysAmount)}
