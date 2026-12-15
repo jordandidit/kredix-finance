@@ -25,16 +25,6 @@ export const DECISION_ACTIONS = {
   GO_DISBURSE: 'GO_DISBURSE',
 }
 
-function recommendationIsStale(loan) {
-  if (!loan) return false
-  const flag = loan.recommendationStale ?? loan.currentRecommendationStale ?? loan.creditRecommendationStale
-  if (flag === true) return true
-  const status = String(
-    loan.currentRecommendationStatus || loan.recommendationStatus || loan.currentRecommendation?.status || '',
-  ).toUpperCase()
-  return status.includes('STALE')
-}
-
 function hasRecommendationRecord(loan, creditReview) {
   return Boolean(
     loan?.currentRecommendation ||
@@ -115,7 +105,7 @@ export function resolveDecisionWorkspace({
     return emptyHidden(approvalAuthority)
   }
 
-  const staleRecommendation = recommendationIsStale(loan)
+  const staleRecommendation = loan.recommendationStale === true
   const recommendationDone = hasRecommendationRecord(loan, creditReview) && !staleRecommendation
   const referralDone = Boolean(committeeReferral)
   const governanceDone = hasGovernance(governanceDecisions)
@@ -166,14 +156,14 @@ export function resolveDecisionWorkspace({
         ? 'Recommendation is stale — submit again'
         : 'Action required: submit credit recommendation'
       nextStepBody = staleRecommendation
-        ? 'An information request made the earlier recommendation stale. Submit a fresh recommendation.'
+        ? 'Review the latest changes and submit a fresh recommendation.'
         : 'Review the file, then submit your recommendation. This is not a final approval.'
     } else if (recommendationDone && !referralDone && caps.refer) {
       stage = DECISION_STAGES.MD_REFERRAL
       primaryAction = DECISION_ACTIONS.REFER
       availableActions.push(DECISION_ACTIONS.REFER)
       nextStepTitle = 'Action required: refer to credit committee'
-      nextStepBody = 'Review the officer recommendation, then refer this file to the credit committee.'
+      nextStepBody = 'Review the recommendation, then refer the file to the committee or return it to the officer.'
     } else if (
       recommendationDone &&
       !referralDone &&

@@ -1,3 +1,5 @@
+import { latestCreditReview } from './staffReviews.js'
+
 /**
  * Decision timeline steps (pure — safe for Node tests).
  * A file heading for decline does not show offer, disbursement or repayment steps.
@@ -42,7 +44,7 @@ function latestOf(list) {
  * @param {object} [options]
  * @param {object[]} [options.reviews]
  * @param {object|null} [options.assessment]
- * @param {object|null} [options.creditReview] latest CREDIT_REVIEW; falls back to reviews[0]
+ * @param {object|null} [options.creditReview] latest CREDIT_REVIEW; excludes returns
  * @param {object|null} [options.committeeReferral]
  * @param {object[]} [options.governanceDecisions]
  * @returns {Array<{id: string, label: string, at: string|null, by: string|null, complete: boolean}>}
@@ -52,7 +54,7 @@ export function buildDecisionSteps(
   { reviews = [], assessment = null, creditReview = null, committeeReferral = null, governanceDecisions = [] } = {},
 ) {
   const status = String(loan?.status || '').toUpperCase()
-  const review = creditReview || (Array.isArray(reviews) ? reviews[0] : null) || null
+  const review = creditReview || latestCreditReview(loan, reviews)
   const governance = latestOf(governanceDecisions)
 
   const expiredOrDefaulted = status === 'EXPIRED' || status === 'DEFAULTED'

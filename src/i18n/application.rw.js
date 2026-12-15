@@ -47,6 +47,8 @@ const rw = {
       'Twakiriye ubusabe bwawe. Kredix izohereza imeyili ibikubiyemo intambwe zo gushyiraho ijambo ry’ibanga no gukomeza.',
     finishedSteps: 'Wamaze kurangiza izo ntambwe?',
     sentTo: 'Byoherejwe kuri',
+    prepareDocuments: 'Inyandiko zo gutegura',
+    laterDocuments: 'Inyandiko z’ingwate n’iz’umwishingizi zishobora kongerwaho nyuma. Ntiziri kuri uru rutonde.',
     checkEmailHelp:
       'Koresha umurongo uri mu imeyili ushyireho ijambo ry’ibanga, hanyuma wiyandikishe ku busabe bwawe urangize KYC n’inyandiko muri konti yawe.',
     defaultDoneMessage:

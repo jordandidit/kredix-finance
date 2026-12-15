@@ -94,7 +94,9 @@ export function keyFactsView(keyFacts) {
     repaymentFrequency: first(k.repaymentFrequency),
     instalment: first(k.regularInstallmentAmount, k.installmentAmount),
     fees: first(k.totalFeesAndCharges, k.totalKnownFees, k.totalFees, k.feesSummary, k.costsDisplay),
-    totalCostOfCredit: first(k.totalCostOfCredit),
+    totalCostOfCredit: [k.totalInterestPayable, k.totalFeesAndCharges].every(numeric)
+      ? Number(k.totalInterestPayable) + Number(k.totalFeesAndCharges)
+      : null,
     totalPayable: first(k.scheduledTotalPayable, k.totalAmountToRepay, k.totalRepayable),
     version: first(k.version, k.termsReference, k.agreementVersion),
     presentedAt: first(k.presentedAt, k.kfsPresentedAt),
@@ -109,9 +111,10 @@ export function keyFactsView(keyFacts) {
  * @returns {{ by: string|null, at: string|null, source: 'loan'|'review'|'governance'|null }}
  */
 export function approvalRecord({ loan = null, reviews = [], governanceDecisions = [] } = {}) {
-  const loanBy = first(loan?.approvedByName, loan?.finalApprovedByName, loan?.approvedBy, loan?.finalApprovedBy)
+  const loanBy = first(loan?.approvedByName, loan?.approvedBy, loan?.finalApprovedByName, loan?.finalApprovedBy)
   const loanAt = first(loan?.approvedAt, loan?.finalApprovedAt)
   if (loanBy) return { by: loanBy, at: loanAt, source: 'loan' }
+  if (loan && 'approvedBy' in loan) return { by: null, at: loanAt, source: null }
 
   // An officer's recommendation is never the approval, even when it recommends approval.
   const review = (Array.isArray(reviews) ? reviews : []).find((item) => {

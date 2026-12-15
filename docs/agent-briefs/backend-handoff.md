@@ -2,117 +2,85 @@
 
 **From:** frontend agents A, B and C (staff portal, `kredix-finance` repo)
 **Date:** 2026-12-15
-**Scope:** API changes the frontend needs. The frontend works today without them, using the workarounds described below. Remove each workaround once its item ships.
+**Round 1 shipped** on staging in backend commit `86e7f06` (items 3, 5, 10, 11).
 
-How we know: items marked **Seen live** were observed on 2026-12-15 against `api.kredixfinance.com`, using real staff accounts (officer, MD, committee) on GET requests only. The other items come from the UX audit and code reading.
+**Round 2 answered** on `feat/staff-portal-handoff-round-2` (items 1, 2, 4, 6, 7, 8, 9, 12, 13, 14). The branch is pushed. Merge, deployment (including `add_loan_review_returned_to_officer.sql`) and staging verification are pending. An answer can clarify existing behaviour without adding an endpoint.
 
-## Priority summary
+**Follow-up** on `fix/loan-list-recommendation-stale` adds the staff list and detail flag (#4). Merge and deployment are pending. The board restriction (#3) is intentional.
 
-| # | Item | Priority | Why |
-|---|---|---|---|
-| 10 | Loan list returns `currentRecommendation: null` for every loan | **High** | Role queues are wrong without it; the frontend now makes one extra request per pending loan |
-| 3 | Governance evidence accepted without a referral; `authorityLevel` not validated | **High** | Governance control enforced only in the UI |
-| 11 | `sortBy=requestedAmount` returns 500 | Medium | Should be a sort or a 400, never a 500 |
-| 1 | Score not readable by MD and committee | Medium | Decision makers can't see the credit score |
-| 5 | `totalOutstanding` includes undisbursed offers | Medium | Dashboard figure is overstated |
-| 13 | KYC status returns 403 for MD and committee | Medium | KYC card fails on the application page |
-| 9 | Checklist and conflict-of-interest policy not enforced | Medium | Recommendation submitted with 0 checklist answers |
-| 2, 4, 6, 7, 8, 12, 14 | See below | Low or medium | |
+**Outstanding backend questions** include a dedicated committee-minutes document type (#8), conflict-of-interest enforcement and structured decline reasons (#9).
 
----
+## Loan lists and access
 
-## New items found in the live check
+### 10. Loan list recommendations (Shipped)
 
-### 10. `currentRecommendation` is always `null` on the loan list (Seen live)
+`GET /api/lending/admin/loans` now returns the latest `CREDIT_REVIEW` in `currentRecommendation`, matching loan detail. A null value means no officer recommendation yet.
 
-- `GET /api/lending/admin/loans?status=PENDING…` returns `"currentRecommendation": null` for every loan, including one with an active `RECOMMEND_DECLINE`.
-- `GET /api/lending/admin/loans/{id}` returns the full object for the same loan (`id`, `reviewType`, `recommendation`, `reviewerName`, `notes`, `recommendedAmount`, `createdAt`, …).
-- **Impact:** the officer queue ("needs your recommendation") and the MD queue ("awaiting referral") are built from the list.
-- **Current workaround:** the frontend treats `null` as unknown and calls `GET /admin/loans/{id}` for each pending loan, at most 20 per load, then shows "Queue may be incomplete". See `src/utils/staffQueues.js` (`loadStaffQueues`, `getLoan`).
-- **Ask:** populate `currentRecommendation` on the list response, with the same shape as the detail response, or at least `recommendation` and `createdAt`. A stale indicator would also help (`recommendationStale` or a status).
+### 11. Loan list sorting (Shipped)
 
-### 11. Sorting by `requestedAmount` returns 500 (Seen live)
+Both lists accept `createdAt` (default), `updatedAt`, `principal`, `status`, `dueDate`, `disbursedAt`, `offeredAt` and `reference`. Other keys, including `requestedAmount`, return 400 with allowed values in `message`. Applications sort by `principal` across pages, using the requested amount until approval and the approved amount afterwards.
 
-- `GET /api/lending/admin/loans?page=0&limit=20&sortBy=requestedAmount&order=desc` returns **500 Internal Server Error**. `sortBy=createdAt` works.
-- **Current workaround:** the Applications list sorts by amount only within the loaded page (`src/utils/applicationList.js`, `APPLICATION_SORTS`).
-- **Ask:** support `requestedAmount` as a sort field, or reject unsupported `sortBy` values with a **400** that lists the allowed fields. Please also check other unsupported fields for the same 500.
+### 12. Local development and CORS (Answered)
 
-### 12. CORS no longer allows localhost (Seen live)
+Staging shares the production gateway. Localhost origins remain blocked by design. Use a deployed frontend or a local development proxy.
 
-- The preflight for `POST /api/auth/open/signin` from origin `http://localhost:3000` fails ("does not have HTTP ok status").
-- `docs/BACKEND-CORS-VERCEL-HANDOFF.md` expects `http://localhost:3000` and `http://localhost:5173` to be allowed.
-- We worked around it with a temporary local Vite proxy for a read-only check. It wasn't committed.
-- **Ask:** confirm whether removing localhost was intentional. If local development against this gateway is expected, restore the localhost origins; otherwise, point us to a staging gateway.
+### 13. Borrower KYC (Answered)
 
-### 13. KYC status returns 403 for MD and committee (Seen live)
+`GET /api/auth/kyc/status/{userId}` returns the full record for `VIEW_ALL_LOANS` as well as `VIEW_USERS`. Staff detail uses `loan.userId`.
 
-- `GET /api/auth/kyc/status/{userId}` returns **403** for the managing director and credit committee accounts when they open an application. The officer's response wasn't captured.
-- It's called by `src/components/staff/review/StaffKycStatusCard.jsx`.
-- **Ask:** grant read access to staff who can `VIEW_ALL_LOANS`, or tell us which permission is intended so the frontend can hide the card for other roles.
+### 14. Pre-applications (Answered)
 
-### 14. Pre-application: required documents and link to the loan
+Staff and borrower responses include `loanId` once an application is submitted and null beforehand. Use this link directly. `requiredDocuments` covers product and employment status. Collateral and guarantor documents may be added later.
 
-- **Current workaround:** the frontend matches a pre-app to its application by the same borrower account, product and amount, and uses its own required-documents list (`src/utils/preAppMatch.js`).
-- **Ask:** add `requiredDocuments` and `loanId` (the resulting application, when one exists) to the pre-application response.
+## Review and decision
 
----
+### 1. Advisory score (Answered)
 
-## Existing items (numbering from `docs/agent-briefs/README.md`)
+`GET /api/lending/admin/loans/{id}/ratios/summary` allows `VIEW_ALL_LOANS`. Show the advisory score, grade, recommendation, parameters, evaluation time and stale or unscored state. Full appraisal access still requires `APPRAISE_LOAN_SECURITY`.
 
-### 1. Score readable by MD and committee
-- `GET …/ratios` requires `APPRAISE_LOAN_SECURITY`, so the MD and committee can't see the score they decide on.
-- The frontend no longer calls it for those roles and shows "Score not available to your role yet" (Seen live).
-- **Ask:** allow reading the ratios result with `VIEW_ALL_LOANS`, or add a read-only score summary to the loan response (score, band, recommendation, scored at, stale flag).
+### 2. Duplicate files (Answered)
 
-### 2. Content hash on loan documents
-- Duplicate-upload detection currently matches on file name and size. In the live case, one file was attached under six document types and all were marked verified.
-- The Key Fact Statement response already has `contentHash`; documents don't.
-- **Ask:** add `contentHash` (and keep `fileSize`) on `LoanDocumentResponse`. Consider warning or blocking on verification when the same hash is already verified under another type.
+Staff document lists and reviews include the SHA-256 `contentHash` when known. Borrower responses omit it. Matching hashes produce an informational warning and leave verification available.
 
-### 3. Governance evidence: referral and authority checks (governance control)
-- In the audit, the committee could record governance evidence before the MD referral. The frontend now blocks this and validates the form, but those are UI checks only.
-- **Ask:** on `POST …/governance-decisions`:
-  - reject the request when there's no current committee referral (409 with a blocker code);
-  - reject an `authorityLevel` that differs from `approval-authority.requiredAuthority` when that's configured;
-  - reject `decisionDate` in the future.
-- Also note that `GET …/approval-authority` returns `requiredAuthority: null` in production, so no authority is configured.
+### 3. Governance evidence checks (Shipped)
+- `POST /api/lending/admin/loans/{id}/governance-decisions` already required a current MD referral (409 `REFERRAL_REQUIRED`). The earlier audit description was incorrect.
+- Future decision dates now return 400. Approvals and conditional approvals below the required level return 409 `AUTHORITY_LEVEL_INSUFFICIENT`. The form accepts `MANAGING_DIRECTOR` and `CREDIT_COMMITTEE`. Escalation from MD to committee is allowed. Declines skip the minimum authority check.
+- Board evidence always returns 409 `UNRESOLVED_APPROVAL_POLICY`. There is no board approval path.
+- Staging returns `requiredAuthority: "MANAGING_DIRECTOR"` under one active rule covering all amounts and products.
 
-### 4. MD "return to officer"
-- The MD can only refer. There's no API action to send a file back to the officer or to decide within MD limits, so the frontend copy no longer promises one.
-- **Ask:** add a return-to-officer action if the business wants it.
+### 4. Return to officer (Answered)
 
-### 5. `totalOutstanding` includes undisbursed offers (Seen live)
-- The portfolio summary counted an OFFERED, undisbursed loan as outstanding.
-- **Current workaround:** the frontend shows "Disbursed loans only. Excludes N offers not yet paid out" by computing from `outstandingOnly=true` (one page of up to 100 loans).
-- **Ask:** exclude loans that haven't been disbursed from `totalOutstanding`, or return a separate disbursed-only total.
+`POST /api/lending/admin/loans/{id}/return-to-officer` requires `REFER_LOAN_TO_COMMITTEE` and a nonblank `reason` of up to 2,000 characters. The loan stays pending. The current referral is invalidated, the recommendation becomes stale and officers are emailed. A new recommendation clears the stale state. History records `RETURNED_TO_OFFICER` with the reason in `notes`. Only `CREDIT_REVIEW` supplies the current recommendation.
 
-### 6. Key Fact Statement and approver (mostly resolved on the frontend)
-- **Resolved:** the frontend now reads the actual field names (Seen live): KFS `loanTenureMonths`, `totalFeesAndCharges`, `loanAmount`, `presentedAt`; loan `approvedTenureMonths`, `approvedPrincipal`.
-- **Still open:**
-  - Document the `LoanKeyFactsResponse` fields, especially the total cost of credit field, which we couldn't identify.
-  - Add `approvedBy` / `approvedByName` / `approvedAt` to the loan response. The approver is currently taken from the governance decision.
+Staff list and detail use `recommendationStale` directly for returns, information requests and checklist changes. The flag is false when there is no recommendation. Review history supplies the return reason only.
 
-### 7. Queue filters on the loan list
-- `referredToCommittee=true` appears to filter correctly (Seen live). One pending, unreferred loan became 0 results. The positive case is unconfirmed because no file was referred.
-- **Ask:** confirm that it means "has a current, non-superseded referral". See also item 10.
+### 5. Disbursed portfolio totals (Shipped)
+The portfolio summary counts only disbursed loans for outstanding, overdue, due today and due in the next seven days. Upcoming monitoring and the `outstandingOnly`, `dueBefore` and `dueAfter` filters follow the same rule. The dashboard uses `totalOutstanding` directly.
 
-### 8. Committee-minutes document type
-- The governance form's `evidenceDocumentId` can only point at borrower documents.
-- **Ask:** add a document type for committee minutes or resolutions that staff can upload.
+### 6. Key facts and approver (Answered)
 
-### 9. Policy enforcement
-- A recommendation was accepted with 0 of 49 checklist answers saved and a 41-character note.
-- The frontend now requires reason categories for a decline and a justification of at least 40 characters, and warns when the checklist is incomplete. These are UI checks only.
-- **Ask:** decide and enforce the checklist policy and a conflict-of-interest block (for example, a staff account linked to the applicant) on `POST …/recommend`.
-- The request body is unchanged. Decline reasons are sent at the start of `notes` as `"Reasons: …. <text>"`, because `RecommendLoanRequest` has no reason field. A structured `reasonCategories` field would be better.
+Staff detail supplies `approvedBy`, optional `approvedByName` and `approvedAt` (the offer timestamp). They are null before approval. The total cost of credit is `totalInterestPayable + totalFeesAndCharges` from the offer or key facts.
+
+### 7. Referral filter (Answered)
+
+`referredToCommittee=true` selects only `CURRENT` referrals on `PENDING` or `AWAITING_BORROWER_INFORMATION` loans. Superseded, invalidated and consumed referrals are excluded. False applies no filter. The MD queue compares pending files with the current referral list.
+
+### 8. Committee minutes (Answered, dedicated type still open)
+
+No minutes or resolution document type was added. Continue using the existing evidence upload and `evidenceDocumentId`. A separate type would require backend support.
+
+### 9. Recommendation checklist (Answered, policy questions remain)
+
+Both recommendation outcomes require every answerable row in sections 1 to 7, including `S7_02`. On refusal, `POST /api/lending/admin/loans/{id}/recommend` returns 409 `APPRAISAL_CHECKLIST_INCOMPLETE` with the missing codes in `message` and makes no changes. Later checklist edits still make an existing recommendation stale.
+
+Conflict-of-interest enforcement remains unconfirmed. Decline reasons still travel in `notes`. A structured `reasonCategories` field remains a backend request.
 
 ---
 
 ## Contract notes (no change needed, for your awareness)
 
-- **Request bodies unchanged:** governance evidence still sends `{authorityLevel, decision, decisionReference, meetingReference?, decisionDate?, notes?, evidenceDocumentId?}`. The form now requires `decisionDate`.
+- **Governance request unchanged:** governance evidence still sends `{authorityLevel, decision, decisionReference, meetingReference?, decisionDate?, notes?, evidenceDocumentId?}`. The form now requires `decisionDate`.
 - **New frontend reads, all GET:**
   - `GET …/appraisal-checklist` for MD and committee (documented as `VIEW_ALL_LOANS`);
-  - `GET /admin/loans/{id}` per pending loan for queues (item 10);
-  - `GET …/committee-referral` per loan as a fallback when the referral filter looks ignored.
+  - `GET /api/lending/admin/loans?status=PENDING&referredToCommittee=true` for current referrals.
 - **Document upload:** the staff picker will be limited to the types the API accepts. The borrower page `src/pages/LoanDocuments.jsx` still offers values the API rejects (ID front/back, Passport, a 6-month statement option). That's a frontend fix, but please confirm the accepted list.

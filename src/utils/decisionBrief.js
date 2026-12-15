@@ -44,10 +44,10 @@ function numberOrNull(value) {
 }
 
 /** Counts only the questions that apply to this applicant: the same set the officer answers. */
-export function checklistCompletion(checklist, { employmentStatus } = {}) {
+export function checklistCompletion(checklist) {
   const all = list(checklist?.items ?? checklist)
   const hasAnswerableFlag = all.some((item) => item && typeof item === 'object' && 'answerable' in item)
-  const items = hasAnswerableFlag ? applicableSections(all, { employmentStatus }).items : all
+  const items = hasAnswerableFlag ? applicableSections(all).items : all
   if (!items.length) return { available: false, answered: 0, total: 0, complete: false }
   const answered = items.filter((item) => Boolean(item?.currentAnswer?.answer)).length
   return { available: true, answered, total: items.length, complete: answered === items.length }
@@ -112,9 +112,7 @@ export function buildDecisionBrief({
   const shortfall =
     disposableIncome !== null && expectedInstallment !== null && disposableIncome < expectedInstallment
 
-  const checklistState = checklistCompletion(checklist, {
-    employmentStatus: loan?.application?.employment?.employmentStatus,
-  })
+  const checklistState = checklistCompletion(checklist)
   const score = scoringSummary
     ? { available: true, summary: scoringSummary }
     : { available: false, summary: null }

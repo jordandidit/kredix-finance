@@ -1,6 +1,5 @@
 import { enumLabel } from '../../../utils/displayLabels.js'
-import ConfirmDialog from '../../portal/ConfirmDialog'
-import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref, requestVerification } from '../../../utils/documentIntegrity.js'
+import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../../../utils/documentIntegrity.js'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Upload } from 'lucide-react'
@@ -178,7 +177,6 @@ export default function DocumentsSection({
     }
   }
 
-  const [confirmation, setConfirmation] = useState(null)
   const warnings = duplicateWarnings(findDuplicateDocuments(documents), documentLabel)
   const handleBulkVerify = async () => {
     if (!selectedDocs.length || !onVerifyMany) return
@@ -225,22 +223,7 @@ export default function DocumentsSection({
   return (
     <div id="officer-documents" className="scroll-mt-24 space-y-4">
       {warnings.size > 0 && (
-        <Alert tone="warning">{warnings.size} attachments may be duplicates across document types. Compare them before verifying.</Alert>
-      )}
-      {confirmation && (
-        <ConfirmDialog
-          title="Verify possible duplicates?"
-          confirmLabel="Verify anyway"
-          onCancel={() => setConfirmation(null)}
-          onConfirm={() => {
-            setConfirmation(null)
-            confirmation.verify()
-          }}
-        >
-          {confirmation.flagged.map(doc => (
-            <p key={doc.id}>{documentLabel(doc.documentType)}: {warnings.get(doc)}</p>
-          ))}
-        </ConfirmDialog>
+        <Alert tone="warning">{warnings.size} attachments share file contents.</Alert>
       )}
       <Card>
         <h2 className="text-[16px] font-semibold">Document checklist</h2>
@@ -330,7 +313,7 @@ export default function DocumentsSection({
               <PrimaryButton
                 type="button"
                 disabled={Boolean(busy) || selectedDocs.length === 0}
-                onClick={() => requestVerification(selectedDocs, warnings, handleBulkVerify, setConfirmation)}
+                onClick={handleBulkVerify}
               >
                 {busy === 'doc-bulk'
                   ? 'Verifying…'
@@ -395,7 +378,7 @@ export default function DocumentsSection({
                   busy={busy}
                   viewingId={viewingId}
                   onView={handleView}
-                  onVerify={() => requestVerification([doc], warnings, () => onVerify(doc), setConfirmation)}
+                  onVerify={onVerify}
                   onReject={onReject}
                 />
               </li>

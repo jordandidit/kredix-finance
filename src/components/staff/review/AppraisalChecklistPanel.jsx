@@ -40,7 +40,6 @@ function staffLabel(id, currentUserId) {
  */
 export default function AppraisalChecklistPanel({
   loanId,
-  employmentStatus,
   active,
   canEdit,
   hasActiveRequest,
@@ -97,7 +96,7 @@ export default function AppraisalChecklistPanel({
     )
   }
 
-  const { items, deferred } = applicableSections(checklist.items || [], { employmentStatus })
+  const { items, deferred } = applicableSections(checklist.items || [])
   const editable = canEdit && checklist.editable && !hasActiveRequest
   const pending = editable ? suggestedDrafts(items, drafts) : drafts
   const { answered, total } = completion(items, pending)
@@ -193,7 +192,7 @@ export default function AppraisalChecklistPanel({
                 <li key={item.code} className="py-3">
                   <div className="grid gap-3 md:grid-cols-[1fr_190px] md:items-start">
                     <div>
-                      <p className="text-[14px] font-medium">{item.text}</p>
+                      <p className="text-[14px] font-medium">{item.code} {item.text}</p>
                       {pending[item.code] && !drafts[item.code] && (
                         <span className="text-xs font-semibold text-[#7A5B00]">Suggested from system record</span>
                       )}

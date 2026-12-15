@@ -1,3 +1,4 @@
+import PreApplicationDocuments from './PreApplicationDocuments'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
@@ -152,7 +153,7 @@ export default function GetStartedForm() {
         result?.message ||
         result?.data?.message ||
         t('getStarted.defaultDoneMessage')
-      setDone({ message, email: form.email })
+      setDone({ message, email: form.email, requiredDocuments: result?.data?.requiredDocuments ?? result?.requiredDocuments })
     } catch (err) {
       if (err?.status === 429) {
         setError(t('getStarted.errors.rateLimited'))
@@ -187,6 +188,7 @@ export default function GetStartedForm() {
             <Check className="size-7" aria-hidden />
           </span>
           <p className="mt-5 text-[15px] leading-relaxed text-[#3D4A44]">{done.message}</p>
+          <PreApplicationDocuments types={done.requiredDocuments} t={t} />
           {done.email ? (
             <p className="mt-3 text-[14px] text-[#68736C]">
               {t('getStarted.sentTo')} <span className="font-semibold text-[#111814]">{done.email}</span>

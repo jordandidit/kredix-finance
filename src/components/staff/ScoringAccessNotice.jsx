@@ -8,7 +8,7 @@ export default function ScoringAccessNotice({ loanId = null }) {
       <PageHeader eyebrow="Credit" title="Credit scoring" />
       <Notice
         tone="neutral"
-        title="You don't have access to credit scoring"
+        title="Officer scoring tools require appraisal access"
         action={
           <div className="flex flex-wrap gap-4 text-[13.5px] font-semibold">
             {loanId ? (
@@ -22,7 +22,7 @@ export default function ScoringAccessNotice({ loanId = null }) {
           </div>
         }
       >
-        Scores appear in the Decision tab of an application when they are available to your role.
+        Loan reviewers can read the advisory score on the application.
       </Notice>
     </div>
   )

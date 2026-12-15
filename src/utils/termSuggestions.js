@@ -24,14 +24,5 @@ export function applyOptionToRecommendation(current, option) {
 /** True when the officer can still submit a (new) recommendation on this loan. */
 export function canStillRecommend(loan) {
   if (String(loan?.status || '').toUpperCase() !== 'PENDING') return false
-  const stale =
-    loan.recommendationStale === true ||
-    loan.currentRecommendationStale === true ||
-    loan.creditRecommendationStale === true ||
-    String(
-      loan.currentRecommendationStatus || loan.recommendationStatus || loan.currentRecommendation?.status || '',
-    )
-      .toUpperCase()
-      .includes('STALE')
-  return stale || !loan.currentRecommendation
+  return loan.recommendationStale === true || !loan.currentRecommendation
 }

@@ -75,7 +75,7 @@ export default function MdDecisionBrief({ loan, brief, scoringHref = null }) {
           {score.available ? (
             <p>{score.summary}</p>
           ) : (
-            <p className="font-normal">Score not available to your role yet.</p>
+            <p className="font-normal">Score unavailable.</p>
           )}
           {score.available && scoringHref ? (
             <Link to={scoringHref} className="mt-1 inline-block text-[13px] font-semibold text-[#0F6B4F] hover:underline">
@@ -124,7 +124,7 @@ export default function MdDecisionBrief({ loan, brief, scoringHref = null }) {
         >
           {documents.duplicateGroups ? (
             <>
-              <p>Possible duplicate attachments across document types: {documents.duplicateFiles.join(', ')}</p>
+              <p>Matching file contents: {documents.duplicateFiles.join(', ')}</p>
               <p className="mt-0.5 text-[12.5px] font-normal text-[#68736C]">
                 Filename matches alone cannot establish identical file contents.
               </p>

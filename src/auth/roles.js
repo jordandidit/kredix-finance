@@ -139,10 +139,7 @@ export function canUpdateConditions(user) {
 }
 
 export function canReferToCommittee(user) {
-  return (
-    hasPermission(user, PERMISSIONS.REFER_LOAN_TO_COMMITTEE) ||
-    hasRole(user, ROLES.MANAGING_DIRECTOR)
-  )
+  return hasPermission(user, PERMISSIONS.REFER_LOAN_TO_COMMITTEE)
 }
 
 export function canConfirmGuarantee(user) {

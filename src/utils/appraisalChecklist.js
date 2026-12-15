@@ -65,17 +65,10 @@ export function suggestedAnswer(item) {
   return ''
 }
 
-export function applicableSections(items, { employmentStatus } = {}) {
-  const visible = items.filter(item => {
-    const title = [item.section, item.subsection].join(' ').replaceAll('_', ' ')
-    if (['EMPLOYED', 'SALARIED'].includes(employmentStatus)) return !/self[- ]employed/i.test(title)
-    if (['SELF_EMPLOYED', 'BUSINESS_OWNER'].includes(employmentStatus)) return !/salaried/i.test(title)
-    return true
-  })
-  // Post-appraisal records are informational. Never hide an editable question.
+export function applicableSections(items) {
   return {
-    items: visible.filter(item => item.answerable),
-    deferred: visible.filter(item => !item.answerable),
+    items: items.filter(item => item.answerable),
+    deferred: items.filter(item => !item.answerable),
   }
 }
 

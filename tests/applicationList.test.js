@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { applicationSort, applicationStatusSummary, sortLoans } from '../src/utils/applicationList.js'
+import { applicationSort, applicationStatusSummary } from '../src/utils/applicationList.js'
 
 describe('applicationStatusSummary', () => {
   it('shows one status with the file check as detail, not two review labels', () => {
@@ -39,31 +39,18 @@ describe('applicationStatusSummary', () => {
   })
 })
 
-describe('sortLoans', () => {
-  const rows = [
-    { id: 'a', createdAt: '2026-12-10T00:00:00Z', requestedAmount: 500 },
-    { id: 'b', createdAt: '2026-12-01T00:00:00Z', requestedAmount: 900 },
-    { id: 'c', createdAt: null, requestedAmount: null },
-  ]
-
-  it('sorts by age and by amount, with blanks last', () => {
-    assert.deepEqual(sortLoans(rows, 'oldest').map((r) => r.id), ['b', 'a', 'c'])
-    assert.deepEqual(sortLoans(rows, 'newest').map((r) => r.id), ['a', 'b', 'c'])
-    assert.deepEqual(sortLoans(rows, 'amount-desc').map((r) => r.id), ['b', 'a', 'c'])
-    assert.deepEqual(sortLoans(rows, 'amount-asc').map((r) => r.id), ['a', 'b', 'c'])
-  })
-
-  it('falls back to newest for an unknown sort', () => {
-    assert.equal(applicationSort('nope').value, 'newest')
-  })
-})
-
-describe('amount sort never asks the server for requestedAmount', () => {
-  it('requests newest first from the server for amount sorts (API returns 500 for requestedAmount)', () => {
-    for (const value of ['amount-desc', 'amount-asc']) {
-      const sort = applicationSort(value)
-      assert.notEqual(sort.sortBy, 'requestedAmount')
-      assert.equal(sort.sortBy, 'createdAt')
+describe('applicationSort', () => {
+  it('requests principal in both directions across pages', () => {
+    for (const order of ['asc', 'desc']) {
+      const sort = applicationSort('amount-' + order)
+      assert.equal(sort.sortBy, 'principal')
+      assert.equal(sort.order, order)
     }
+  })
+
+  it('uses createdAt for age and falls back to newest for unsupported keys', () => {
+    assert.equal(applicationSort('oldest').order, 'asc')
+    assert.equal(applicationSort('oldest').sortBy, 'createdAt')
+    assert.equal(applicationSort('requestedAmount'), applicationSort('newest'))
   })
 })

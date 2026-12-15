@@ -242,6 +242,10 @@ export function updateAppraisalChecklist(loanId, payload) {
   return api.put(`/api/lending/admin/loans/${loanId}/appraisal-checklist`, payload)
 }
 
+export function returnLoanToOfficer(loanId, reason) {
+  return api.post(`/api/lending/admin/loans/${loanId}/return-to-officer`, { reason })
+}
+
 export function referLoanToCommittee(loanId, payload) {
   return api.post(`/api/lending/admin/loans/${loanId}/committee-referral`, payload)
 }

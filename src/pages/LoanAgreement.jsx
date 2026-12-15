@@ -220,7 +220,11 @@ function Offer({ loanId }) {
                   label: 'Total amount to repay',
                   value: formatMoney(offer.totalAmountToRepay ?? offer.scheduledTotalPayable, currency),
                 },
-                ...(offer.totalInterest != null ? [{ label: 'Total interest', value: formatMoney(offer.totalInterest, currency) }]
+                ...(facts.totalCostOfCredit != null
+                  ? [{ label: 'Total cost of credit', value: formatMoney(facts.totalCostOfCredit, currency) }] : []),
+                ...(offer.totalInterestPayable != null
+                  ? [{ label: 'Total interest', value: formatMoney(offer.totalInterestPayable, currency) }]
+                  : offer.totalInterest != null ? [{ label: 'Total interest', value: formatMoney(offer.totalInterest, currency) }]
                   : facts.totalInterest != null ? [{ label: 'Total interest (derived)', value: formatMoney(facts.totalInterest, currency) }] : []),
                 ...(offer.annualRateNominal != null ? [{ label: 'Nominal annual rate', value: offer.annualRateNominal + '%' }]
                   : facts.annualRateNominal != null ? [{ label: 'Nominal annual rate (derived)', value: facts.annualRateNominal + '%' }] : []),

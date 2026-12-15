@@ -30,6 +30,10 @@ describe('documentTypeOptionGroups', () => {
 })
 
 describe('requiredDocumentTypesFor', () => {
+  it('respects an explicitly empty pre-application list', () => {
+    assert.deepEqual(requiredDocumentTypesFor({ requiredDocuments: [] }), [])
+  })
+
   it('uses the required list the API sends', () => {
     assert.deepEqual(
       requiredDocumentTypesFor({ requiredDocuments: ['NATIONAL_ID_OR_PASSPORT', 'ASSET_QUOTATION'] }),

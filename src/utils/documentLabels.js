@@ -218,9 +218,9 @@ function typeList(value) {
  * shows: the personal package, plus Asset quotation for asset-finance products.
  */
 export function requiredDocumentTypesFor(detail, documents = []) {
+  if (Array.isArray(detail?.requiredDocuments)) return typeList(detail.requiredDocuments).map(normalizeDocumentType)
   const uploaded = (documents || []).map((doc) => doc?.documentType || doc?.type).filter(Boolean)
   const fromApi = [
-    ...typeList(detail?.requiredDocuments),
     ...typeList(detail?.requiredDocumentTypes),
     ...typeList(detail?.documentSummary?.required),
     ...typeList(detail?.draft?.requiredDocuments),
@@ -252,7 +252,7 @@ export function documentPresenceStatus(doc) {
  * @returns {{ type: string, label: string, hint: string, status: 'verified'|'uploaded'|'rejected'|'missing', docs: object[] }[]}
  */
 export function buildDocumentChecklist(requiredTypes, documents = []) {
-  const required = (requiredTypes?.length ? requiredTypes : DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
+  const required = (requiredTypes ?? DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
     normalizeDocumentType,
   )
   const byType = new Map()

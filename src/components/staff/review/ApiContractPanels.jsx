@@ -496,7 +496,7 @@ export function GovernanceDecisionsPanel({
               required
               hint={
                 requiredAuthority
-                  ? `This loan needs a decision by ${authorityLabel(requiredAuthority).toLowerCase()}.`
+                  ? `Minimum authority for approval is ${authorityLabel(requiredAuthority).toLowerCase()}.`
                   : 'Approval authority for this loan is not configured. Choose the body that decided.'
               }
             >

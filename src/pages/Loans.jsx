@@ -397,7 +397,7 @@ export default function Loans() {
           ) : null}
         </div>
       )}
-      <MyPreApplications loans={loans} />
+      <MyPreApplications />
     </div>
   )
 }

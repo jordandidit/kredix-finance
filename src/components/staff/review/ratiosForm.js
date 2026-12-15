@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/money.js'
 import { enumLabel } from '../../../utils/displayLabels.js'
 /**
  * RATIOS 5 Cs pilot — form mapping, validation and display helpers.
@@ -1231,4 +1232,18 @@ export function scoringInstallment(view, prefill) {
   const figures = view?.latestResult?.result?.figures
   return figures?.installment ?? figures?.expectedInstallment ?? view?.inputs?.installment ??
     prefill?.installment ?? prefill?.inputs?.installment
+}
+
+export function advisoryScoreText(summary) {
+  if (summary?.scored === false) return 'Not scored yet'
+  if (!summary?.scored) return 'Score unavailable'
+  return [
+    'Advisory score ' + formatFraction(summary.totalScore),
+    summary.gradeLabel || summary.grade,
+    RECOMMENDATION_LABELS[summary.recommendation],
+    summary.parameterVersion != null ? `Parameters v${summary.parameterVersion}` : null,
+    summary.parameterStatus && enumLabel(summary.parameterStatus),
+    summary.evaluatedAt && formatDateTime(summary.evaluatedAt),
+    summary.stale && 'Officer inputs changed since this score',
+  ].filter(Boolean).join(' \u00b7 ')
 }

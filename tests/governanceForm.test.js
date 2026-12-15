@@ -1,9 +1,11 @@
+import { userMessageFromError } from '../src/api/errors.js'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   allowedDecisions,
   buildGovernancePayload,
   governanceSummary,
+  GOVERNANCE_AUTHORITY_LEVELS,
   initialGovernanceForm,
   referredRecommendation,
   requiredAuthorityOf,
@@ -98,13 +100,41 @@ describe('validateGovernanceForm', () => {
     assert.match(errors.decision, /only a decline/i)
   })
 
-  it('rejects an authority that differs from the required authority', () => {
-    const { valid, errors } = validateGovernanceForm(
+  it('allows escalation from MD to credit committee for both approval decisions', () => {
+    for (const decision of ['APPROVED', 'APPROVED_WITH_CONDITIONS']) {
+      const form = { ...complete, decision }
+      const md = { approvalAuthority: { requiredAuthority: 'MANAGING_DIRECTOR' }, now }
+      const committee = { approvalAuthority: { requiredAuthority: 'CREDIT_COMMITTEE' }, now }
+      assert.equal(validateGovernanceForm(form, md).valid, true)
+      assert.equal(validateGovernanceForm(form, committee).valid, true)
+      const lower = validateGovernanceForm({ ...form, authorityLevel: 'MANAGING_DIRECTOR' }, committee)
+      assert.match(lower.errors.authorityLevel, /credit committee/i)
+      for (const authorityLevel of ['BOARD_COMMITTEE', 'BOARD_OF_DIRECTORS']) {
+        assert.ok(validateGovernanceForm({ ...form, authorityLevel }, committee).errors.authorityLevel)
+      }
+    }
+  })
+
+  it('offers only MD and credit committee and refuses board evidence even for declines', () => {
+    assert.deepEqual(GOVERNANCE_AUTHORITY_LEVELS.map(item => item.value), ['MANAGING_DIRECTOR', 'CREDIT_COMMITTEE'])
+    for (const authorityLevel of ['BOARD_COMMITTEE', 'BOARD_OF_DIRECTORS']) {
+      assert.ok(validateGovernanceForm({ ...complete, authorityLevel }, { now }).errors.authorityLevel)
+    }
+  })
+
+  it('does not apply the approval minimum to declines', () => {
+    const result = validateGovernanceForm(
       { ...complete, authorityLevel: 'MANAGING_DIRECTOR' },
       { approvalAuthority: { requiredAuthority: 'CREDIT_COMMITTEE' }, recommendation: 'DECLINE', now },
     )
-    assert.equal(valid, false)
-    assert.match(errors.authorityLevel, /credit committee/i)
+    assert.equal(result.valid, true)
+  })
+
+  it('explains governance conflicts and preserves other server messages', () => {
+    const conflict = (code) => userMessageFromError({ status: 409, code, message: 'Review this decision.' })
+    assert.match(conflict('AUTHORITY_LEVEL_INSUFFICIENT'), /cannot approve/i)
+    assert.match(conflict('REFERRAL_REQUIRED'), /managing director must refer/i)
+    assert.equal(conflict('OTHER'), 'Review this decision.')
   })
 
   it('rejects a future decision date', () => {

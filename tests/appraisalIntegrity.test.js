@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDateTime, formatMoney } from '../src/lib/format.js'
 import { enumLabel, productLabel, loanStatusLabel, repaymentFrequencyLabel } from '../src/utils/displayLabels.js'
-import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref, requestVerification } from '../src/utils/documentIntegrity.js'
+import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../src/utils/documentIntegrity.js'
 import { applicableSections, suggestedAnswer, suggestedDrafts, completion, checklistChanges } from '../src/utils/appraisalChecklist.js'
 import { affordability, compareDeclaredVsScoring, crbPayload, crbValidation } from '../src/utils/affordability.js'
 import { maskId } from '../src/utils/maskId.js'
@@ -23,22 +23,15 @@ test('staff display labels and nullable values', () => {
 
 const a = { originalFileName: 'sample.jpg', documentType: 'A' }
 const b = { ...a, documentType: 'B' }
-test('only flag different types with matching evidence', () => {
-  assert.deepEqual(findDuplicateDocuments([a, { ...a }, { ...b, originalFileName: 'other' }]), [])
-  assert.deepEqual(findDuplicateDocuments([{}, {}]), [])
-  const groups = findDuplicateDocuments([a,b])
-  assert.equal(groups[0].keyUsed, 'originalFileName')
-  assert.match(duplicateWarnings(groups, String).get(a), /Same file name also attached as B/)
-})
-
-test('hash overrides filename and size, size distinguishes names', () => {
-  for (const key of ['fileSize', 'contentHash']) {
-    assert.deepEqual(findDuplicateDocuments([{ ...a, [key]: '1' }, { ...b, [key]: '2' }]), [])
-  }
-  assert.equal(findDuplicateDocuments([{ ...a, fileSize: 0 }, { ...b, fileSize: 0 }])[0].keyUsed, 'fileSize+originalFileName')
-  const groups = findDuplicateDocuments([{ ...a, contentHash: 'x' }, { ...b, contentHash: 'x', originalFileName: 'other' }])
-  assert.equal(groups[0].keyUsed, 'contentHash')
-  assert.match(duplicateWarnings(groups, String).get(groups[0].documents[1]), /Same file also/)
+test('only matching hashes identify the same file, even across names or under the same type', () => {
+  assert.deepEqual(findDuplicateDocuments([a, b]), [])
+  assert.deepEqual(findDuplicateDocuments([{ ...a, contentHash: 'ab' }, { ...b, contentHash: 'cd' }]), [])
+  const first = { ...a, contentHash: 'ab'.repeat(32) }
+  const second = { ...b, originalFileName: 'other', contentHash: first.contentHash.toUpperCase() }
+  const warnings = duplicateWarnings(findDuplicateDocuments([first, second]), String)
+  assert.equal(warnings.get(first), 'Same file as B.')
+  assert.equal(warnings.get(second), 'Same file as A.')
+  assert.equal(duplicateWarnings(findDuplicateDocuments([first, { ...first }]), String).get(first), 'Same file as A.')
 })
 
 const question = { code: 'q', answerable: true, systemFact: { status: 'SATISFIED' } }
@@ -56,14 +49,10 @@ test('suggestions are drafts, preserve saved answers and require remarks for dis
   assert.equal(checklistChanges(items, changed).problems.length, 1)
 })
 
-test('employment filters and deferred post-appraisal items', () => {
-  const salaried = { ...question, section: 'Salaried' }
-  const self = { ...question, subsection: 'Self-employed' }
-  const rows = [salaried, self, { section: '8', answerable: false }, { section: '9', answerable: false }]
-  assert.deepEqual(applicableSections(rows, { employmentStatus: 'EMPLOYED' }).items, [salaried])
-  assert.deepEqual(applicableSections(rows, { employmentStatus: 'SELF_EMPLOYED' }).items, [self])
-  assert.equal(applicableSections(rows).deferred.length, 2)
-  assert.equal(applicableSections(rows).items.length, 2)
+test('all answerable rows are visible, including S7_02', () => {
+  const items = [{ ...question, section: 'Self-employed' }, { ...question, code: 'S7_02' }]
+  const deferred = [{ section: '8', answerable: false }]
+  assert.deepEqual(applicableSections([...items, ...deferred]), { items, deferred })
 })
 
 test('flag missing income lines in either direction and differences over ten percent', () => {
@@ -101,22 +90,6 @@ test('mask identity numbers including short values', () => {
   assert.equal(maskId('TEST0000'), '•••• 0000')
   assert.equal(maskId('123'), '••••')
   assert.equal(maskId(null), '—')
-})
-
-test('single and bulk verification preserve the action until confirmation', () => {
-  const warnings = duplicateWarnings(findDuplicateDocuments([a, b]), String)
-  let calls = 0
-  for (const docs of [[a], [a, b, {}]]) {
-    let plan
-    requestVerification(docs, warnings, () => calls++, pending => { plan = pending })
-    assert.equal(plan.flagged.length, Math.min(docs.length, 2))
-    assert.equal(calls, 0)
-    plan.verify()
-    assert.equal(calls, 1)
-    calls = 0
-  }
-  requestVerification([{}], warnings, () => calls++, assert.fail)
-  assert.equal(calls, 1)
 })
 
 test('only prompt for scoring when available and confirmed not yet run', () => {

@@ -6,10 +6,8 @@
  */
 
 export const GOVERNANCE_AUTHORITY_LEVELS = [
-  { value: 'MANAGING_DIRECTOR', label: 'Managing director' },
-  { value: 'CREDIT_COMMITTEE', label: 'Credit committee' },
-  { value: 'BOARD_COMMITTEE', label: 'Board committee' },
-  { value: 'BOARD_OF_DIRECTORS', label: 'Board of directors' },
+  { value: 'MANAGING_DIRECTOR', rank: 1, label: 'Managing director' },
+  { value: 'CREDIT_COMMITTEE', rank: 2, label: 'Credit committee' },
 ]
 
 export const GOVERNANCE_DECISIONS = [
@@ -21,7 +19,7 @@ export const GOVERNANCE_DECISIONS = [
 /** Minimum note length when the recorded decision goes against the officer's recommendation. */
 export const OVERRULE_NOTES_MIN = 20
 
-const AUTHORITY_VALUES = new Set(GOVERNANCE_AUTHORITY_LEVELS.map((item) => item.value))
+const authorityRank = new Map(GOVERNANCE_AUTHORITY_LEVELS.map(({ value, rank }) => [value, rank]))
 
 export function authorityLabel(value) {
   return GOVERNANCE_AUTHORITY_LEVELS.find((item) => item.value === value)?.label || ''
@@ -34,7 +32,7 @@ export function decisionLabel(value) {
 /** The authority level the server says this loan needs, when it is known and valid. */
 export function requiredAuthorityOf(approvalAuthority) {
   const value = String(approvalAuthority?.requiredAuthority || '').toUpperCase()
-  return AUTHORITY_VALUES.has(value) ? value : null
+  return authorityRank.has(value) ? value : null
 }
 
 /**
@@ -100,9 +98,11 @@ export function validateGovernanceForm(
   const required = requiredAuthorityOf(approvalAuthority)
 
   if (!authority) errors.authorityLevel = 'Choose the authority that made this decision.'
-  else if (!AUTHORITY_VALUES.has(authority)) errors.authorityLevel = 'Choose a valid authority level.'
-  else if (required && authority !== required) {
-    errors.authorityLevel = `This loan needs a decision by ${authorityLabel(required).toLowerCase()}.`
+  else if (!authorityRank.has(authority)) errors.authorityLevel = 'Choose a valid authority level.'
+  else if (decision === 'APPROVED' || decision === 'APPROVED_WITH_CONDITIONS') {
+    if (required && authorityRank.get(authority) < authorityRank.get(required)) {
+      errors.authorityLevel = `Approval requires at least the ${authorityLabel(required).toLowerCase()}.`
+    }
   }
 
   const allowed = allowedDecisions(recommendation).map((item) => item.value)

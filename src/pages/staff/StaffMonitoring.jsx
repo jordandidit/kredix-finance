@@ -16,8 +16,6 @@ import { messageFromError } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
 import { canViewAllLoans, canViewLoanFinancials } from '../../auth/roles'
 import {
-  getAdminLoan,
-  getCommitteeReferral,
   getPortfolioSummary,
   getUpcomingRepayments,
   listAdminLoans,
@@ -82,9 +80,6 @@ function QueueCard({ queue }) {
             ? 'Nothing found in the files checked'
             : 'Nothing waiting'}
       </p>
-      {queue.incomplete ? (
-        <p className="mt-1 text-[12px] font-medium text-[#7A5B00]">Queue may be incomplete</p>
-      ) : null}
       <p className="mt-2 text-[12px] font-semibold text-[#0F6B4F]">Open queue →</p>
     </Link>
   )
@@ -246,7 +241,6 @@ export default function StaffMonitoring() {
   const [upcoming, setUpcoming] = useState([])
   const [overdue, setOverdue] = useState([])
   const [preApps, setPreApps] = useState(null)
-  const [outstandingPage, setOutstandingPage] = useState(null)
   const [queues, setQueues] = useState(null)
   const [queueError, setQueueError] = useState('')
   const hasQueues = seePortfolio && queuesForUser(user).length > 0
@@ -259,15 +253,13 @@ export default function StaffMonitoring() {
       setLoading(true)
       setError('')
       try {
-        const [summaryResult, upcomingResult, overdueResult, receivedResult, claimedResult, outstandingResult] = await Promise.allSettled([
+        const [summaryResult, upcomingResult, overdueResult, receivedResult, claimedResult] = await Promise.allSettled([
           seePortfolio ? getPortfolioSummary() : Promise.resolve(null),
           seeUpcoming ? getUpcomingRepayments(7) : Promise.resolve([]),
           seePortfolio ? listAdminLoans({ overdueOnly: true, page: 0, limit: 20 }) : Promise.resolve({ content: [] }),
           // Counts only: limit 1 and read totalElements from the page.
           seePortfolio ? listAdminPreApplications({ status: 'RECEIVED', page: 0, limit: 1 }) : Promise.resolve(null),
           seePortfolio ? listAdminPreApplications({ status: 'CLAIMED', page: 0, limit: 1 }) : Promise.resolve(null),
-          // Loans with a balance, to check the Outstanding total against disbursed loans only.
-          seePortfolio ? listAdminLoans({ outstandingOnly: true, page: 0, limit: 100 }) : Promise.resolve(null),
         ])
         if (cancelled) return
         if (receivedResult.status === 'fulfilled' && claimedResult.status === 'fulfilled' && receivedResult.value) {
@@ -276,7 +268,6 @@ export default function StaffMonitoring() {
           setPreApps({ waiting, claimed, total: waiting + claimed })
         }
         if (summaryResult.status === 'fulfilled') setSummary(summaryResult.value)
-        setOutstandingPage(outstandingResult.status === 'fulfilled' ? outstandingResult.value : null)
         if (upcomingResult.status === 'fulfilled') {
           setUpcoming(Array.isArray(upcomingResult.value) ? upcomingResult.value : [])
         }
@@ -301,7 +292,7 @@ export default function StaffMonitoring() {
   useEffect(() => {
     if (!hasQueues) return undefined
     let cancelled = false
-    loadStaffQueues(user, { listLoans: listAdminLoans, getReferral: getCommitteeReferral, getLoan: getAdminLoan })
+    loadStaffQueues(user, { listLoans: listAdminLoans })
       .then((result) => {
         if (!cancelled) setQueues(result.queues)
       })
@@ -340,18 +331,17 @@ export default function StaffMonitoring() {
   const balanceData = useMemo(() => {
     if (!summary) return []
     return [
-      // Same figure as the Outstanding card (disbursed loans only when it can be checked).
-      { name: 'Outstanding', value: Number(outstandingCard(summary, outstandingPage).value) || 0 },
+      { name: 'Outstanding', value: Number(outstandingCard(summary).value) || 0 },
       { name: 'Disbursed', value: Number(summary.totalPrincipalDisbursed) || 0 },
       { name: 'Repaid', value: Number(summary.totalRepaid) || 0 },
       { name: 'Overdue amt', value: Number(summary.totalOverdue) || 0 },
       { name: 'Due 7 days', value: Number(summary.dueNext7DaysAmount) || 0 },
     ].filter((row) => row.value > 0)
-  }, [summary, outstandingPage])
+  }, [summary])
 
   if (loading) return <LoadingScreen label="Loading dashboard" />
 
-  const outstanding = outstandingCard(summary, outstandingPage)
+  const outstanding = outstandingCard(summary)
 
   const exportReport = () =>
     buildPortfolioReport({
@@ -445,7 +435,6 @@ export default function StaffMonitoring() {
           <Stat
             label={outstanding.label}
             value={formatMoney(outstanding.value)}
-            hint={outstanding.hint}
             to="/staff/loans"
           />
           <Stat
