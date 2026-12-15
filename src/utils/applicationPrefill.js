@@ -93,7 +93,6 @@ export function prefillFromPriorApplication(values, application) {
   const mapped = mapDraftToFormValues(seed, values)
   // A previous payslip is not an answer about today's salary.
   mapped.financialPosition.incomeBasis = values.financialPosition.incomeBasis
-  mapped.financialPosition.deductedTotal = values.financialPosition.deductedTotal
   mapped.liabilities = mapped.liabilities.map(row => ({ ...row, deducted: '' }))
   return {
     ...prefillWork(values, mapped),

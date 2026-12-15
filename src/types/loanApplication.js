@@ -84,8 +84,6 @@ export const defaultApplication = {
   },
   financialPosition: {
     incomeBasis: '',
-    summaryOnly: false,
-    deductedTotal: '',
     salaryIncome: '',
     otherIncome: '',
     rent: '',
@@ -134,8 +132,10 @@ export const defaultApplication = {
   },
   declaration: {
     acknowledged: false,
+    thirdPartyVerification: false,
+    creditBureauConsent: false,
     signedName: '',
-    signedDate: '',
+    language: '',
   },
 }
 

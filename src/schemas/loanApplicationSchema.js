@@ -1,6 +1,6 @@
 import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../constants/lending.js'
 import { factErrors } from '../utils/applicationFacts.js'
-import { payBasis, summaryMode, wholePart } from '../utils/applicationWork.js'
+import { payBasis, wholePart } from '../utils/applicationWork.js'
 import { z } from 'zod'
 import { MIN_PRINCIPAL_RWF } from '../constants/lending.js'
 import { requiredDocumentKeys } from '../services/applicationMapper.js'
@@ -178,8 +178,6 @@ export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIEL
           employment: z.object({ status: optionalString }).optional(),
           financialPosition: z.object({
             incomeBasis: optionalString,
-            summaryOnly: z.boolean().optional(),
-            deductedTotal: optionalAmount,
             salaryIncome: optionalAmount,
             otherIncome: optionalAmount,
             rent: optionalAmount,
@@ -207,16 +205,6 @@ export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIEL
             ctx.addIssue({ code: 'custom', path: ['financialPosition', 'incomeBasis'], message: t('chooseAnswer') })
           }
           if (data.hasLiabilities !== 'yes') return
-          if (summaryMode(data)) {
-            const { deductedTotal, existingLoanRepayments } = data.financialPosition
-            if (!(Number(existingLoanRepayments) > 0)) {
-              ctx.addIssue({ code: 'custom', path: ['financialPosition', 'existingLoanRepayments'], message: t('errors.positive') })
-            }
-            if (deductedTotal === '' || !(Number(deductedTotal) >= 0 && Number(deductedTotal) <= Number(existingLoanRepayments))) {
-              ctx.addIssue({ code: 'custom', path: ['financialPosition', 'deductedTotal'], message: t('deductLimit') })
-            }
-            return
-          }
           if (!data.liabilities.length) {
             ctx.addIssue({ code: 'custom', path: ['liabilities'], message: t('errors.liability') })
             return
@@ -320,17 +308,16 @@ export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIEL
         .object({
           declaration: z.object({
             acknowledged: z.boolean(),
+            thirdPartyVerification: z.boolean().optional(),
+            creditBureauConsent: z.boolean().optional(),
             signedName: requiredString(t('errors.signedName')),
-            signedDate: requiredString(t('errors.signedDate')),
           }),
         })
         .superRefine((data, ctx) => {
-          if (!data.declaration.acknowledged) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['declaration', 'acknowledged'],
-              message: t('errors.declarationAck'),
-            })
+          for (const key of ['acknowledged', 'thirdPartyVerification', 'creditBureauConsent']) {
+            if (data.declaration[key] !== true) {
+              ctx.addIssue({ code: 'custom', path: ['declaration', key], message: t('errors.declarationAck') })
+            }
           }
         })
 

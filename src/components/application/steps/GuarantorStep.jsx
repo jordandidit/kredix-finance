@@ -35,6 +35,11 @@ export default function GuarantorStep({ t }) {
             <FormInput name="guarantor.relationship" label={t('fields.relationship')} required />
           </div>
           <AddressFields prefix="guarantor" t={t} required={false} />
+          {GUARANTOR_SELF_CONFIRM && (
+            <p className="rounded-[16px] border border-[#E4E9E6] bg-[#F3FAF6] p-4 text-[14px] leading-relaxed text-[#3D4A44]">
+              {t('guarantorInviteNote')}
+            </p>
+          )}
           {APPLICATION_EXTENDED_FIELDS && !GUARANTOR_SELF_CONFIRM && <GuarantorFinances t={t} />}
           {!GUARANTOR_SELF_CONFIRM && <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
             <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('guarantorDeclaration')}</p>

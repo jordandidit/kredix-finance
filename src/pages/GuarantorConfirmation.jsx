@@ -21,6 +21,9 @@ export default function GuarantorConfirmation() {
       <Card>
         <FormProvider {...methods}>
           <fieldset disabled={!available} className="space-y-4">
+            {/* Identity check by a code sent to the guarantor's email. No SMS. */}
+            <p className="text-[14px] text-[#3D4A44]">{t('emailCodeHint')}</p>
+            <FormInput name="emailCode" label={t('emailCode')} inputMode="numeric" maxLength={6} autoComplete="one-time-code" required />
             <FormInput name="guarantor.fullName" label={t('fields.fullName')} required />
             <FormInput name="guarantor.telephone" type="tel" label={t('fields.telephone')} required />
             <FormInput name="guarantor.email" type="email" label={t('fields.email')} />

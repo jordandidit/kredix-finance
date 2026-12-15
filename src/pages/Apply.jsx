@@ -1,4 +1,3 @@
-import { summaryMode } from '../utils/applicationWork'
 import { getKycDetails, getKycStatus } from '../services/kycService'
 import { resolveKycView } from '../utils/kycDisplay'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -269,7 +268,7 @@ function ApplyWizard({ user }) {
     methods.clearErrors()
     setSubmitError('')
     const values = methods.getValues()
-    if (values.hasLiabilities === 'yes' && !summaryMode(values) && !(values.liabilities || []).length) {
+    if (values.hasLiabilities === 'yes' && !(values.liabilities || []).length) {
       methods.setValue('liabilities', [createLiability()], { shouldDirty: true })
     }
     const parsed = createStepSchema(STEPS[step].id, t).safeParse(methods.getValues())
@@ -297,9 +296,8 @@ function ApplyWizard({ user }) {
       if (name && !methods.getValues('declaration.signedName')) {
         methods.setValue('declaration.signedName', name)
       }
-      if (!methods.getValues('declaration.signedDate')) {
-        methods.setValue('declaration.signedDate', new Date().toISOString().slice(0, 10))
-      }
+      // The server records the acceptance time; we only note the language shown.
+      methods.setValue('declaration.language', lang)
     }
     const draft = serverDraftRef.current
     advancingRef.current = true

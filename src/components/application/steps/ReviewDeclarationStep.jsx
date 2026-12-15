@@ -1,6 +1,6 @@
-import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../../../constants/lending'
+import { APPLICATION_EXTENDED_FIELDS, DECLARATION_KEYS, GUARANTOR_SELF_CONFIRM } from '../../../constants/lending'
 import { factReview, incomeTotal } from '../../../utils/applicationFacts'
-import { payBasis, summaryMode, businessApplicant } from '../../../utils/applicationWork'
+import { payBasis } from '../../../utils/applicationWork'
 import { useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
@@ -120,8 +120,7 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
             <Row label={t('fields.existingLoanRepayments')} value={fp.existingLoanRepayments === '' ? '' : formatRwfDisplay(fp.existingLoanRepayments)} />
             <Row label={t('fields.hasLiabilities')} value={values.hasLiabilities === 'yes' ? t('yes') : values.hasLiabilities === 'no' ? t('no') : ''} />
             {payBasis(values) && <Row label={t('basisQuestion')} value={t(payBasis(values) === 'NET_SALARY' ? 'yes' : 'no')} />}
-            {summaryMode(values) && <Row label={t('deductTotal')} value={formatRwfDisplay(fp.deductedTotal)} />}
-            {values.hasLiabilities === 'yes' && !summaryMode(values) && (values.liabilities || []).map((row, i) => (
+            {values.hasLiabilities === 'yes' && (values.liabilities || []).map((row, i) => (
               <Row
                 key={row.id || i}
                 label={`${t('fields.lender')} ${i + 1}`}
@@ -190,10 +189,8 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
           </Block>}
 
           <Block title={t('sections.documents')} onEdit={() => onEdit(3)} editLabel={t('edit')}>
-            <Row
-              label={t('fields.applicantType')}
-              value={businessApplicant(e.status) ? t('options.businessApplicant') : t('options.individual')}
-            />
+            {/* Applicant type is the legal identity of the account (server-derived), never employment status. */}
+            <Row label={t('fields.applicantType')} value={t('options.individual')} />
             {Object.entries(d.files || {}).map(([key, file]) => (
               <Row key={key} label={t(`docs.${key}`) === `docs.${key}` ? key : t(`docs.${key}`)} value={fileName(file)} />
             ))}
@@ -202,15 +199,17 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
       </FormSection>
 
       <FormSection title={t('sections.declaration')}>
-        <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4 md:p-5">
-          <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('declaration')}</p>
-        </div>
-        <div className="mt-5 space-y-4">
-          <CheckboxField name="declaration.acknowledged" label={t('fields.declarationAck')} required />
+        {/* Three separate consents, each recorded on its own (backend dependency 2). The server stamps the time. */}
+        <div className="space-y-4">
+          {DECLARATION_KEYS.map(key => (
+            <div key={key} className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
+              <CheckboxField name={'declaration.' + key} label={t('declarations.' + key)} required />
+            </div>
+          ))}
           <div className="grid gap-4 md:grid-cols-2">
             <FormInput name="declaration.signedName" label={t('fields.signedName')} required />
-            <FormInput name="declaration.signedDate" label={t('fields.signedDate')} type="date" required />
           </div>
+          <p className="text-[12.5px] text-[#68736C]">{t('declarationTimeNote')}</p>
         </div>
       </FormSection>
     </div>

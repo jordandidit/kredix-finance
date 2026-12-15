@@ -155,8 +155,6 @@ export function mapDraftToFormValues(draft, base = defaultApplication, extended 
     financialPosition: {
       ...base.financialPosition,
       incomeBasis: text(financial.incomeBasis),
-      summaryOnly: !liabilities.length && financial.monthlyLoanRepaymentsAlreadyDeductedFromNetSalary != null,
-      deductedTotal: money(financial.monthlyLoanRepaymentsAlreadyDeductedFromNetSalary),
       salaryIncome: money(employment.averageMonthlyIncome ?? financial.monthlySalaryOrBusinessIncome) || base.financialPosition.salaryIncome,
       otherIncome: money(employment.otherMonthlyIncome ?? financial.otherMonthlyIncome) || base.financialPosition.otherIncome,
       rent: money(financial.monthlyRent) || base.financialPosition.rent,
@@ -233,7 +231,8 @@ export function confirmedStepsForValues(values) {
 
 /** Build PATCH body from form values + draft version (from last server response). */
 export function mapFormToDraftUpdate(values, version, extended = APPLICATION_EXTENDED_FIELDS) {
-  const sections = mapApplicationToApplyRequest(values, extended)
+  // Consents are recorded at submit only, never on a draft save.
+  const sections = mapApplicationToApplyRequest(values, extended, false)
   const parsedVersion = Number(version)
   return {
     version: Number.isFinite(parsedVersion) ? parsedVersion : 0,

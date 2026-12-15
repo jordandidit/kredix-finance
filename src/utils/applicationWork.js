@@ -61,29 +61,28 @@ export function payBasis(values) {
   return values.employment?.status === 'employed' && ['NET_SALARY', 'UNSPECIFIED'].includes(basis) ? basis : null
 }
 
-export function summaryMode(values) {
-  return payBasis(values) === 'NET_SALARY' && values.hasLiabilities === 'yes' && values.financialPosition.summaryOnly === true
+// Every outstanding loan is listed as its own row, so the payroll deduction is
+// recorded per liability. The summary-only field
+// (monthlyLoanRepaymentsAlreadyDeductedFromNetSalary) is never sent.
+export function deductionFields(values) {
+  const basis = payBasis(values)
+  return basis ? { incomeBasis: basis } : {}
 }
 
-export function deductionFields(values, rows) {
-  const basis = payBasis(values)
-  if (!basis) return {}
-  const fields = { incomeBasis: basis }
-  const { deductedTotal, existingLoanRepayments } = values.financialPosition
-  if (basis === 'NET_SALARY' && !rows.length && values.hasLiabilities === 'yes' &&
-      deductedTotal != null && deductedTotal !== '' && Number(deductedTotal) >= 0 && Number(deductedTotal) <= Number(existingLoanRepayments)) {
-    fields.monthlyLoanRepaymentsAlreadyDeductedFromNetSalary = Number(deductedTotal)
-  }
-  return fields
+/** Monthly repayments are the sum of the liability rows; borrowers don't type a separate total. */
+export function repaymentsTotal(hasLiabilities, liabilities = []) {
+  if (hasLiabilities === 'no') return 0
+  if (hasLiabilities !== 'yes') return ''
+  return liabilities.reduce((sum, row) => sum + toNumber(row.monthlyInstallment), 0)
 }
 
 // Take-home pay already reflects payroll deductions. Keep the full repayment
 // in the request and subtract only the unpaid portion in the form summary.
-export function expenseTotal(position, liabilities, net, summary, vehicleExpense) {
+export function expenseTotal(position, liabilities, net, vehicleExpense) {
   const costs = ['rent', 'utilities', 'schoolFees', 'food', 'transport', 'otherExpenses']
     .reduce((sum, key) => sum + toNumber(position[key]), toNumber(vehicleExpense))
   const repayments = toNumber(position.existingLoanRepayments)
-  const deducted = summary ? toNumber(position.deductedTotal) : liabilities.reduce(
+  const deducted = liabilities.reduce(
     (sum, row) => sum + (row.deducted === 'yes' ? toNumber(row.monthlyInstallment) : 0), 0)
   return costs + Math.max(0, repayments - (net ? deducted : 0))
 }

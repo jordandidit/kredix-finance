@@ -55,14 +55,14 @@ Each item marked **INCOMPLETE** leaves that C without a score until an officer f
 
 **Staff-only inputs: don't put these in the borrower form.** `bureauStatus` (CRB result), `statementActivity` (from statements), `references` rating, `incomeStability`, `sales`/`cashFlow`/`market` ratings, `securityRequired`, `collateralEaseOfSale`, collateral forced-sale value. The form should only collect the **raw facts** the officer rates.
 
-**Guarantor consent note:** today the applicant ticks "I agree to act as guarantor…" on the guarantor's behalf. That isn't the guarantor's consent. Collecting guarantor income makes this worse. Propose a guarantor confirmation step (an SMS or email link) as a backend item. Until it exists, label the guarantor finances as "as declared by the applicant".
+**Guarantor consent note:** today the applicant ticks "I agree to act as guarantor…" on the guarantor's behalf. That isn't the guarantor's consent. Collecting guarantor income makes this worse. The guarantor now confirms by email, or a loan officer records it (see Decisions). Until it exists, label the guarantor finances as "as declared by the applicant".
 
 ## Decisions (confirmed 15 Dec 2026)
 
 | Question | Decision |
 |---|---|
 | Collect spouse income? | **Yes.** Ask only when `maritalStatus = married`. Collect the amount, the source and a separate consent checkbox: "My spouse agrees to share this income and to have it verified." Spouse income counts only when it is verified with consent, so the officer sets `spouseIncomeVerifiedWithConsent` after checking; the applicant's tick is a declaration, not verification. Keep it staff-only and out of borrower notifications and logs (pilot doc, Data handling). |
-| Should the guarantor confirm for themselves? | **Yes.** The applicant enters the guarantor's identity and contact details. The guarantor then gets a link by SMS or email, where they confirm their own details, enter their income, obligations and guarantees for others, and accept the guarantor declaration. Remove the applicant-ticked guarantor declaration once that flow exists. Until then, label guarantor data as "as declared by the applicant". This is backend dependency 6; the frontend builds the confirmation page behind a flag that stays off. |
+| Should the guarantor confirm for themselves? | **Yes, by email, never SMS.** The applicant enters the guarantor's details, with an email address when they have one. Kredix emails a one-time link (72 hours to start with; staff can resend), and the guarantor proves it's them with a code sent to the same email. They see the loan amount, term, instalment and the applicant's name (not the applicant's income), confirm their details, enter their own finances and accept or decline themselves. **When the guarantor has no email or doesn't respond, a loan officer records the confirmation and finances** (outcome, how it was confirmed, evidence notes, and that the guarantor accepted the declaration themselves). Confirmation is needed **before the approval decision**; the guarantor confirms again if the approved amount, term or instalment is higher than what they agreed to. The applicant sees the status only. Frontend: `GUARANTOR_SELF_CONFIRM` (email page) and `GUARANTOR_OFFICER_RECORD` (staff form), both off. |
 | Business or personal loan (`loanType`)? | **Derive it from the purpose, and ask only when the purpose is ambiguous.** The borrower can always see and change the answer. See the mapping below. |
 
 **`loanType` mapping** (new pure function `loanTypeFromPurpose(purpose)` in `src/utils/applicationConfig.js`, tested):
@@ -74,6 +74,12 @@ Each item marked **INCOMPLETE** leaves that C without a score until an officer f
 | `transport`, `equipment`, `vehicle`, `constructionRenovation`, `land`, `other` | none | Required question: "Will you use this for your business?" (Yes/No) |
 
 Why this option: asking everyone adds a question most people answer from the purpose anyway, and deriving it silently gets vehicles, equipment and land wrong, because they can be either personal or business. Send the value and how it was set (`DERIVED` or `ANSWERED`) so the officer knows how much to trust it; the officer still confirms it in RATIOS. When `loanType = BUSINESS`, or the employment status is self-employed or business owner, show the business-figures section (C8).
+
+**More decisions (15 Dec 2026, after Codex's review):**
+
+- **Existing loans are always listed one by one.** The "report a total instead" option is removed. The monthly repayment total is calculated from the rows and shown read-only, and `monthlyLoanRepaymentsAlreadyDeductedFromNetSalary` is never sent; payroll deductions are recorded per loan. An old draft that used the total comes back with "Yes" ticked and asks for the loans.
+- **Three separate consent ticks** (accuracy, third-party verification, credit bureau) replace the single declaration tick. The borrower no longer types a date; the server records the time.
+- **Keep three sources apart everywhere:** declared by the applicant, confirmed by a third party (the guarantor), and verified by staff. RATIOS prefill should show officers which one each figure came from.
 
 ## D. Order of work
 
@@ -100,10 +106,10 @@ Why this option: asking everyone adds a question most people answer from the pur
 | # | Needed |
 |---|---|
 | 1 | `monthsAtCurrentResidence` (or a residence start date) on `PersonalInfoRequest` |
-| 2 | Applicant declaration on apply/submit: `declarationAccepted`, `signedName`, `signedAt`, declaration text version. **CRB consent evidence** |
+| 2 | Consent records on submit (not on draft saves): `declarations.{applicationAccuracy, thirdPartyVerification, creditBureauConsent}` each `{ accepted, version }`, plus `signedName` and `language`. The server adds the applicant ID, application ID and version, the exact wording shown, and the acceptance time in UTC; keep earlier records when wording changes and ask again for material changes. **Compliance approves the wording first.** Frontend: `DECLARATION_RECORDS`, off |
 | 3 | Guarantor `gender`, `dateOfBirth`, `employerName` on `GuarantorRequest`, or confirm they aren't needed |
-| 4 | `applicantType`, or confirm it's derived server-side |
+| 4 | `applicantType` is derived by the server from the account's legal identity: `INDIVIDUAL` for personal accounts now, `LEGAL_ENTITY` later. The frontend shows "Individual" and never infers it from employment status |
 | 5 | `references[]` (name, phone, relationship) on the application |
-| 6 | Guarantor self-confirmation: send a link to the guarantor (SMS or email), a public token-protected page where they confirm their details, enter their finances and accept the declaration, and a status on the application (`PENDING` / `CONFIRMED` / `DECLINED`) that staff can see |
-| 7 | Application fields: `loanType` + how it was set (`DERIVED`/`ANSWERED`), household composition, assets, income lines, spouse income + consent, borrowed-before / worst DPD (self-declared), liability lender type, loan type, business annex, vehicle expense |
+| 6 | Guarantor confirmation by **email** (no SMS): invitation email with an expiring one-time link and resend; email code check; a page for the guarantor to confirm or decline and give their finances; an **officer-recorded** confirmation endpoint (`outcome`, `source: OFFICER_RECORDED`, `method` IN_PERSON / FIELD_VISIT / PHONE_CALL / EMAIL_REPLY, `evidenceNotes`, optional `evidenceDocumentId`, `declarationAcceptedByGuarantor`, `finances`); statuses `PENDING`, `VERIFIED`, `CONFIRMED`, `DECLINED`, `EXPIRED`, `CANCELLED`, `RECONFIRMATION_REQUIRED` with `confirmationSource` (`GUARANTOR_EMAIL` / `OFFICER_RECORDED`) on each guarantor; confirmation required before approval |
+| 7 | An `additionalInformation` section on apply and draft: `household { members, composition[] }`, `assets`, `incomeLines[]`, `spouseIncome { amount, source, consentDeclared }`, `creditHistory { borrowedBefore, lateOver30Days24Months, worstDaysPastDue24Months }`, `business`, `expenses { vehicle }`, `references[]`. `loanType` + `loanTypeSource` stay in `loanRequest`; `lenderType` stays on each liability |
 | 8 | RATIOS prefill reads the fields in 7 (today it fills only employment, job months, liabilities, income, expenses and security) |

@@ -1,7 +1,9 @@
 import { applicationFacts, declaredFinances, incomeTotal } from '../utils/applicationFacts.js'
 import { loanUse } from '../utils/applicationConfig.js'
-import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../constants/lending.js'
-import { payBasis, deductionFields, summaryMode, totalMonths, wholePart } from '../utils/applicationWork.js'
+import {
+  APPLICATION_EXTENDED_FIELDS, DECLARATION_API_NAMES, DECLARATION_KEYS, DECLARATION_RECORDS, DECLARATION_VERSION, GUARANTOR_SELF_CONFIRM,
+} from '../constants/lending.js'
+import { payBasis, deductionFields, repaymentsTotal, totalMonths, wholePart } from '../utils/applicationWork.js'
 import { FILE_TO_DOCUMENT_TYPE, FORM_TO_API } from '../constants/lending.js'
 import { BUSINESS_TYPE_LABELS, LOAN_USE_LABELS } from '../utils/applicationConfig.js'
 import { toNumber } from '../utils/currency.js'
@@ -80,7 +82,22 @@ export function collectDocumentUploads(values) {
   return uploads
 }
 
-export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTENDED_FIELDS) {
+/**
+ * Versioned consent records (backend dependency 2). The server adds the applicant ID,
+ * application version and the acceptance time in UTC; the client never sends a time.
+ */
+export function declarationRecords(declaration = {}) {
+  return {
+    declarations: Object.fromEntries(DECLARATION_KEYS.map(key => [
+      DECLARATION_API_NAMES[key],
+      { accepted: declaration[key] === true, version: DECLARATION_VERSION },
+    ])),
+    signedName: text(declaration.signedName),
+    language: text(declaration.language),
+  }
+}
+
+export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTENDED_FIELDS, declarations = DECLARATION_RECORDS) {
   const lines = values.facts?.incomeLines || []
   const otherIncome = extended ? incomeTotal(lines) : values.employment?.otherIncome
   const personal = values.personal || {}
@@ -104,7 +121,7 @@ export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTE
       : text(financing.accountNumber)
 
   const existingLiabilities =
-    values.hasLiabilities === 'yes' && !summaryMode(values)
+    values.hasLiabilities === 'yes'
       ? (values.liabilities || [])
           .map((row) => ({
             ...(payBasis(values) === 'NET_SALARY' && ['yes', 'no'].includes(row.deducted)
@@ -159,7 +176,8 @@ export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTE
       : []
 
   return {
-    ...(extended && applicationFacts(values)),
+    ...(extended && { additionalInformation: applicationFacts(values) }),
+    ...(declarations && declarationRecords(values.declaration)),
     personal: {
       fullName: text(personal.fullName),
       gender: mapEnum('gender', personal.gender),
@@ -214,7 +232,7 @@ export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTE
       ),
     },
     financialPosition: {
-      ...deductionFields(values, existingLiabilities),
+      ...deductionFields(values),
       monthlySalaryOrBusinessIncome: amount(employment.monthlyIncome),
       otherMonthlyIncome: amount(otherIncome),
       monthlyRent: amount(financial.rent),
@@ -222,7 +240,7 @@ export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTE
       monthlySchoolFees: amount(financial.schoolFees),
       monthlyFoodHousehold: amount(financial.food),
       monthlyTransport: amount(financial.transport),
-      monthlyExistingLoanRepayments: amount(financial.existingLoanRepayments),
+      monthlyExistingLoanRepayments: amount(repaymentsTotal(values.hasLiabilities, values.liabilities)),
       monthlyOtherExpenses: amount(financial.otherExpenses),
     },
     existingLiabilities,

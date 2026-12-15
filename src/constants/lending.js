@@ -338,3 +338,15 @@ export const COLLECTION_ACCOUNTS = []
 // Keep disabled until the application and draft contracts support dependencies 5–7.
 export const APPLICATION_EXTENDED_FIELDS = false
 export const GUARANTOR_SELF_CONFIRM = false
+// Staff record a guarantor's confirmation and finances themselves (backend dependency 6).
+export const GUARANTOR_OFFICER_RECORD = false
+// Send versioned consent records once the API stores them (backend dependency 2).
+export const DECLARATION_RECORDS = false
+export const DECLARATION_VERSION = '1.0'
+// Form key -> API consent name. Each is a separate tick and a separate record.
+export const DECLARATION_KEYS = ['acknowledged', 'thirdPartyVerification', 'creditBureauConsent']
+export const DECLARATION_API_NAMES = {
+  acknowledged: 'applicationAccuracy',
+  thirdPartyVerification: 'thirdPartyVerification',
+  creditBureauConsent: 'creditBureauConsent',
+}

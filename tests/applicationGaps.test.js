@@ -78,12 +78,11 @@ test('salary basis is explicit and net deductions are exclusive', () => {
   assert.equal(body.existingLiabilities[0].deductedFromReportedNetSalary, true)
   assert.equal(restore(body).liabilities[0].deducted, 'yes')
   assert.ok(!(key in body.financialPosition))
-  v.financialPosition.summaryOnly = true
-  assert.deepEqual(request(v).existingLiabilities, [])
-  assert.equal(request(v).financialPosition[key], 5)
-  v.financialPosition.deductedTotal = 10
-  assert.ok(!(key in request(v).financialPosition))
+  // The repayment total is always the sum of the rows, whatever the form field says.
+  assert.equal(body.financialPosition.monthlyExistingLoanRepayments, 9)
+  v.liabilities[0].deducted = ''
   assert.ok(!createStepSchema('financial', k => k).safeParse(v).success)
+  v.liabilities[0].deducted = 'yes'
   v.financialPosition.incomeBasis = 'UNSPECIFIED'
   assert.equal(request(v).financialPosition.incomeBasis, 'UNSPECIFIED')
   assert.ok(!('deductedFromReportedNetSalary' in request(v).existingLiabilities[0]))
@@ -159,20 +158,22 @@ test('extended apply and draft map raw facts, excluding staff-only verification'
   const b = request(v, true)
   assert.equal(b.loanRequest.loanType, 'BUSINESS')
   assert.equal(b.loanRequest.loanTypeSource, 'DERIVED')
-  assert.equal(b.householdMembers, 1)
-  assert.deepEqual(b.householdComposition, v.facts.householdComposition)
-  assert.equal(b.assets.land, 250)
-  assert.equal(b.spouseIncome, 1000)
-  assert.equal(b.spouseIncomeConsentDeclared, true)
-  assert.ok(!('spouseIncomeVerifiedWithConsent' in b))
-  assert.equal(b.borrowedBefore, true)
-  assert.equal(b.worstDaysPastDue24Months, 45)
+  const info = b.additionalInformation
+  assert.deepEqual(Object.keys(info).sort(),
+    ['assets', 'business', 'creditHistory', 'expenses', 'household', 'incomeLines', 'references', 'spouseIncome'])
+  assert.equal(info.household.members, 1)
+  assert.deepEqual(info.household.composition, v.facts.householdComposition)
+  assert.equal(info.assets.land, 250)
+  assert.deepEqual(info.spouseIncome, { amount: 1000, source: 'Sample', consentDeclared: true })
+  assert.ok(!JSON.stringify(b).includes('spouseIncomeVerifiedWithConsent'))
+  assert.deepEqual(info.creditHistory, { borrowedBefore: true, lateOver30Days24Months: true, worstDaysPastDue24Months: 45 })
   assert.equal(b.existingLiabilities[0].lenderType, 'BANK')
   assert.equal(b.guarantors[0].applicantDeclaredFinances.monthlyObligations, 15)
-  assert.equal(b.business.monthlySales, 800)
-  assert.equal(b.vehicleExpense, 9)
-  assert.equal(b.references.length, 2)
-  assert.equal(incomeTotal(b.incomeLines), 150)
+  assert.equal(info.business.monthlySales, 800)
+  assert.equal(info.expenses.vehicle, 9)
+  assert.equal(info.references.length, 2)
+  assert.equal(incomeTotal(info.incomeLines), 150)
+  for (const key of ['household', 'assets', 'spouseIncome', 'business', 'references']) assert.ok(!(key in b))
   assert.equal(b.employment.otherMonthlyIncome, 150)
   assert.equal(b.financialPosition.otherMonthlyIncome, 150)
   const d = patch(v, 2, true)
@@ -184,14 +185,15 @@ test('hidden sections and unconsented spouse income are omitted', () => {
   const v = extendedForm()
   v.facts.spouseConsent = false
   assert.ok(factErrors(v, 'workMoney').length)
-  assert.ok(!('spouseIncome' in request(v, true)))
+  assert.ok(!('spouseIncome' in request(v, true).additionalInformation))
   v.facts.spouseConsent = true
   v.personal.maritalStatus = 'single'
   v.financing.purpose = 'education'
   v.facts.borrowedBefore = 'no'
   v.facts.noAssets = true
-  const b = request(v, true)
-  assert.ok(!('spouseIncome' in b || 'business' in b || 'worstDaysPastDue24Months' in b))
+  const b = request(v, true).additionalInformation
+  assert.ok(!('spouseIncome' in b || 'business' in b))
+  assert.deepEqual(b.creditHistory, { borrowedBefore: false })
   assert.equal(b.assets.land, 0)
   v.financing.loanType = 'BUSINESS'
   assert.equal(businessStep(v), 'loanSecurity')
@@ -223,7 +225,7 @@ import rw from '../src/i18n/application.rw.js'
 test('review uses applicable facts in both languages, confirmation has no endpoint', () => {
   const v = extendedForm()
   assert.equal(guarantorConfirmationAvailable(), false)
-  assert.equal(questionsLeft('review', v, k => k), 3)
+  assert.equal(questionsLeft('review', v, k => k), 4)
   for (const dict of [en, rw]) {
     const t = key => key.split('.').reduce((obj, part) => obj?.[part], dict)
     const rows = factReview(v, t, false)
@@ -238,11 +240,10 @@ test('review uses applicable facts in both languages, confirmation has no endpoi
 import { expenseTotal } from '../src/utils/applicationWork.js'
 import { resolveKycView } from '../src/utils/kycDisplay.js'
 test('borrower expense summary counts payroll deductions once', () => {
-  const position = { rent: 30, existingLoanRepayments: 50, deductedTotal: 25 }
+  const position = { rent: 30, existingLoanRepayments: 50 }
   const rows = [{ monthlyInstallment: 10, deducted: 'yes' }, { monthlyInstallment: 40, deducted: 'no' }]
-  assert.equal(expenseTotal(position, rows, true, false, 5), 75)
-  assert.equal(expenseTotal(position, rows, true, true, 5), 60)
-  assert.equal(expenseTotal(position, rows, false, false, 5), 85)
+  assert.equal(expenseTotal(position, rows, true, 5), 75)
+  assert.equal(expenseTotal(position, rows, false, 5), 85)
 })
 test('verified identity prefill omits masked, failed and mismatched data', () => {
   const details = { verifiedName: 'Example Test', verifiedIdNumber: 'TEST-ID', verifiedDateOfBirth: '1991-01-01' }
