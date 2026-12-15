@@ -1,3 +1,4 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
 /**
  * RATIOS 5 Cs pilot — form mapping, validation and display helpers.
  * Contract: KREDIX-RATIOS-PILOT.md. No scoring happens here: every score, grade,
@@ -117,48 +118,48 @@ export function isRatiosEditableStatus(status) {
 
 export const ENUM_OPTIONS = {
   loanType: [
-    { value: 'CONSUMER', label: 'Consumer (C)' },
-    { value: 'BUSINESS', label: 'Business (B)' },
+    { value: 'CONSUMER', label: 'Consumer' },
+    { value: 'BUSINESS', label: 'Business' },
   ],
   employment: [
-    { value: 'EMPLOYED', label: 'Employed (E)' },
-    { value: 'SELF_EMPLOYED', label: 'Self-employed (S)' },
-    { value: 'DOES_NOT_WORK', label: 'Does not work (N) — deny' },
+    { value: 'EMPLOYED', label: 'Employed' },
+    { value: 'SELF_EMPLOYED', label: 'Self-employed' },
+    { value: 'DOES_NOT_WORK', label: 'Does not work — deny' },
   ],
   bureauStatus: [
-    { value: 'CLEAR', label: 'Clear (C)' },
-    { value: 'IN_ARREARS', label: 'In arrears, 1–89 days now (A)' },
-    { value: 'DEFAULT', label: 'Default / write-off / 90+ days (D) — deny' },
+    { value: 'CLEAR', label: 'Clear' },
+    { value: 'IN_ARREARS', label: 'In arrears, 1–89 days now' },
+    { value: 'DEFAULT', label: 'Default / write-off / 90+ days — deny' },
   ],
   references: [
-    { value: 'GOOD', label: 'Good (G)' },
-    { value: 'AVERAGE', label: 'Average (A)' },
-    { value: 'POOR', label: 'Poor (P)' },
+    { value: 'GOOD', label: 'Good' },
+    { value: 'AVERAGE', label: 'Average' },
+    { value: 'POOR', label: 'Poor' },
   ],
   statementActivity: [
-    { value: 'REGULAR', label: 'Regular (Y)' },
-    { value: 'PARTIAL', label: 'Partial (P)' },
-    { value: 'NONE', label: 'None or not provided (N)' },
+    { value: 'REGULAR', label: 'Regular' },
+    { value: 'PARTIAL', label: 'Partial' },
+    { value: 'NONE', label: 'None or not provided' },
   ],
   incomeStability: [
-    { value: 'HIGH', label: 'High (H)' },
-    { value: 'MEDIUM', label: 'Medium (M)' },
-    { value: 'LOW', label: 'Low (L)' },
+    { value: 'HIGH', label: 'High' },
+    { value: 'MEDIUM', label: 'Medium' },
+    { value: 'LOW', label: 'Low' },
   ],
   sales: [
-    { value: 'HIGH', label: 'High (H)' },
-    { value: 'MEDIUM', label: 'Medium (M)' },
-    { value: 'LOW', label: 'Low (L)' },
+    { value: 'HIGH', label: 'High' },
+    { value: 'MEDIUM', label: 'Medium' },
+    { value: 'LOW', label: 'Low' },
   ],
   cashFlow: [
-    { value: 'EXCELLENT', label: 'Excellent (E)' },
-    { value: 'AVERAGE', label: 'Average (A)' },
-    { value: 'POOR', label: 'Poor (P)' },
+    { value: 'EXCELLENT', label: 'Excellent' },
+    { value: 'AVERAGE', label: 'Average' },
+    { value: 'POOR', label: 'Poor' },
   ],
   market: [
-    { value: 'GROWING', label: 'Growing (G)' },
-    { value: 'NORMAL', label: 'Normal (N)' },
-    { value: 'SATURATED', label: 'Saturated (S)' },
+    { value: 'GROWING', label: 'Growing' },
+    { value: 'NORMAL', label: 'Normal' },
+    { value: 'SATURATED', label: 'Saturated' },
   ],
   securityRequired: [
     { value: 'NONE', label: 'None' },
@@ -167,9 +168,9 @@ export const ENUM_OPTIONS = {
     { value: 'BOTH', label: 'Both' },
   ],
   collateralEaseOfSale: [
-    { value: 'EASY', label: 'Easy (E)' },
-    { value: 'MODERATE', label: 'Moderate (M)' },
-    { value: 'DIFFICULT', label: 'Difficult (D)' },
+    { value: 'EASY', label: 'Easy' },
+    { value: 'MODERATE', label: 'Moderate' },
+    { value: 'DIFFICULT', label: 'Difficult' },
   ],
 }
 
@@ -812,6 +813,10 @@ const FRACTION_FIGURES = new Set([
 ])
 const COVERAGE_FIGURES = new Set(['guarantorCoverage', 'collateralValueCoverage'])
 const MONEY_FIGURES = new Set([
+  'installment',
+  'expectedInstallment',
+  'loanAmount',
+  'totalRepayable',
   'totalAssets',
   'totalLiabilities',
   'equity',
@@ -1196,4 +1201,34 @@ export function isAppraisalSectionIncomplete(sectionKey, missingFields) {
     }
   }
   return false
+}
+
+export function scoringText(value) {
+  const text = String(value ?? '')
+    .replace(/\bRATIOS\b/g, 'credit scoring')
+    .replace(/\s*\((?:R\d+|[A-Z]|pilot|computed by the server)\)/g, '')
+    .replace(/^R\d+\s+/, '')
+    .replace(/\b[A-Z]+(?:_[A-Z0-9]+)+\b/g, code => enumLabel(code))
+    .trim()
+  return /^[A-Z]{3,}$/.test(text) && !['RWF', 'CRB', 'KYC'].includes(text) ? enumLabel(text) : text
+}
+
+export function scoreExplanation(response) {
+  const result = response?.result || {}
+  const explanations = response?.explanations
+  const decision = explanations?.recommendation
+  const outcome = RECOMMENDATION_LABELS[result.recommendation] || decision?.title || 'Assessment'
+  const issue = explanations?.denyReasons?.[0] || explanations?.riskFactors?.[0]
+  const missing = collectUnansweredInputKeys(result)
+  const reason = result.totalScore == null && missing.has('householdComposition')
+    ? "Capacity can't be scored until household members are added."
+    : issue?.explanation || issue?.title || decision?.explanation || (Array.isArray(result.explanation) && result.explanation[0]) ||
+      (missing.size ? 'Some appraisal questions are unanswered.' : '')
+  return scoringText(reason ? `${outcome} — ${reason}` : outcome)
+}
+
+export function scoringInstallment(view, prefill) {
+  const figures = view?.latestResult?.result?.figures
+  return figures?.installment ?? figures?.expectedInstallment ?? view?.inputs?.installment ??
+    prefill?.installment ?? prefill?.inputs?.installment
 }

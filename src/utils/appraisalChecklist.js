@@ -58,3 +58,42 @@ export function groupBySection(items) {
   })
   return groups
 }
+
+export function suggestedAnswer(item) {
+  if (item.systemFact?.status === 'SATISFIED') return 'YES'
+  if (item.systemFact?.status === 'NOT_SATISFIED') return 'NO'
+  return ''
+}
+
+export function applicableSections(items, { employmentStatus } = {}) {
+  const visible = items.filter(item => {
+    const title = [item.section, item.subsection].join(' ').replaceAll('_', ' ')
+    if (['EMPLOYED', 'SALARIED'].includes(employmentStatus)) return !/self[- ]employed/i.test(title)
+    if (['SELF_EMPLOYED', 'BUSINESS_OWNER'].includes(employmentStatus)) return !/salaried/i.test(title)
+    return true
+  })
+  // Post-appraisal records are informational. Never hide an editable question.
+  return {
+    items: visible.filter(item => item.answerable),
+    deferred: visible.filter(item => !item.answerable),
+  }
+}
+
+export function suggestedDrafts(items, drafts) {
+  const result = { ...drafts }
+  for (const item of items) {
+    const answer = suggestedAnswer(item)
+    if (answer && item.answerable && !item.currentAnswer?.answer && !drafts[item.code]) {
+      result[item.code] = { answer }
+    }
+  }
+  return result
+}
+
+export function completion(items, drafts = {}) {
+  const questions = items.filter(item => item.answerable)
+  return {
+    answered: questions.filter(item => effectiveAnswer(item, drafts[item.code]).answer).length,
+    total: questions.length,
+  }
+}

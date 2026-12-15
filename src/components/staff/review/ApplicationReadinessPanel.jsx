@@ -1,3 +1,5 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
+import { affordability } from '../../../utils/affordability.js'
 import { CRB_STATUS_LABELS, DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { Alert, Card } from '../../portal/ui'
 import { hasObjectContent } from './display'
@@ -56,7 +58,9 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     return `${provided}/${required ?? provided} uploaded · ${verified} verified`
   })()
 
+  const capacity = affordability(assessment)
   const rows = [
+    { id: 'affordability', label: 'Affordability', ...capacity, blocking: false },
     {
       id: 'documents',
       label: 'Documents',
@@ -74,7 +78,7 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     {
       id: 'crb',
       label: 'CRB',
-      value: CRB_STATUS_LABELS[crb] || crb || 'Not checked',
+      value: crb ? CRB_STATUS_LABELS[crb] || enumLabel(crb) : 'Not checked',
       tone:
         crb === 'FLAGGED'
           ? 'bad'
@@ -120,15 +124,16 @@ export function buildApplicationReadiness({ loan, assessment, documents }) {
     crbOpen
 
   const unverifiedLabels = unverified.map((doc) => {
-    const type = DOCUMENT_TYPE_LABELS[doc.documentType || doc.type] || doc.documentType || doc.type || 'Document'
+    const type = DOCUMENT_TYPE_LABELS[doc.documentType || doc.type] || enumLabel(doc.documentType || doc.type)
     const status = String(doc.status || 'UPLOADED').replaceAll('_', ' ')
     return `${type} (${status.toLowerCase()})`
   })
 
   return {
     rows,
+    capacity,
     hasOutstanding,
-    missingLabels: missing.map((type) => DOCUMENT_TYPE_LABELS[type] || type),
+    missingLabels: missing.map((type) => DOCUMENT_TYPE_LABELS[type] || enumLabel(type)),
     unverifiedLabels,
     docsUploaded,
     outcome,
@@ -149,6 +154,9 @@ export default function ApplicationReadinessPanel({ loan, assessment, documents 
           <Row key={row.id} label={row.label} value={row.value} tone={row.tone} />
         ))}
       </div>
+      {readiness.capacity.tone === 'bad' && (
+        <Alert tone="warning">Disposable income falls short of the expected instalment.</Alert>
+      )}
       {readiness.hasOutstanding ? (
         <div className="mt-3 space-y-2">
           <Alert tone="warning">
@@ -169,7 +177,7 @@ export default function ApplicationReadinessPanel({ loan, assessment, documents 
             </Alert>
           ) : null}
         </div>
-      ) : (
+      ) : readiness.capacity.tone !== 'ok' ? null : (
         <div className="mt-3">
           <Alert tone="success">No outstanding package gaps.</Alert>
         </div>

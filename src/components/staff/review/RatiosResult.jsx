@@ -1,7 +1,10 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
 import { useState } from 'react'
 import { formatDateTime } from '../../../utils/money'
 import { Alert, Card } from '../../portal/ui'
 import {
+  scoringText,
+  scoreExplanation,
   ADVISORY_LINE,
   C_KEYS,
   FIGURE_LABELS,
@@ -46,14 +49,14 @@ function ReasonList({ title, items, tone }) {
         {items.map((item, index) => (
           <li key={`${item.code}-${index}`} className={`rounded-[12px] border p-3 ${tone}`}>
             <p className="text-[14px] font-semibold">
-              {item.title || item.code}
+              {scoringText(item.title || item.code)}
               {item.category ? (
                 <span className="ml-2 text-[11.5px] font-medium uppercase tracking-[0.06em] opacity-80">
                   {item.category}
                 </span>
               ) : null}
             </p>
-            {item.explanation ? <p className="mt-1 text-[13.5px] leading-relaxed">{item.explanation}</p> : null}
+            {item.explanation ? <p className="mt-1 text-[13.5px] leading-relaxed">{scoringText(item.explanation)}</p> : null}
             {item.nextStep ? (
               <p className="mt-1.5 text-[13px] leading-relaxed">
                 <span className="font-semibold">Next step: </span>
@@ -99,7 +102,7 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
   return (
     <div className={`rounded-[16px] border bg-white p-4 ${borderTone}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="text-[14.5px] font-semibold text-[#073D2D]">{c.name || component?.title}</p>
+        <p className="text-[14.5px] font-semibold text-[#073D2D]">{scoringText(c.name || component?.title)}</p>
         <Pill
           className={
             c.meetsMinimum === false
@@ -107,7 +110,7 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
               : C_STATUS_TONES[c.status] || 'bg-[#EEF3F0] text-[#3D4A44]'
           }
         >
-          {c.status || '—'}
+          {enumLabel(c.status)}
         </Pill>
       </div>
       <p className={`mt-2 text-[24px] font-semibold tracking-[-0.03em] tabular-nums ${scoreToneClass(c)}`}>
@@ -144,7 +147,7 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
         </div>
       ) : null}
       {component?.summary ? (
-        <p className="mt-3 text-[12.5px] leading-relaxed text-[#3D4A44]">{component.summary}</p>
+        <p className="mt-3 text-[12.5px] leading-relaxed text-[#3D4A44]">{scoringText(component.summary)}</p>
       ) : component?.measures ? (
         <p className="mt-3 text-[12.5px] leading-relaxed text-[#68736C]">{component.measures}</p>
       ) : null}
@@ -154,14 +157,14 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
             const copy = plainDriverCopy(driver, figures)
             return (
               <li key={driver.code || driver.label || index} className="rounded-[8px] bg-[#F7F9F8] px-2.5 py-1.5">
-                <span className="font-medium text-[#3D4A44]">{copy.title}</span>
+                <span className="font-medium text-[#3D4A44]">{scoringText(copy.title)}</span>
                 {driver.cost != null || driver.shareLost != null ? (
                   <span className="text-[#9AA59E]">
                     {' '}
                     · score impact {formatFraction(driver.cost ?? driver.shareLost)}
                   </span>
                 ) : null}
-                {copy.body ? <span className="mt-0.5 block text-[#68736C]">{copy.body}</span> : null}
+                {copy.body ? <span className="mt-0.5 block text-[#68736C]">{scoringText(copy.body)}</span> : null}
               </li>
             )
           })}
@@ -195,8 +198,8 @@ function CCard({ c, component, isCollateral, figures, onJumpToInput }) {
               <tbody className="divide-y divide-[#EEF2EF]">
                 {items.map((item, index) => (
                   <tr key={`${item.input}-${index}`} className={item.deny ? 'text-[#B42318]' : ''}>
-                    <td className="py-1.5 pr-2">{item.input}</td>
-                    <td className="py-1.5 pr-2">{item.value ?? '—'}</td>
+                    <td className="py-1.5 pr-2">{scoringText(item.input)}</td>
+                    <td className="py-1.5 pr-2">{scoringText(item.value ?? '—')}</td>
                     <td className="py-1.5 text-right tabular-nums">
                       {item.points ?? '—'}
                       {item.deny ? ' · deny' : ''}
@@ -243,6 +246,7 @@ export default function RatiosResult({
 
   return (
     <div className="space-y-4">
+      <p className="font-semibold">{scoreExplanation(response)}</p>
       {historical ? (
         <Alert tone="info">
           Viewing a stored result from {formatDateTime(response.evaluatedAt)}. It is not the latest evaluation.
@@ -262,7 +266,7 @@ export default function RatiosResult({
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {result.caps.map((cap, index) => (
               <li key={cap.code || cap.title || index}>
-                {cap.title || cap.code || 'Cap applied'}
+                {scoringText(cap.title || cap.code || 'Cap applied')}
                 {cap.explanation || cap.message ? ` — ${cap.explanation || cap.message}` : ''}
               </li>
             ))}
@@ -278,7 +282,7 @@ export default function RatiosResult({
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Pill className={`border ${RECOMMENDATION_TONES[recommendation] || 'bg-[#EEF3F0] text-[#3D4A44]'}`}>
-                {recommendationTitle}
+                {scoringText(recommendationTitle)}
               </Pill>
               {result.grade ? (
                 <Pill className="bg-[#073D2D] text-white">
@@ -289,13 +293,13 @@ export default function RatiosResult({
             </div>
             {explanations?.recommendation?.explanation ? (
               <p className="mt-3 max-w-[620px] text-[13.5px] leading-relaxed text-[#3D4A44]">
-                {explanations.recommendation.explanation}
+                {scoringText(explanations.recommendation.explanation)}
               </p>
             ) : null}
             {explanations?.recommendation?.nextStep ? (
               <p className="mt-1.5 max-w-[620px] text-[13px] leading-relaxed text-[#3D4A44]">
                 <span className="font-semibold">Next step: </span>
-                {explanations.recommendation.nextStep}
+                {scoringText(explanations.recommendation.nextStep)}
               </p>
             ) : null}
           </div>
@@ -306,7 +310,7 @@ export default function RatiosResult({
                 {formatFraction(result.totalScore)}
               </p>
             </div>
-          ) : null}
+          ) : <p>Total score — {scoreExplanation(response)}</p>}
         </div>
         <p className="mt-4 text-[12.5px] text-[#68736C]">
           Evaluated {formatDateTime(response.evaluatedAt)}
@@ -339,7 +343,7 @@ export default function RatiosResult({
           <h3 className="text-[15px] font-semibold">Scoring evidence</h3>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[13.5px] leading-relaxed text-[#3D4A44]">
             {evidence.map((line, index) => (
-              <li key={index}>{line}</li>
+              <li key={index}>{scoringText(line)}</li>
             ))}
           </ol>
         </Card>
@@ -359,7 +363,7 @@ export default function RatiosResult({
             <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {figures.map(([key, value]) => (
                 <div key={key}>
-                  <dt className="text-[12px] uppercase tracking-[0.06em] text-[#68736C]">{FIGURE_LABELS[key] || key}</dt>
+                  <dt className="text-[12px] uppercase tracking-[0.06em] text-[#68736C]">{FIGURE_LABELS[key] || enumLabel(key)}</dt>
                   <dd className="mt-0.5 text-[14px] font-medium tabular-nums">{formatFigure(key, value)}</dd>
                 </div>
               ))}
@@ -369,9 +373,6 @@ export default function RatiosResult({
       ) : null}
 
       <p className="text-[12px] leading-relaxed text-[#9AA59E]">
-        Rules {response.parameterVersion || result.parameterVersion || '—'} (
-        {response.parameterStatus || result.parameterStatus || '—'})
-        {explanations?.dictionaryVersion ? ` · Wording ${explanations.dictionaryVersion}` : ''}
         {explanations?.dictionaryStatus === 'DRAFT' ? ' · Explanation wording pending approval' : ''}
       </p>
     </div>

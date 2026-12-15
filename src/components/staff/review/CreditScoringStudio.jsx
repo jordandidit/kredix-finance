@@ -1,3 +1,5 @@
+import { compareDeclaredVsScoring } from '../../../utils/affordability.js'
+import { maskId } from '../../../utils/maskId.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getAdminLoan } from '../../../services/adminLendingService'
@@ -9,7 +11,7 @@ import {
   saveRatiosInputs,
 } from '../../../services/ratiosService'
 import { borrowerFullName, borrowerLabel } from '../../../utils/borrower'
-import { formatDateTime } from '../../../utils/money'
+import { formatDate, formatDateTime } from '../../../utils/money'
 import { canStillRecommend } from '../../../utils/termSuggestions'
 import { productLabel, productTypeOf } from '../../../utils/displayLabels'
 import { Alert, LoadingScreen, PrimaryButton, SecondaryButton } from '../../portal/ui'
@@ -19,6 +21,8 @@ import RatiosAppraisalPanel from './RatiosAppraisalPanel'
 import RatiosResult from './RatiosResult'
 import TermSuggestionsPanel from './decision/TermSuggestionsPanel'
 import {
+  scoringText,
+  scoringInstallment,
   ADVISORY_LINE,
   RATIOS_PILOT_PRODUCTS,
   RECOMMENDATION_LABELS,
@@ -54,9 +58,9 @@ function applicantFromLoan(loan) {
   return {
     name: borrowerFullName(loan) || borrowerLabel(loan),
     phone: personal.primaryPhone || loan?.phoneNumber || loan?.phone || '—',
-    nationalId: personal.nationalIdOrPassport || personal.nationalId || '—',
+    nationalId: personal.nationalIdOrPassport || personal.nationalId,
     email: personal.email || loan?.email || '—',
-    dateOfBirth: personal.dateOfBirth || '—',
+    dateOfBirth: formatDate(personal.dateOfBirth),
   }
 }
 
@@ -208,6 +212,19 @@ export default function CreditScoringStudio({
     [latest?.result],
   )
   const applicant = applicantFromLoan(loan)
+  const [revealedFor, setRevealedFor] = useState(null)
+  const identity = applicant.nationalId
+  const visible = revealedFor === loan?.id && loan?.id != null
+  const idDisplay = identity ? (
+    <>
+      {visible ? identity : maskId(identity)}
+      <button type="button" className="ml-2 text-sm text-[#0F6B4F] underline"
+        onClick={() => setRevealedFor(visible ? null : loan.id)}>
+        {visible ? 'Hide' : 'Show'}
+      </button>
+    </>
+  ) : '—'
+
   const editable =
     Boolean(view) &&
     view.pilotEnabled === true &&
@@ -269,13 +286,13 @@ export default function CreditScoringStudio({
           ? `${loanReq.requestedTenureMonths || loan.requestedTenureMonths} months`
           : '—',
       ],
-      ['Installment (pilot)', formatWholeRwf(source.installment)],
+      ['Instalment', formatWholeRwf(scoringInstallment(view, prefill))],
       [
-        'Pilot rate',
+        'Estimated rate',
         source.monthlyRatePercent != null ? `${source.monthlyRatePercent}% / month` : '—',
       ],
     ]
-  }, [prefill, loan])
+  }, [prefill, loan, view])
 
   if (loading) return <LoadingScreen label="Loading credit scoring" />
 
@@ -337,7 +354,7 @@ export default function CreditScoringStudio({
           {[
             ['Customer', applicant.name],
             ['Phone', applicant.phone],
-            ['National ID', applicant.nationalId],
+            ['National ID', idDisplay],
             ['Applied', formatDateTime(loan?.submittedAt || loan?.createdAt)],
           ].map(([label, value]) => (
             <div key={label}>
@@ -348,6 +365,9 @@ export default function CreditScoringStudio({
         </div>
       ) : null}
 
+      {compareDeclaredVsScoring(loan?.application, view?.inputs ?? prefill?.inputs).map(message => (
+        <Alert key={message} tone="warning">{message}</Alert>
+      ))}
       {lockMessage ? <Alert tone="warning">{lockMessage}</Alert> : null}
 
       {latest ? (
@@ -440,6 +460,7 @@ export default function CreditScoringStudio({
             invent a score.
           </p>
           <RatiosAppraisalPanel
+            application={loan?.application}
             loanId={loanId}
             loanStatus={status}
             productType={product}
@@ -534,18 +555,18 @@ export default function CreditScoringStudio({
                   <ul className="mt-3 space-y-2 text-[13.5px] text-[#3D4A44]">
                     {(latest.explanations.denyReasons || []).map((item) => (
                       <li key={item.code} className="text-[#B42318]">
-                        {item.title || item.code}
+                        {scoringText(item.title || item.code)}
                       </li>
                     ))}
                     {(latest.explanations.riskFactors || []).map((item) => (
                       <li key={item.code} className="text-[#B42318]">
-                        {item.title || item.code}
+                        {scoringText(item.title || item.code)}
                       </li>
                     ))}
                   </ul>
                 ) : (
                   <p className="mt-3 text-[13.5px] leading-relaxed text-[#0F6B4F]">
-                    {latest ? 'No deny reasons returned for this analysis.' : 'Run analysis to load server risk notes.'}
+                    {latest ? 'No deny reasons returned for this analysis.' : 'Run analysis to load risk notes.'}
                   </p>
                 )}
                 <p className="mt-4 text-[12px] leading-relaxed text-[#9AA59E]">{ADVISORY_LINE}</p>
@@ -562,7 +583,7 @@ export default function CreditScoringStudio({
                 onJumpToInput={editable ? openAppraisalFacts : undefined}
               />
             ) : (
-              <p className="text-[14px] text-[#68736C]">Run automated analysis to see C1–C5 factor detail.</p>
+              <p className="text-[14px] text-[#68736C]">Run automated analysis to see details for each factor.</p>
             )
           ) : null}
 

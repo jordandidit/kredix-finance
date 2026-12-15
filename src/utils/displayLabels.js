@@ -1,3 +1,4 @@
+import { humanizeIdentifier } from '../api/errors.js'
 import {
   ASSESSMENT_OUTCOME_LABELS,
   BORROWER_LOAN_STATUS_LABELS,
@@ -6,17 +7,21 @@ import {
   PRODUCT_TYPE_LABELS,
   REPAYMENT_FREQUENCY_LABELS,
   assessmentOutcomeForDisplay,
-} from '../constants/lending'
-import { borrowerDisplayName, borrowerLabel } from './borrower'
-import { documentLabel as friendlyDocumentLabel } from './documentLabels'
+} from '../constants/lending.js'
+import { borrowerDisplayName, borrowerLabel } from './borrower.js'
+import { documentLabel as friendlyDocumentLabel } from './documentLabels.js'
 
-function humanizeToken(value) {
-  return String(value || '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\w/, (c) => c.toUpperCase())
+const labels = {
+  ...PRODUCT_TYPE_LABELS,
+  ...REPAYMENT_FREQUENCY_LABELS,
+  REQUESTED: 'Requested',
+  LEASING_ASSET_QUOTATION: 'Leasing asset quotation',
+}
+
+export function enumLabel(value) {
+  const raw = String(value ?? '').trim()
+  if (Object.hasOwn(labels, raw)) return labels[raw]
+  return humanizeIdentifier(raw === raw.toUpperCase() ? raw.toLowerCase() : raw) || '—'
 }
 
 /** Normalize any product key (API enum or form camelCase) to a staff/borrower label. */
@@ -29,7 +34,7 @@ export function productLabel(value) {
   const fromForm = FORM_TO_API.productType?.[raw]
   if (fromForm && PRODUCT_TYPE_LABELS[fromForm]) return PRODUCT_TYPE_LABELS[fromForm]
   if (upper === 'OTHER') return 'Other financing'
-  return humanizeToken(raw) || '—'
+  return enumLabel(raw) || '—'
 }
 
 /** Loan lifecycle label. audience: 'staff' | 'borrower' */
@@ -37,13 +42,13 @@ export function loanStatusLabel(status, audience = 'staff') {
   if (!status) return '—'
   const key = String(status).toUpperCase()
   const map = audience === 'borrower' ? BORROWER_LOAN_STATUS_LABELS : LOAN_STATUS_LABELS
-  return map[key] || humanizeToken(key)
+  return map[key] || enumLabel(key)
 }
 
 export function assessmentLabel(loan, assessmentOrOutcome) {
   const code = assessmentOutcomeForDisplay(loan, assessmentOrOutcome)
   if (!code) return '—'
-  return ASSESSMENT_OUTCOME_LABELS[code] || humanizeToken(code)
+  return ASSESSMENT_OUTCOME_LABELS[code] || enumLabel(code)
 }
 
 export function documentTypeLabel(value) {
@@ -52,7 +57,7 @@ export function documentTypeLabel(value) {
 
 export function repaymentFrequencyLabel(value) {
   if (!value) return '—'
-  return REPAYMENT_FREQUENCY_LABELS[value] || humanizeToken(value)
+  return REPAYMENT_FREQUENCY_LABELS[value] || enumLabel(value)
 }
 
 /** One place for customer title across queues, heroes, exports. */

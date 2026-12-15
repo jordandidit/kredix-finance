@@ -1,3 +1,4 @@
+import { compareDeclaredVsScoring } from '../../../utils/affordability.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateTime } from '../../../utils/money'
 import {
@@ -12,6 +13,8 @@ import { LocalActionFeedback } from './ActionFeedback'
 import { PRODUCT_TYPE_LABELS } from '../../../constants/lending'
 import RatiosResult from './RatiosResult'
 import {
+  scoringInstallment,
+  scoringText,
   AMOUNT_GROUPS,
   ENUM_OPTIONS,
   FIELD_LABELS,
@@ -223,6 +226,7 @@ function scrollToFirstFieldError(errors) {
 
 export default function RatiosAppraisalPanel({
   loanId,
+  application,
   loanStatus,
   productType,
   currentUserId,
@@ -328,7 +332,7 @@ export default function RatiosAppraisalPanel({
   const readOnlyReason = (() => {
     if (lock?.kind === 'productNotInPilot') {
       const label = PRODUCT_TYPE_LABELS[productType] || productType || 'This product'
-      return `${label} loans are not in the credit scoring pilot. Scoring covers Asset Finance, Finance Lease, Factoring, Mortgage finance, Money Lending and Pawnshop.`
+      return `${label} loans do not support credit scoring. Scoring covers Asset Finance, Finance Lease, Factoring, Mortgage finance, Money Lending and Pawnshop.`
     }
     if (lock) return lock.message
     if (!view) return null
@@ -462,7 +466,7 @@ export default function RatiosAppraisalPanel({
           setConflict({ server, paths: diffInputPaths(currentInputs, server?.inputs ?? null) })
           setActionFeedback({ action: 'saveEvaluate', tone: 'warning', text: described.message })
         } catch (reloadError) {
-          applyServerFailure(reloadError, 'Could not reload the server copy')
+          applyServerFailure(reloadError, 'Could not reload the saved copy')
         }
       } else {
         applyServerFailure(error)
@@ -517,7 +521,7 @@ export default function RatiosAppraisalPanel({
     setForm(formFromInputs(conflict.server?.inputs ?? null, { productType }))
     setFieldErrors({})
     setConflict(null)
-    setBanner({ tone: 'info', message: 'Loaded the latest server values. Your previous edits were discarded.' })
+    setBanner({ tone: 'info', message: 'Loaded the latest saved values. Your previous edits were discarded.' })
   }
 
   const setTop = (key) => (value) => setForm((current) => ({ ...current, [key]: value }))
@@ -621,14 +625,14 @@ export default function RatiosAppraisalPanel({
       {serverFieldErrors.length ? (
         <div data-ratios-server-errors>
           <Alert tone="error">
-            {`Server rejected these fields:\n• ${serverFieldErrors.join('\n• ')}`}
+            {`Check these fields:\n• ${serverFieldErrors.join('\n• ')}`}
           </Alert>
         </div>
       ) : null}
 
       {conflict ? (
         <Card className="border-[#F3D9A4]">
-          <h3 className="text-[15px] font-semibold text-[#7A5B00]">Inputs changed on the server</h3>
+          <h3 className="text-[15px] font-semibold text-[#7A5B00]">Another officer saved changes</h3>
           <p className="mt-1 text-[13.5px] leading-relaxed text-[#3D4A44]">
             Version {conflict.server?.version ?? '—'} was saved {formatDateTime(conflict.server?.enteredAt)}
             {conflict.server?.enteredBy ? ` by ${evaluatorLabel(conflict.server.enteredBy)}` : ''}. Your unsaved edits
@@ -647,27 +651,27 @@ export default function RatiosAppraisalPanel({
               ) : null}
             </div>
           ) : (
-            <p className="mt-3 text-[13px] text-[#3D4A44]">Your form matches the server copy.</p>
+            <p className="mt-3 text-[13px] text-[#3D4A44]">Your form matches the saved copy.</p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             <PrimaryButton onClick={keepMyEdits}>Keep my edits</PrimaryButton>
-            <SecondaryButton onClick={loadServerValues}>Load server values</SecondaryButton>
+            <SecondaryButton onClick={loadServerValues}>Load saved values</SecondaryButton>
           </div>
         </Card>
       ) : null}
 
       {prefill ? (
         <Card>
-          <h3 className="text-[15px] font-semibold">Server figures (read-only)</h3>
+          <h3 className="text-[15px] font-semibold">Estimated figures</h3>
           <p className="mt-1 text-[13px] text-[#68736C]">
-            Pilot installment estimate at {prefill.monthlyRatePercent ?? '—'}% per month. This is not the loan’s offered
+            Instalment estimate at {prefill.monthlyRatePercent ?? '—'}% per month. This is not the loan’s offered
             rate and is recomputed at evaluation.
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
               ['Requested principal', formatWholeRwf(prefill.loanAmount)],
-              ['Pilot rate', prefill.monthlyRatePercent != null ? `${prefill.monthlyRatePercent}% / month` : '—'],
-              ['Installment', formatWholeRwf(prefill.installment)],
+              ['Estimated rate', prefill.monthlyRatePercent != null ? `${prefill.monthlyRatePercent}% / month` : '—'],
+              ['Instalment', formatWholeRwf(scoringInstallment(view, prefill))],
               ['Total repayable', formatWholeRwf(prefill.totalRepayable)],
               ['Collateral forced-sale value', formatWholeRwf(prefill.collateralForcedSaleValue)],
             ].map(([label, value]) => (
@@ -680,7 +684,7 @@ export default function RatiosAppraisalPanel({
           {Array.isArray(prefill.notes) && prefill.notes.length ? (
             <ul className="mt-4 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-[#3D4A44]">
               {prefill.notes.map((note, index) => (
-                <li key={index}>{note}</li>
+                <li key={index}>{scoringText(note)}</li>
               ))}
             </ul>
           ) : null}
@@ -749,7 +753,7 @@ export default function RatiosAppraisalPanel({
 
             <Section
               sectionKey="character"
-              title="C1 Character"
+              title="Character"
               description="Stability, credit history and references."
               incomplete={isAppraisalSectionIncomplete('character', missingSet)}
             >
@@ -814,7 +818,7 @@ export default function RatiosAppraisalPanel({
 
             <Section
               sectionKey="capital"
-              title="C2 Capital"
+              title="Capital"
               description="Balances in RWF."
               incomplete={isAppraisalSectionIncomplete('capital', missingSet)}
             >
@@ -844,10 +848,13 @@ export default function RatiosAppraisalPanel({
 
             <Section
               sectionKey="capacity"
-              title="C3 Capacity to pay"
+              title="Capacity to pay"
               description="Monthly amounts in RWF."
               incomplete={isAppraisalSectionIncomplete('capacity', missingSet)}
             >
+              {compareDeclaredVsScoring(application, currentInputs).map(message => (
+                <Alert key={message} tone="warning">{message}</Alert>
+              ))}
               {AMOUNT_GROUPS.income.map((key) => (
                 <AmountInput
                   key={`income.${key}`}
@@ -982,7 +989,7 @@ export default function RatiosAppraisalPanel({
 
             <Section
               sectionKey="conditions"
-              title="C4 Conditions"
+              title="Conditions"
               description="Sales, cash flow and market are needed only for a business loan or when business profit is over 30% of income."
               incomplete={isAppraisalSectionIncomplete('conditions', missingSet)}
             >
@@ -1004,8 +1011,8 @@ export default function RatiosAppraisalPanel({
 
             <Section
               sectionKey="collateral"
-              title="C5 Collateral"
-              description="Collateral value is the sum of forced-sale values on accepted collateral assessments (computed by the server). C5 is not part of the total score."
+              title="Collateral"
+              description="Collateral value is the sum of forced-sale values on accepted collateral assessments. Collateral is not part of the total score."
               incomplete={isAppraisalSectionIncomplete('collateral', missingSet)}
             >
               <EnumSelect
@@ -1021,6 +1028,9 @@ export default function RatiosAppraisalPanel({
                 missing={isMissing('collateralEaseOfSale')}
               />
               <div className="space-y-4 md:col-span-2">
+                <p className="text-sm font-medium">
+                  Guarantor details{application?.guarantorRequired || application?.loanRequest?.guarantorRequired ? '' : ' (optional)'}
+                </p>
                 {form.guarantors.map((row, index) => (
                   <div key={index} className="rounded-[14px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
                     <div className="flex items-center justify-between gap-3">

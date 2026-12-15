@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Briefcase, ChevronRight, Landmark, Scale, ShieldCheck, Warehouse } from 'lucide-react'
 import {
+  scoringText,
+  scoreExplanation,
   ADVISORY_LINE,
   C_KEYS,
   RECOMMENDATION_LABELS,
@@ -208,7 +210,7 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
   const activeIndex = C_KEYS.indexOf(activeKey)
   const activeC = result?.[activeKey]
   const activeComponent = componentFor(explanations, activeIndex)
-  const activeLabel = activeC?.name || activeComponent?.title || activeKey
+  const activeLabel = scoringText(activeC?.name || activeComponent?.title || activeKey)
   const ActiveIcon = C_ICONS[activeKey] || ShieldCheck
   const activeDrivers = Array.isArray(activeComponent?.drivers) ? activeComponent.drivers : []
   const activeSummary = activeComponent?.summary || C_EXPLAINERS[activeKey]
@@ -240,6 +242,7 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
 
   return (
     <div className="space-y-4">
+      <p className="font-semibold">{scoreExplanation(response)}</p>
       {stale ? (
         <p className="rounded-[12px] border border-[#F3D9A4] bg-[#FFF8E8] px-4 py-2.5 text-[13.5px] text-[#7A5B00]">
           Inputs were saved after this analysis. Run it again to refresh the scores.
@@ -252,7 +255,7 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px]">
             {result.caps.map((cap, index) => (
               <li key={cap.code || cap.title || index}>
-                <span className="font-medium">{cap.title || cap.code || 'Limit applied'}</span>
+                <span className="font-medium">{scoringText(cap.title || cap.code || 'Limit applied')}</span>
                 {cap.explanation || cap.message ? (
                   <span className="text-[#8A6A1A]"> — {cap.explanation || cap.message}</span>
                 ) : null}
@@ -272,7 +275,7 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
             {C_KEYS.map((key, index) => {
               const c = result?.[key]
               const component = componentFor(explanations, index)
-              const label = c?.name || component?.title || key
+              const label = scoringText(c?.name || component?.title || key)
               const show = c?.score != null
               const pct = show ? Math.max(0, Math.min(100, Math.round(c.score * 100))) : 0
               const Icon = C_ICONS[key] || ShieldCheck
@@ -341,14 +344,14 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#68736C]">
                 Suggested outcome
               </p>
-              <p className={`mt-1 text-[20px] font-semibold tracking-[-0.03em] ${style.title}`}>{title || '—'}</p>
+              <p className={`mt-1 text-[20px] font-semibold tracking-[-0.03em] ${style.title}`}>{scoringText(title) || '—'}</p>
               <p className="mt-2 text-[12.5px] leading-relaxed text-[#3D4A44]">{ADVISORY_LINE}</p>
               {outcomeWhy ? (
                 <details className="mt-3 border-t border-black/5 pt-2">
                   <summary className="cursor-pointer text-[12px] font-semibold text-[#3D4A44]">
                     Why this outcome
                   </summary>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5C6B64]">{outcomeWhy}</p>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5C6B64]">{scoringText(outcomeWhy)}</p>
                 </details>
               ) : null}
             </div>
@@ -388,7 +391,7 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
               <h3 className="mt-0.5 text-[17px] font-semibold tracking-[-0.03em] text-[#073D2D]">
                 {activeLabel}
               </h3>
-              <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed text-[#5C6B64]">{activeSummary}</p>
+              <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed text-[#5C6B64]">{scoringText(activeSummary)}</p>
               {onReviewFacts ? (
                 <button
                   type="button"
@@ -423,14 +426,14 @@ export default function CreditScoreBoard({ response, figures = [], stale = false
                   key={driver.code || driver.label || driverIndex}
                   className="rounded-[12px] border border-[#E4E9E6] bg-[#FAFBFA] px-3.5 py-2.5"
                 >
-                  <p className="text-[13px] font-semibold text-[#111814]">{copy.title}</p>
+                  <p className="text-[13px] font-semibold text-[#111814]">{scoringText(copy.title)}</p>
                   {driver.cost != null || driver.shareLost != null ? (
                     <p className="mt-0.5 text-[12px] text-[#68736C]">
                       Score impact {formatFraction(driver.cost ?? driver.shareLost)}
                     </p>
                   ) : null}
                   {copy.body ? (
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-[#5C6B64]">{copy.body}</p>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-[#5C6B64]">{scoringText(copy.body)}</p>
                   ) : null}
                 </li>
               )

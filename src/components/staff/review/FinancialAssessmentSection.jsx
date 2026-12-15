@@ -1,5 +1,6 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
 import { CRB_STATUS_LABELS } from '../../../constants/lending'
-import { formatMoney } from '../../../utils/money'
+import { formatDateTime, formatMoney } from '../../../utils/money'
 import { Alert, AssessmentBadge, Card, DefinitionList } from '../../portal/ui'
 import { assessmentNotesForDisplay, labelMap, valueOrMissing } from './display'
 import { EMPLOYMENT_STATUS_LABELS } from './labels'
@@ -153,7 +154,7 @@ export default function FinancialAssessmentSection({
               {liabilities.map((row, index) => (
                 <tr key={row.id || index} className="border-t border-[#E4E9E6]">
                   <td className="py-3">{valueOrMissing(row.lenderName || row.institutionName)}</td>
-                  <td>{valueOrMissing(row.liabilityType || row.type)}</td>
+                  <td>{enumLabel(row.liabilityType || row.type)}</td>
                   <td>
                     {valueOrMissing(row.outstandingBalance ?? row.outstandingAmount, (v) =>
                       formatMoney(v, currency),
@@ -225,7 +226,7 @@ export default function FinancialAssessmentSection({
               },
               {
                 label: 'Assessed at',
-                value: valueOrMissing(assessment?.assessedAt),
+                value: formatDateTime(assessment?.assessedAt),
               },
             ]}
           />
