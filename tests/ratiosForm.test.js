@@ -27,6 +27,29 @@ import {
   validateRatiosForm,
 } from '../src/components/staff/review/ratiosForm.js'
 
+describe('RATIOS evidence used by the appraisal checklist', () => {
+  const ratings = {
+    statementActivity: 'NONE', cashFlow: 'POOR', incomeStability: 'LOW',
+    worstDaysPastDue24Months: 0, references: 'POOR', bureauStatus: 'DEFAULT',
+  }
+
+  it('leaves untouched evidence blank and sends null even with financial prefill', () => {
+    for (const source of [null, { income: { salary: 500000 }, liabilities: { personalLoans: 10000 } }]) {
+      const form = formFromInputs(source)
+      const payload = inputsFromForm(form, source)
+      for (const key of [...Object.keys(ratings), 'borrowedBefore']) {
+        assert.equal(form[key], '', key)
+        assert.equal(payload[key], null, key)
+      }
+    }
+  })
+
+  it('preserves explicit adverse ratings and zero days past due on resave', () => {
+    const payload = inputsFromForm(formFromInputs(ratings), ratings)
+    for (const [key, value] of Object.entries(ratings)) assert.equal(payload[key], value, key)
+  })
+})
+
 const savedInputs = {
   ratiosProduct: 'Asset Finance',
   loanType: 'INDIVIDUAL',

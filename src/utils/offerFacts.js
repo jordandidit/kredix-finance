@@ -40,32 +40,31 @@ export function reviewedInTab(key, record = false) {
 
 // LoanAgreementResponse.terms can be a nested snapshot of the approved terms.
 // Keep server values intact, including zero fees and false flags.
-function termLines(value, depth = 0) {
-  if (value == null) return []
-  if (typeof value !== 'object') {
-    return String(value).trim() ? [String(value)] : []
-  }
-  return Object.entries(value).flatMap(([key, child]) => {
-    const lines = termLines(child, depth + 1)
-    if (!lines.length) return []
+function termValue(value) {
+  if (value == null) return null
+  if (typeof value !== 'object') return String(value).trim() ? value : null
+  const fields = []
+  for (const [key, child] of Object.entries(value)) {
+    const content = termValue(child)
+    if (content === null) continue
     const label = Array.isArray(value) ? `Item ${Number(key) + 1}` :
       key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
-    const heading = '  '.repeat(depth) + label
-    return typeof child === 'object' ? [heading, ...lines] : [`${heading}: ${lines[0]}`]
-  })
+    fields.push({ label, content })
+  }
+  return fields.length ? fields : null
 }
 
-export function agreementText(...sources) {
+export function agreementContent(...sources) {
   for (const item of sources) {
     for (const value of [item?.agreementText, item?.termsText, item?.agreementTerms, item?.terms]) {
       if (typeof value === 'string' && value.trim()) return value
       if (value && typeof value === 'object') {
-        const text = termLines(value).join('\n')
-        if (text) return text
+        const fields = termValue(value)
+        if (fields) return fields
       }
     }
   }
-  return ''
+  return null
 }
 
 /**

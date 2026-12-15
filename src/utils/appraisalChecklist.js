@@ -60,9 +60,8 @@ export function groupBySection(items) {
 }
 
 export function suggestedAnswer(item) {
-  if (item.systemFact?.status === 'SATISFIED') return 'YES'
-  if (item.systemFact?.status === 'NOT_SATISFIED') return 'NO'
-  return ''
+  const answer = item.suggestion?.answer
+  return answer === 'YES' || answer === 'NOT_APPLICABLE' ? answer : ''
 }
 
 export function applicableSections(items) {
@@ -72,15 +71,13 @@ export function applicableSections(items) {
   }
 }
 
-export function suggestedDrafts(items, drafts) {
-  const result = { ...drafts }
-  for (const item of items) {
-    const answer = suggestedAnswer(item)
-    if (answer && item.answerable && !item.currentAnswer?.answer && !drafts[item.code]) {
-      result[item.code] = { answer }
-    }
-  }
-  return result
+export function availableSuggestion(item, draft) {
+  return item.answerable && !item.currentAnswer?.answer && !draft ? suggestedAnswer(item) : ''
+}
+
+export function selectedSuggestions(items, drafts, excluded) {
+  return items.filter(item => availableSuggestion(item, drafts[item.code]) && !excluded.has(item.code))
+    .slice(0, 100).map(item => item.code)
 }
 
 export function completion(items, drafts = {}) {

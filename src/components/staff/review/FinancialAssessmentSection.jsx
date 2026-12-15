@@ -26,6 +26,8 @@ export default function FinancialAssessmentSection({
   const crbCard = (
     <div id="officer-crb-check" className="scroll-mt-24">
       <CrbRecordCard
+        liabilities={liabilities}
+        currency={currency}
         assessment={assessment}
         canRecord={canRecordCrb}
         busy={busy}

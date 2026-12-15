@@ -137,6 +137,11 @@ export const ENUM_OPTIONS = {
     { value: 'AVERAGE', label: 'Average' },
     { value: 'POOR', label: 'Poor' },
   ],
+  statementScope: [
+    { value: 'PERSONAL', label: "Applicant’s own statements" },
+    { value: 'BUSINESS', label: 'Business bank statements' },
+    { value: 'BOTH', label: 'Both' },
+  ],
   statementActivity: [
     { value: 'REGULAR', label: 'Regular' },
     { value: 'PARTIAL', label: 'Partial' },
@@ -228,6 +233,7 @@ export const FIELD_LABELS = {
   worstDaysPastDue24Months: 'Worst days past due (last 24 months)',
   bureauStatus: 'Current CRB status',
   references: 'References',
+  statementScope: 'Statements reviewed',
   statementActivity: 'Statement activity (6 months)',
   householdComposition: 'Household composition',
   incomeStability: 'Income stability',
@@ -482,6 +488,9 @@ export function amountError(text, { integer = false } = {}) {
 /** Returns `{ [path]: message }`; empty object means the form can be sent. */
 export function validateRatiosForm(form, { productType } = {}) {
   const errors = {}
+  if (form.statementScope && !form.statementActivity) {
+    errors.statementScope = 'Choose a statement activity rating or clear the statements reviewed field.'
+  }
   const product = canonicalizeRatiosProduct(form.ratiosProduct, productType)
   const allowed = RATIOS_PILOT_PRODUCTS[productType]
   if (!product) errors.ratiosProduct = 'Choose the scoring product.'
