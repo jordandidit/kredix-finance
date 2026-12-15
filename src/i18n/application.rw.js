@@ -337,6 +337,9 @@ const rw = {
     west: 'Iburengerazuba',
   },
   docs: {
+    employmentConfirmation: 'Icyemezo cy’akazi',
+    other: 'Indi nyandiko',
+    unavailable: 'Ntitwashoboye kubona inyandiko zisabwa. Subira ku ntambwe ibanza wongere ukomeze.',
     nationalId: 'Kopi y’Indangamuntu cyangwa Pasiporo',
     proofOfIncome: 'Icyemezo cy’Umushahara cyangwa amafaranga yinjira',
     bankStatement: 'Imenyekanisha rya Banki cyangwa Mobile Money',

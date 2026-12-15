@@ -336,6 +336,9 @@ const en = {
     west: 'Western Province',
   },
   docs: {
+    employmentConfirmation: 'Employment confirmation letter',
+    other: 'Other supporting document',
+    unavailable: 'Could not load the required documents. Go back one step and continue to retry.',
     nationalId: 'National ID / Passport',
     proofOfIncome: 'Proof of Income / Salary Slip',
     bankStatement: 'Bank or Mobile Money Statement',

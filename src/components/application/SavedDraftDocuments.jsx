@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
 import { messageFromError } from '../../api/errors'
-import { BUSINESS_DOCUMENT_KEYS, PERSONAL_DOCUMENT_KEYS } from '../../constants/lending'
 import { deleteDraftDocument, listDraftDocuments } from '../../services/draftService'
-import { documentLabel } from '../../utils/documentLabels'
+import { documentFieldKey, documentLabel } from '../../utils/documentLabels'
 import ConfirmDialog from '../portal/ConfirmDialog'
 import { Alert } from '../portal/ui'
 
 /** Files already on the server draft. Submitting keeps a saved file over a new one, so replacing means removing first. */
-export default function SavedDraftDocuments({ draftId, disabled = false, t }) {
+export default function SavedDraftDocuments({ draftId, onItems, onRemoved, disabled = false, t }) {
   const [items, setItems] = useState([])
   const [error, setError] = useState('')
+  const updateItems = rows => {
+    const items = Array.isArray(rows) ? rows : rows?.content ?? rows?.documents ?? []
+    setItems(items)
+    onItems(items)
+  }
   const [busy, setBusy] = useState(false)
   const [toRemove, setToRemove] = useState(null)
 
@@ -18,7 +22,7 @@ export default function SavedDraftDocuments({ draftId, disabled = false, t }) {
     let cancelled = false
     listDraftDocuments(draftId)
       .then((rows) => {
-        if (!cancelled) setItems(Array.isArray(rows) ? rows : [])
+        if (!cancelled) updateItems(rows)
       })
       .catch((err) => {
         if (!cancelled) setError(messageFromError(err, t('savedDocs.loadFailed')))
@@ -30,8 +34,8 @@ export default function SavedDraftDocuments({ draftId, disabled = false, t }) {
   }, [draftId])
 
   const label = (type) => {
-    const known = [...PERSONAL_DOCUMENT_KEYS, ...BUSINESS_DOCUMENT_KEYS].find((doc) => doc.type === type)
-    return known ? t(`docs.${known.key}`) : documentLabel(type)
+    const known = documentFieldKey(type)
+    return known ? t(`docs.${known}`) : documentLabel(type)
   }
 
   const remove = async () => {
@@ -41,17 +45,18 @@ export default function SavedDraftDocuments({ draftId, disabled = false, t }) {
     setError('')
     try {
       await deleteDraftDocument(draftId, doc.id)
-      setItems((current) => current.filter((item) => item.id !== doc.id))
+      updateItems(items.filter(item => item.id !== doc.id))
     } catch (err) {
       setError(messageFromError(err, t('savedDocs.removeFailed')))
       // It may have been removed anyway, so show what the server really has.
       try {
         const rows = await listDraftDocuments(draftId)
-        setItems(Array.isArray(rows) ? rows : [])
+        updateItems(rows)
       } catch {
         /* keep the current list */
       }
     } finally {
+      await onRemoved()
       setBusy(false)
     }
   }
