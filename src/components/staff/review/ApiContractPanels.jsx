@@ -1,9 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Card, DefinitionList, Field, PrimaryButton, inputClass, textareaClass } from '../../portal/ui'
 import { humanizeIdentifier } from '../../../api/errors'
 import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { lendingBlockerLabel } from '../../../utils/lendingBlockers'
 import { formatDateTime } from '../../../utils/money'
+import {
+  GOVERNANCE_AUTHORITY_LEVELS,
+  GOVERNANCE_DECISIONS,
+  allowedDecisions,
+  authorityLabel,
+  buildGovernancePayload,
+  decisionLabel,
+  governanceSummary,
+  initialGovernanceForm,
+  referredRecommendation,
+  requiredAuthorityOf,
+  validateGovernanceForm,
+} from '../../../utils/governanceForm'
+import ConfirmDialog from '../../portal/ConfirmDialog'
 import { ActionFeedback } from './ActionFeedback'
 import { valueOrMissing } from './display'
 
@@ -362,56 +376,60 @@ export function ApprovalAuthorityPanel({ authority }) {
   )
 }
 
-/** Collective / senior authority levels (ApprovalAuthorityLevel). */
-export const GOVERNANCE_AUTHORITY_LEVEL_OPTIONS = [
-  { value: 'MANAGING_DIRECTOR', label: 'Managing director' },
-  { value: 'CREDIT_COMMITTEE', label: 'Credit committee' },
-  { value: 'BOARD_COMMITTEE', label: 'Board committee' },
-  { value: 'BOARD_OF_DIRECTORS', label: 'Board of directors' },
-]
+/** Authority levels and decisions (ApprovalAuthorityLevel / LoanFinalDecision). */
+export const GOVERNANCE_AUTHORITY_LEVEL_OPTIONS = GOVERNANCE_AUTHORITY_LEVELS
+export const GOVERNANCE_DECISION_OPTIONS = GOVERNANCE_DECISIONS
 
-export const GOVERNANCE_DECISION_OPTIONS = [
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'APPROVED_WITH_CONDITIONS', label: 'Approved with conditions' },
-  { value: 'DECLINED', label: 'Declined' },
-]
+function FieldError({ message }) {
+  if (!message) return null
+  return <span className="mt-1.5 block text-[12.5px] font-medium text-[#B42318]">{message}</span>
+}
 
 export function GovernanceDecisionsPanel({
   decisions,
   documents = [],
   canCreate = false,
   busy,
+  approvalAuthority = null,
+  committeeReferral = null,
+  creditReview = null,
   onCreate,
 }) {
   const rows = asList(decisions)
   const docs = asList(documents)
-  const [authorityLevel, setAuthorityLevel] = useState('MANAGING_DIRECTOR')
-  const [decision, setDecision] = useState('APPROVED')
-  const [decisionReference, setDecisionReference] = useState('')
-  const [meetingReference, setMeetingReference] = useState('')
-  const [decisionDate, setDecisionDate] = useState('')
-  const [notes, setNotes] = useState('')
-  const [evidenceDocumentId, setEvidenceDocumentId] = useState('')
+  const [form, setForm] = useState(() => initialGovernanceForm({ approvalAuthority }))
+  const [showErrors, setShowErrors] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
-  const submit = async (event) => {
+  const recommendation = referredRecommendation({ committeeReferral, creditReview })
+  const requiredAuthority = requiredAuthorityOf(approvalAuthority)
+  const decisionOptions = allowedDecisions(recommendation)
+  const validation = validateGovernanceForm(form, { approvalAuthority, recommendation })
+  const errors = showErrors ? validation.errors : {}
+
+  // Required authority can arrive after first render; pre-select it only while the field is still empty.
+  useEffect(() => {
+    if (requiredAuthority) {
+      setForm((current) => (current.authorityLevel ? current : { ...current, authorityLevel: requiredAuthority }))
+    }
+  }, [requiredAuthority])
+
+  const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+
+  const submit = (event) => {
     event.preventDefault()
-    if (!onCreate) return
-    const reference = decisionReference.trim()
-    if (!reference) return
-    await onCreate({
-      authorityLevel,
-      decision,
-      decisionReference: reference,
-      meetingReference: meetingReference.trim() || undefined,
-      decisionDate: decisionDate || undefined,
-      notes: notes.trim() || undefined,
-      evidenceDocumentId: evidenceDocumentId.trim() || undefined,
-    })
-    setDecisionReference('')
-    setMeetingReference('')
-    setDecisionDate('')
-    setNotes('')
-    setEvidenceDocumentId('')
+    setShowErrors(true)
+    if (!onCreate || !validation.valid) return
+    setConfirming(true)
+  }
+
+  const confirm = async () => {
+    setConfirming(false)
+    const ok = await onCreate(buildGovernancePayload(form))
+    if (ok !== false) {
+      setForm(initialGovernanceForm({ approvalAuthority }))
+      setShowErrors(false)
+    }
   }
 
   return (
@@ -419,8 +437,9 @@ export function GovernanceDecisionsPanel({
       <Card>
         <h2 className="text-[16px] font-semibold">Governance decisions</h2>
         <p className="mt-1 text-[13px] text-[#68736C]">
-          Offline committee/board evidence only. Does not execute final approval or electronic
-          voting. Loan remains PENDING.
+          Record the decision your committee or board made in its meeting. Saving records the
+          evidence only; the loan stays pending until the final decision (approve and offer, or
+          decline) is made on this tab.
         </p>
         {rows.length === 0 ? (
           <p className="mt-3 text-[14.5px] text-[#68736C]">No governance decisions yet.</p>
@@ -429,7 +448,10 @@ export function GovernanceDecisionsPanel({
             {rows.map((item, index) => (
               <li key={item.id || index} className="py-3 text-[14px]">
                 <p className="font-medium">
-                  {[item.authorityLevel, item.decision || item.type || item.status]
+                  {[
+                    authorityLabel(item.authorityLevel) || humanizeIdentifier(item.authorityLevel),
+                    decisionLabel(item.decision) || humanizeIdentifier(item.decision || item.type || item.status),
+                  ]
                     .filter(Boolean)
                     .join(' · ') || `Decision ${index + 1}`}
                 </p>
@@ -455,99 +477,112 @@ export function GovernanceDecisionsPanel({
       {canCreate ? (
         <Card>
           <h2 className="text-[16px] font-semibold">Record governance evidence</h2>
-          <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={submit}>
+          {recommendation === 'DECLINE' ? (
+            <div className="mt-3">
+              <Alert tone="info">
+                This file was referred with a decline recommendation. Only a decline can be recorded.
+              </Alert>
+            </div>
+          ) : null}
+          <form className="mt-4 grid gap-3 md:grid-cols-2" onSubmit={submit} noValidate>
             <p className="md:col-span-2 text-[13px] leading-relaxed text-[#68736C]">
               <span className="font-semibold text-[#B42318]" aria-hidden="true">
                 *
               </span>{' '}
               Fields marked with * are required.
             </p>
-            <Field label="Authority level" required>
-              <select
-                className={inputClass}
-                value={authorityLevel}
-                onChange={(event) => setAuthorityLevel(event.target.value)}
-                required
-              >
-                {GOVERNANCE_AUTHORITY_LEVEL_OPTIONS.map((option) => (
+            <Field
+              label="Authority level"
+              required
+              hint={
+                requiredAuthority
+                  ? `This loan needs a decision by ${authorityLabel(requiredAuthority).toLowerCase()}.`
+                  : 'Approval authority for this loan is not configured. Choose the body that decided.'
+              }
+            >
+              <select className={inputClass} value={form.authorityLevel} onChange={update('authorityLevel')} required>
+                <option value="">Choose authority…</option>
+                {GOVERNANCE_AUTHORITY_LEVELS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
+              <FieldError message={errors.authorityLevel} />
             </Field>
             <Field label="Decision" required>
-              <select
-                className={inputClass}
-                value={decision}
-                onChange={(event) => setDecision(event.target.value)}
-                required
-              >
-                {GOVERNANCE_DECISION_OPTIONS.map((option) => (
+              <select className={inputClass} value={form.decision} onChange={update('decision')} required>
+                <option value="">Choose decision…</option>
+                {decisionOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
+              <FieldError message={errors.decision} />
             </Field>
-            <Field label="Decision reference" required>
-              <input
-                className={inputClass}
-                value={decisionReference}
-                onChange={(event) => setDecisionReference(event.target.value)}
-                required
-              />
+            <Field label="Decision reference" required hint="The resolution or minute number.">
+              <input className={inputClass} value={form.decisionReference} onChange={update('decisionReference')} required />
+              <FieldError message={errors.decisionReference} />
             </Field>
             <Field label="Meeting reference">
-              <input
-                className={inputClass}
-                value={meetingReference}
-                onChange={(event) => setMeetingReference(event.target.value)}
-              />
+              <input className={inputClass} value={form.meetingReference} onChange={update('meetingReference')} />
             </Field>
-            <Field label="Decision date">
-              <input
-                className={inputClass}
-                type="date"
-                value={decisionDate}
-                onChange={(event) => setDecisionDate(event.target.value)}
-              />
+            <Field label="Decision date" required>
+              <input className={inputClass} type="date" value={form.decisionDate} onChange={update('decisionDate')} required />
+              <FieldError message={errors.decisionDate} />
             </Field>
-            <Field label="Evidence document">
-              <select
-                className={inputClass}
-                value={evidenceDocumentId}
-                onChange={(event) => setEvidenceDocumentId(event.target.value)}
-              >
-                <option value="">None</option>
+            <Field
+              label="Committee minutes or resolution"
+              hint="Choose the uploaded minutes if they are on file. Borrower documents are not evidence of the decision."
+            >
+              <select className={inputClass} value={form.evidenceDocumentId} onChange={update('evidenceDocumentId')}>
+                <option value="">Not uploaded</option>
                 {docs.map((doc) => (
                   <option key={doc.id} value={doc.id}>
-                    {DOCUMENT_TYPE_LABELS[doc.documentType] ||
-                      doc.documentType ||
-                      doc.fileName ||
-                      doc.id}
+                    {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType || doc.fileName || doc.id}
+                    {doc.originalFileName ? ` — ${doc.originalFileName}` : ''}
                   </option>
                 ))}
               </select>
             </Field>
             <div className="md:col-span-2">
-              <Field label="Notes">
-                <textarea
-                  className={textareaClass}
-                  rows={3}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                />
+              <Field
+                label="Notes"
+                required={validation.overrule}
+                hint={
+                  validation.overrule
+                    ? "This decision differs from the officer's recommendation. Explain why."
+                    : null
+                }
+              >
+                <textarea className={textareaClass} rows={3} value={form.notes} onChange={update('notes')} />
+                <FieldError message={errors.notes} />
               </Field>
             </div>
             <div className="md:col-span-2">
-              <PrimaryButton type="submit" disabled={Boolean(busy) || !decisionReference.trim()}>
-                {busy === 'governance' ? 'Saving…' : 'Save governance evidence'}
+              <PrimaryButton type="submit" disabled={Boolean(busy)}>
+                {busy === 'governance' ? 'Saving…' : 'Review and save evidence'}
               </PrimaryButton>
               <ActionFeedback action="governance" />
             </div>
           </form>
         </Card>
+      ) : null}
+
+      {confirming ? (
+        <ConfirmDialog
+          title="Save governance evidence?"
+          confirmLabel="Save evidence"
+          onConfirm={confirm}
+          onCancel={() => setConfirming(false)}
+        >
+          <p className="font-semibold text-[#111814]">{governanceSummary(form)}</p>
+          {validation.overrule ? (
+            <p className="mt-2">This differs from the officer&apos;s recommendation.</p>
+          ) : null}
+          <p className="mt-2">This is recorded on the loan file and cannot be edited here afterwards.</p>
+        </ConfirmDialog>
       ) : null}
     </div>
   )

@@ -23,6 +23,8 @@ export default function ApplicationHero({
   canRecommend = false,
   onOpenTab = null,
   attentionItems = [],
+  workspace = null,
+  creditReview = null,
 }) {
   const personal = loan?.application?.personal || {}
   const request = loan?.application?.loanRequest || {}
@@ -31,7 +33,7 @@ export default function ApplicationHero({
   const currency = loan?.currency || 'RWF'
   const reasons = assessmentNotesForDisplay(assessment?.reasons)
   const reference = loanReference(loan)
-  const next = staffNextStep(loan, { scoringHref, canRecommend })
+  const next = staffNextStep(loan, { scoringHref, canRecommend, workspace, creditReview })
   const assessmentText = fileAssessmentLabel(loan, assessment)
   const docsSummary =
     loan.documentSummary?.complete === true ? 'All required types uploaded' : 'Check documents'

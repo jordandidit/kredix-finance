@@ -5,6 +5,7 @@ import {
   DECISION_STAGES,
   decisionActionLabel,
 } from '../../../../utils/decisionWorkspaceCore'
+import MdDecisionBrief from '../MdDecisionBrief'
 import OfferEvidenceSection from '../OfferEvidenceSection'
 import { SecondaryButton } from '../../../portal/ui'
 import CompletedDecisionSummary from './CompletedDecisionSummary'
@@ -61,6 +62,7 @@ export default function StaffDecisionWorkspace({
   canRejectLoan,
   canRefer,
   canAppraiseSecurity = false,
+  brief = null,
 }) {
   const workspace = useMemo(
     () =>
@@ -121,6 +123,13 @@ export default function StaffDecisionWorkspace({
       DECISION_ACTIONS.REJECT,
     ].includes(activeAction)
 
+  // MD and committee decide on the officer's work: show them the facts first.
+  const showBrief =
+    Boolean(brief) &&
+    !completedStages &&
+    [DECISION_STAGES.MD_REFERRAL, DECISION_STAGES.COMMITTEE].includes(workspace.stage) &&
+    (workspace.perms.refer || workspace.perms.governance || workspace.perms.approve || workspace.perms.reject)
+
   return (
     <div className="space-y-4">
       <DecisionStageSummary
@@ -130,6 +139,8 @@ export default function StaffDecisionWorkspace({
         title={workspace.nextStepTitle}
         body={workspace.nextStepBody}
       />
+
+      {showBrief ? <MdDecisionBrief loan={loan} brief={brief} scoringHref={scoringHref} /> : null}
 
       {showSwitcher ? (
         <div className="flex flex-wrap gap-2">
@@ -165,6 +176,7 @@ export default function StaffDecisionWorkspace({
         <CompletedDecisionSummary
           loan={loan}
           reviews={reviews}
+          governanceDecisions={governanceDecisions}
           nextStepTitle={workspace.nextStepTitle}
           nextStepBody={workspace.nextStepBody}
         />
@@ -192,6 +204,7 @@ export default function StaffDecisionWorkspace({
           scoringHref={scoringHref}
           hasActiveRecommendation={hasActiveRecommendation && !staleRecommendation}
           staleRecommendation={staleRecommendation}
+          checklist={brief?.checklist || null}
           onSubmit={onRecommend}
         />
       ) : null}

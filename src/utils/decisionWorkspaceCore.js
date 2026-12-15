@@ -176,7 +176,19 @@ export function resolveDecisionWorkspace({
       nextStepBody = 'Review the officer recommendation, then refer this file to the credit committee.'
     } else if (
       recommendationDone &&
-      (referralDone || !caps.refer) &&
+      !referralDone &&
+      !caps.refer &&
+      (caps.governance || caps.approve || caps.reject || caps.conditions)
+    ) {
+      // Committee work is only valid on a referred file (recommend → refer → evidence → decide).
+      stage = DECISION_STAGES.MD_REFERRAL
+      primaryAction = null
+      nextStepTitle = 'Awaiting MD referral'
+      nextStepBody =
+        'The loan officer has recommended this file. The managing director must refer it to the credit committee before evidence or a final decision can be recorded.'
+    } else if (
+      recommendationDone &&
+      referralDone &&
       (caps.governance || caps.approve || caps.reject || caps.conditions)
     ) {
       stage = DECISION_STAGES.COMMITTEE
@@ -204,8 +216,9 @@ export function resolveDecisionWorkspace({
     } else if (recommendationDone && !referralDone && !caps.refer) {
       stage = DECISION_STAGES.OFFICER_RECOMMEND
       primaryAction = null
-      nextStepTitle = 'Recommendation submitted — awaiting management review'
-      nextStepBody = 'A managing director with refer permission must refer this file to the credit committee.'
+      nextStepTitle = 'Recommendation submitted — awaiting MD referral'
+      nextStepBody =
+        'Next, the managing director reviews your recommendation and refers the file to the credit committee. You have nothing to do unless the file is returned.'
     } else if (recommendationDone && referralDone && !caps.governance && !caps.approve && !caps.reject) {
       stage = DECISION_STAGES.MD_REFERRAL
       primaryAction = null
