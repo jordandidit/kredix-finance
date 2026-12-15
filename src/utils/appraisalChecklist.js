@@ -58,3 +58,35 @@ export function groupBySection(items) {
   })
   return groups
 }
+
+export function suggestedAnswer(item) {
+  if (item.systemFact?.status === 'SATISFIED') return 'YES'
+  if (item.systemFact?.status === 'NOT_SATISFIED') return 'NO'
+  return ''
+}
+
+export function applicableSections(items) {
+  return {
+    items: items.filter(item => item.answerable),
+    deferred: items.filter(item => !item.answerable),
+  }
+}
+
+export function suggestedDrafts(items, drafts) {
+  const result = { ...drafts }
+  for (const item of items) {
+    const answer = suggestedAnswer(item)
+    if (answer && item.answerable && !item.currentAnswer?.answer && !drafts[item.code]) {
+      result[item.code] = { answer }
+    }
+  }
+  return result
+}
+
+export function completion(items, drafts = {}) {
+  const questions = items.filter(item => item.answerable)
+  return {
+    answered: questions.filter(item => effectiveAnswer(item, drafts[item.code]).answer).length,
+    total: questions.length,
+  }
+}

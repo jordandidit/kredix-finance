@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { incomeFields, loanFields } from '../../../utils/applicationWork'
+import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
@@ -20,7 +21,24 @@ export default function FinancialPositionStep({ t }) {
     }
   }, [hasLiabilities, liabilities.length, setValue])
 
-  const income = toNumber(position?.salaryIncome) + toNumber(position?.otherIncome)
+  const [monthlyIncome, otherIncome] = useWatch({ name: ['employment.monthlyIncome', 'employment.otherIncome'] })
+  useEffect(() => {
+    for (const [key, value] of Object.entries(incomeFields({ monthlyIncome, otherIncome }))) {
+      setValue('financialPosition.' + key, value)
+    }
+  }, [monthlyIncome, otherIncome, setValue])
+  // Follow the detailed instalments until the borrower supplies a separate total.
+  const previousSum = useRef('')
+  const installmentSum = loanFields('yes', '', 'answer', liabilities).repayments
+  useEffect(() => {
+    const current = position?.existingLoanRepayments
+    if (hasLiabilities === 'yes' && (current === '' || current === previousSum.current) && current !== installmentSum) {
+      setValue('financialPosition.existingLoanRepayments', installmentSum)
+    }
+    previousSum.current = installmentSum
+  }, [hasLiabilities, installmentSum, position?.existingLoanRepayments, setValue])
+
+  const income = toNumber(monthlyIncome) + toNumber(otherIncome)
   const expenses =
     toNumber(position?.rent) +
     toNumber(position?.utilities) +
@@ -53,8 +71,8 @@ export default function FinancialPositionStep({ t }) {
         <div className="mt-6">
           <h3 className="text-[16px] font-semibold text-[#111814]">{t('sections.income')}</h3>
           <div className="mt-3 grid gap-4 md:grid-cols-2">
-            <CurrencyInput name="financialPosition.salaryIncome" label={t('fields.salaryIncome')} />
-            <CurrencyInput name="financialPosition.otherIncome" label={t('fields.financialOtherIncome')} />
+            <p>{t('fields.salaryIncome')} · {formatRwfDisplay(monthlyIncome)}</p>
+            <p>{t('fields.financialOtherIncome')} · {formatRwfDisplay(otherIncome)}</p>
           </div>
         </div>
         <div className="mt-6">
@@ -65,7 +83,8 @@ export default function FinancialPositionStep({ t }) {
             <CurrencyInput name="financialPosition.schoolFees" label={t('fields.schoolFees')} />
             <CurrencyInput name="financialPosition.food" label={t('fields.food')} />
             <CurrencyInput name="financialPosition.transport" label={t('fields.transport')} />
-            <CurrencyInput name="financialPosition.existingLoanRepayments" label={t('fields.existingLoanRepayments')} />
+            <CurrencyInput name="financialPosition.existingLoanRepayments"
+              onAmount={amount => setValue('hasLiabilities', loanFields(hasLiabilities, amount).answer)} label={t('fields.existingLoanRepayments')} />
             <CurrencyInput name="financialPosition.otherExpenses" label={t('fields.otherExpenses')} />
           </div>
         </div>
@@ -74,6 +93,8 @@ export default function FinancialPositionStep({ t }) {
       <FormSection title={t('sections.liabilities')}>
         <RadioGroup
           name="hasLiabilities"
+          onSelect={answer => setValue('financialPosition.existingLoanRepayments',
+            loanFields(answer, position.existingLoanRepayments, 'answer', liabilities).repayments)}
           label={t('fields.hasLiabilities')}
           required
           options={YES_NO.map((value) => ({ value, label: t(value) }))}

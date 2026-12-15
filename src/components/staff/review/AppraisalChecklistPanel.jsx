@@ -4,6 +4,9 @@ import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { getAppraisalChecklist, getAppraisalChecklistHistory } from '../../../services/adminLendingService'
 import {
   ANSWER_LABELS,
+  applicableSections,
+  suggestedDrafts,
+  completion,
   checklistChanges,
   disagreesWithSystem,
   effectiveAnswer,
@@ -93,14 +96,16 @@ export default function AppraisalChecklistPanel({
     )
   }
 
-  const items = checklist.items || []
+  const { items, deferred } = applicableSections(checklist.items || [])
   const editable = canEdit && checklist.editable && !hasActiveRequest
-  const { answers, problems } = checklistChanges(items, drafts)
-  const itemText = Object.fromEntries(items.map((item) => [item.code, item.text]))
+  const pending = editable ? suggestedDrafts(items, drafts) : drafts
+  const { answered, total } = completion(items, pending)
+  const { answers, problems } = checklistChanges(items, pending)
+  const itemText = Object.fromEntries((checklist.items || []).map((item) => [item.code, item.text]))
   const edit = (item, patch) =>
     setDrafts((current) => ({
       ...current,
-      [item.code]: { ...effectiveAnswer(item, current[item.code]), ...patch },
+      [item.code]: { ...effectiveAnswer(item, current[item.code] ?? pending[item.code]), ...patch },
     }))
 
   const save = async () => {
@@ -118,7 +123,8 @@ export default function AppraisalChecklistPanel({
           <div>
             <h2 className="text-[16px] font-semibold">Appraisal checklist</h2>
             <p className="mt-1 text-[13px] text-[#68736C]">
-              {checklist.answeredCount} of {checklist.answerableCount} answered
+              {answered} of {total} answered{answers.length ? ' (including unsaved drafts)' : ''}
+              {' · '}{completion(items).answered} saved
               {checklist.lastAnsweredAt ? ` · Last saved ${formatDateTime(checklist.lastAnsweredAt)}` : ''}
             </p>
           </div>
@@ -167,12 +173,18 @@ export default function AppraisalChecklistPanel({
         </Card>
       ) : null}
 
+      {deferred.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Done after appraisal ({deferred.length})</summary>
+          {deferred.map(item => <p key={item.code}>{item.text}</p>)}
+        </details>
+      )}
       {groupBySection(items).map((group) => (
         <Card key={group.title}>
           <h3 className="text-[15px] font-semibold">{group.title}</h3>
           <ul className="mt-2 divide-y divide-[#E4E9E6]">
             {group.items.map((item) => {
-              const value = effectiveAnswer(item, drafts[item.code])
+              const value = effectiveAnswer(item, pending[item.code])
               const differs = disagreesWithSystem(value.answer, item.systemFact)
               const remarkNeeded = needsRemark(item, value)
               const showRemarks = editable && (value.answer || value.remarks)
@@ -180,7 +192,10 @@ export default function AppraisalChecklistPanel({
                 <li key={item.code} className="py-3">
                   <div className="grid gap-3 md:grid-cols-[1fr_190px] md:items-start">
                     <div>
-                      <p className="text-[14px] font-medium">{item.text}</p>
+                      <p className="text-[14px] font-medium">{item.code} {item.text}</p>
+                      {pending[item.code] && !drafts[item.code] && (
+                        <span className="text-xs font-semibold text-[#7A5B00]">Suggested from system record</span>
+                      )}
                       {item.systemFact ? (
                         <p className={`mt-1 text-[12.5px] ${differs ? 'text-[#B42318]' : 'text-[#68736C]'}`}>
                           {FACT_LABELS[item.systemFact.status]} ({factDetail(item.systemFact.detail)})

@@ -1,4 +1,6 @@
-import { formatMoney } from '../../../utils/money'
+import { maskId } from '../../../utils/maskId.js'
+import { enumLabel } from '../../../utils/displayLabels.js'
+import { formatDateTime, formatMoney } from '../../../utils/money'
 import { Card, DefinitionList } from '../../portal/ui'
 import CollateralAssessmentForm from './CollateralAssessmentForm'
 import GuarantorAssessmentForm from './GuarantorAssessmentForm'
@@ -9,7 +11,13 @@ function assessmentEntries(assessment) {
   if (!assessment || typeof assessment !== 'object') return []
   return Object.entries(assessment)
     .filter(([, value]) => value !== null && value !== undefined && typeof value !== 'object')
-    .map(([label, value]) => ({ label, value: String(value) }))
+    .map(([label, value]) => ({
+      label: enumLabel(label),
+      value: /nationalId|passport/i.test(label) ? maskId(value)
+        : /At$|Date$/.test(label) ? formatDateTime(value)
+        : /Amount|Value|Income|Balance/i.test(label) ? formatMoney(value)
+        : /Status|Type|Outcome/i.test(label) ? enumLabel(value) : String(value),
+    }))
 }
 
 function findCollateralAssessment(reviews, collateralId) {
@@ -84,7 +92,7 @@ export default function SecuritySection({
                   <div className="mt-3">
                     <DefinitionList
                       items={[
-                        { label: 'Type', value: valueOrMissing(item.collateralType || item.type) },
+                        { label: 'Type', value: enumLabel(item.collateralType || item.type) },
                         {
                           label: 'Declared value',
                           value: valueOrMissing(
@@ -112,10 +120,10 @@ export default function SecuritySection({
                         },
                         {
                           label: 'Insurance',
-                          value: valueOrMissing(item.insuranceDetails || item.insuranceStatus),
+                          value: item.insuranceDetails || enumLabel(item.insuranceStatus),
                         },
                         ...(existing?.status
-                          ? [{ label: 'Appraisal status', value: String(existing.status) }]
+                          ? [{ label: 'Appraisal status', value: enumLabel(existing.status) }]
                           : []),
                       ]}
                     />
@@ -179,7 +187,7 @@ export default function SecuritySection({
                         { label: 'Relationship', value: valueOrMissing(item.relationship) },
                         {
                           label: 'National ID',
-                          value: valueOrMissing(item.nationalIdOrPassport || item.nationalId),
+                          value: maskId(item.nationalIdOrPassport || item.nationalId),
                         },
                         { label: 'Phone', value: valueOrMissing(item.phoneNumber || item.primaryPhone) },
                         { label: 'Email', value: valueOrMissing(item.email) },
@@ -202,7 +210,7 @@ export default function SecuritySection({
                                 : 'Not acknowledged',
                         },
                         ...(existing?.status
-                          ? [{ label: 'Appraisal status', value: String(existing.status) }]
+                          ? [{ label: 'Appraisal status', value: enumLabel(existing.status) }]
                           : []),
                       ]}
                     />

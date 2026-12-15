@@ -12,7 +12,7 @@ import { Alert, Card, DefinitionList } from '../../portal/ui'
 
 /**
  * Staff view of borrower KYC via GET /api/auth/kyc/status/{userId}
- * (own record or VIEW_USERS). Didit-backed; UNDER_REVIEW is not verified.
+ * (own record, VIEW_USERS or VIEW_ALL_LOANS). Didit-backed; UNDER_REVIEW is not verified.
  */
 export default function StaffKycStatusCard({ userId }) {
   const [payload, setPayload] = useState(null)
@@ -34,8 +34,7 @@ export default function StaffKycStatusCard({ userId }) {
       .catch((err) => {
         if (!cancelled) {
           setPayload(null)
-          if (err?.status === 403) setError('')
-          else setError(messageFromError(err, 'Could not load borrower KYC status.'))
+          setError(messageFromError(err, 'Could not load borrower KYC status.'))
         }
       })
       .finally(() => {

@@ -1,3 +1,5 @@
+import { pageContent } from '../../api/query'
+import PreApplicationDocuments from '../application/PreApplicationDocuments'
 import { useEffect, useState } from 'react'
 import { listMyPreApplications } from '../../services/preApplicationService'
 import { productLabel } from '../../utils/displayLabels'
@@ -13,7 +15,7 @@ export default function MyPreApplications() {
     let cancelled = false
     listMyPreApplications()
       .then((result) => {
-        if (!cancelled) setItems(Array.isArray(result) ? result : [])
+        if (!cancelled) setItems(pageContent(result))
       })
       .catch(() => {
         if (!cancelled) setFailed(true)
@@ -30,13 +32,14 @@ export default function MyPreApplications() {
       </div>
     )
   }
-  if (!items.length) return null
+  const remaining = items.filter(item => !item.loanId)
+  if (!remaining.length) return null
 
   return (
     <section className="mt-8">
       <h2 className="text-[17px] font-semibold text-[#073D2D]">Sent before you signed up</h2>
       <div className="mt-3 grid gap-3">
-        {items.map((item) => (
+        {remaining.map((item) => (
           <Card key={item.id}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -46,9 +49,10 @@ export default function MyPreApplications() {
                 </p>
               </div>
               <p className="text-[12.5px] text-[#68736C]">
-                {item.status === 'CLOSED' ? 'Closed' : 'Linked to your account'} · {formatDate(item.createdAt)}
+                {item.status === 'CLOSED' ? 'Closed' : 'Kredix will contact you'} · {formatDate(item.createdAt)}
               </p>
             </div>
+            <PreApplicationDocuments types={item.requiredDocuments} />
             {(item.followUps || []).map((followUp) => (
               <div key={followUp.id} className="mt-3 rounded-[12px] bg-[#F7F9F8] p-3 text-[13.5px]">
                 <p className="text-[12px] text-[#68736C]">Message from Kredix · {formatDate(followUp.createdAt)}</p>

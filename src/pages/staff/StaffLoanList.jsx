@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { LayoutGrid, Table2 } from 'lucide-react'
 import { messageFromError } from '../../api/errors'
 import { pageContent, pageMeta } from '../../api/query'
 import { LOAN_STATUSES } from '../../constants/lending'
+import { useAuth } from '../../auth/AuthContext'
 import { listAdminLoans } from '../../services/adminLendingService'
+import { APPLICATION_SORTS, applicationSort, applicationStatusSummary, receivedAtOf } from '../../utils/applicationList'
 import { borrowerDisplayName } from '../../utils/borrower'
 import {
   customerTitle,
@@ -15,7 +17,9 @@ import {
   requestedAmountOf,
 } from '../../utils/displayLabels'
 import { hydrateBorrowerNames } from '../../utils/hydrateBorrowerNames'
-import { formatMoney } from '../../utils/money'
+import { formatDate, formatMoney } from '../../utils/money'
+import { QUEUES, ageInDays, formatAge, isQueueId, loadStaffQueues, queuesForUser } from '../../utils/staffQueues'
+import { searchQueryFrom } from '../../utils/staffSearch'
 import {
   buildLoanListReport,
   downloadReportExcel,
@@ -23,7 +27,6 @@ import {
 } from '../../utils/reportExport'
 import {
   Alert,
-  AssessmentBadge,
   EmptyState,
   LoadingScreen,
   PageHeader,
@@ -52,9 +55,23 @@ export default function StaffLoanList({
   statusFilter = null,
   showRemainingBalance = false,
   loanHref = (loan) => `/staff/applications/${loan.id}`,
+  /** Applications list: received date, age, sorting and the "My queue" filter. */
+  applicationColumns = false,
+  /** `[{ value, label }]`: replaces the status filter's options (no "All statuses"). */
+  statusOptions = null,
+  emptyBody = null,
 }) {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const userQueues = applicationColumns ? queuesForUser(user) : []
+  const queueParam = searchParams.get('queue')
+  const activeQueue = applicationColumns && isQueueId(queueParam) && userQueues.includes(queueParam) ? queueParam : null
+  const [referrals, setReferrals] = useState({})
+  const [sortValue, setSortValue] = useState(() =>
+    defaultFilters.order === 'asc' && defaultFilters.sortBy === 'createdAt' ? 'oldest' : 'newest',
+  )
   // The loan book keeps its choice in the URL; other lists use one plain status.
   const controlledStatus = statusFilter ? statusFilter.selected.statuses.join(',') : null
   const defaultStatus = defaultFilters.status || ''
@@ -82,11 +99,11 @@ export default function StaffLoanList({
   const [meta, setMeta] = useState({ totalPages: 1, number: 0, totalElements: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [query, setQuery] = useState(searchParams.get('q') || '')
+  const [query, setQuery] = useState(() => searchQueryFrom(searchParams, location.state))
   const [view, setView] = useState(layout === 'queue' ? 'cards' : 'table')
 
   useEffect(() => {
-    setQuery(searchParams.get('q') || '')
+    setQuery(searchQueryFrom(searchParams, location.state))
     const statusFromUrl = controlledStatus || searchParams.get('status') || defaultStatus
     setFilters((current) => ({
       ...current,
@@ -94,9 +111,11 @@ export default function StaffLoanList({
       informationResponseReceived: searchParams.get('informationResponseReceived') === 'true',
       page: 0,
     }))
-  }, [searchParams, controlledStatus, defaultStatus])
+    // Search text kept out of the URL arrives in router state (see utils/staffSearch).
+  }, [searchParams, controlledStatus, defaultStatus, location.state])
 
   useEffect(() => {
+    if (activeQueue) return undefined
     let cancelled = false
     async function load() {
       setLoading(true)
@@ -122,7 +141,52 @@ export default function StaffLoanList({
     return () => {
       cancelled = true
     }
-  }, [filters])
+  }, [filters, activeQueue])
+
+  useEffect(() => {
+    if (!activeQueue) return undefined
+    let cancelled = false
+    async function loadQueue() {
+      setLoading(true)
+      setError('')
+      try {
+        const result = await loadStaffQueues(user, { listLoans: listAdminLoans }, applicationSort(sortValue))
+        if (cancelled) return
+        const queue = result.queues.find((item) => item.id === activeQueue)
+        const loans = queue?.loans || []
+        setReferrals(result.referrals)
+        setRows(loans)
+        setMeta({ totalPages: 1, number: 0, totalElements: loans.length })
+        const hydrated = await hydrateBorrowerNames(loans)
+        if (!cancelled) setRows(hydrated)
+      } catch (err) {
+        if (!cancelled) {
+          setRows([])
+          setError(messageFromError(err, 'Could not load your queue.'))
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    loadQueue()
+    return () => {
+      cancelled = true
+    }
+  }, [activeQueue, user, sortValue])
+
+  const selectQueue = (value) =>
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      if (value) next.set('queue', value)
+      else next.delete('queue')
+      return next
+    })
+
+  const selectSort = (value) => {
+    const sort = applicationSort(value)
+    setSortValue(sort.value)
+    setFilters((current) => ({ ...current, page: 0, sortBy: sort.sortBy, order: sort.order }))
+  }
 
   const set = (key, value) => setFilters((current) => ({ ...current, page: 0, [key]: value }))
 
@@ -146,6 +210,8 @@ export default function StaffLoanList({
   }, [rows, query])
 
   const clearFilters = () => {
+    if (activeQueue) selectQueue('')
+    setSortValue('newest')
     if (statusFilter) {
       setQuery('')
       statusFilter.onChange('')
@@ -260,16 +326,26 @@ export default function StaffLoanList({
                 value={filters.status || ''}
                 onChange={(event) => set('status', event.target.value)}
               >
-                <option value="">All statuses</option>
-                {LOAN_STATUSES.filter((status) => !hideStatuses.includes(status)).map((status) => (
-                  <option key={status} value={status}>
-                    {loanStatusLabel(status, 'staff')}
-                  </option>
-                ))}
+                {statusOptions ? (
+                  statusOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="">All statuses</option>
+                    {LOAN_STATUSES.filter((status) => !hideStatuses.includes(status)).map((status) => (
+                      <option key={status} value={status}>
+                        {loanStatusLabel(status, 'staff')}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
             </label>
           )}
-          {statusFilter ? null : (
+          {statusFilter || statusOptions ? null : (
             <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">File check</span>
               <select
@@ -284,7 +360,7 @@ export default function StaffLoanList({
               </select>
             </label>
           )}
-          {statusFilter ? null : (
+          {statusFilter || statusOptions ? null : (
             <label className="block min-w-0">
               <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Waiting on applicant</span>
               <select
@@ -297,7 +373,48 @@ export default function StaffLoanList({
               </select>
             </label>
           )}
+          {applicationColumns && userQueues.length ? (
+            <label className="block min-w-0">
+              <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Show</span>
+              <select
+                className={filterInputClass}
+                value={activeQueue || ''}
+                onChange={(event) => selectQueue(event.target.value)}
+              >
+                <option value="">All applications</option>
+                {userQueues.map((id) => (
+                  <option key={id} value={id}>
+                    My queue: {QUEUES[id].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {applicationColumns ? (
+            <label className="block min-w-0">
+              <span className="mb-1 block text-[12px] font-medium text-[#5C6B64]">Sort</span>
+              <select
+                className={filterInputClass}
+                value={sortValue}
+                onChange={(event) => selectSort(event.target.value)}
+              >
+                {APPLICATION_SORTS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
+        {activeQueue ? (
+          <p className="mt-2 text-[12.5px] text-[#68736C]">
+            {QUEUES[activeQueue].description} Status and file-check filters don't apply to a queue.{' '}
+            <button type="button" className="font-semibold text-[#0F6B4F]" onClick={() => selectQueue('')}>
+              Show all applications
+            </button>
+          </p>
+        ) : null}
       </div>
 
       {error ? (
@@ -307,13 +424,17 @@ export default function StaffLoanList({
       ) : null}
 
       {loading ? (
-        <LoadingScreen label="Loading queue" />
+        <LoadingScreen label={activeQueue ? 'Loading your queue' : 'Loading list'} />
       ) : visibleRows.length === 0 ? (
         <EmptyState
           title="Nothing here yet"
           body={
             query.trim()
               ? 'No one on this page matches that borrower name or reference. Try a different search.'
+              : activeQueue
+                ? 'Nothing is waiting for you in this queue.'
+              : emptyBody && (!filters.status || filters.status === defaultStatus)
+                ? emptyBody
               : statusFilter
                 ? 'No loans match this status. Choose another status or reset filters.'
               : defaultStatus && filters.status === defaultStatus
@@ -377,6 +498,8 @@ export default function StaffLoanList({
             <table className="w-full min-w-[860px] text-left text-[13px]">
               <thead className="bg-[#F7F9F8] text-[11.5px] uppercase tracking-[0.06em] text-[#68736C]">
                 <tr>
+                  {applicationColumns ? <th className="px-4 py-3 font-semibold">Received</th> : null}
+                  {applicationColumns ? <th className="px-4 py-3 font-semibold">Age</th> : null}
                   <th className="px-4 py-3 font-semibold">Reference</th>
                   <th className="px-4 py-3 font-semibold">Borrower</th>
                   <th className="px-4 py-3 font-semibold">Product</th>
@@ -385,12 +508,15 @@ export default function StaffLoanList({
                     <th className="px-4 py-3 font-semibold">Remaining balance</th>
                   ) : null}
                   <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 font-semibold">Assessment</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.map((loan) => {
                   const href = loanHref(loan)
+                  const statusSummary = applicationStatusSummary(loan, {
+                    referral: activeQueue ? referrals[loan.id] : undefined,
+                  })
+                  const received = receivedAtOf(loan)
                   return (
                     <tr
                       key={loan.id}
@@ -405,7 +531,19 @@ export default function StaffLoanList({
                         }
                       }}
                     >
-                      <td className="px-4 py-3 font-semibold text-[#073D2D]">{loanReference(loan)}</td>
+                      {applicationColumns ? (
+                        <td className="whitespace-nowrap px-4 py-3 text-[#3D4A44]">{formatDate(received)}</td>
+                      ) : null}
+                      {applicationColumns ? (
+                        <td className="whitespace-nowrap px-4 py-3 tabular-nums text-[#3D4A44]">
+                          {formatAge(ageInDays(received))}
+                        </td>
+                      ) : null}
+                      <td className="px-4 py-3 font-semibold text-[#073D2D]">
+                        <Link to={href} className="hover:underline" onClick={(event) => event.stopPropagation()}>
+                          {loanReference(loan)}
+                        </Link>
+                      </td>
                       <td className="px-4 py-3">
                         <span
                           className={
@@ -426,13 +564,9 @@ export default function StaffLoanList({
                       ) : null}
                       <td className="px-4 py-3">
                         <StatusBadge value={loan.status} />
-                      </td>
-                      <td className="px-4 py-3">
-                        {loan.assessmentOutcome ? (
-                          <AssessmentBadge value={loan.assessmentOutcome} loan={loan} />
-                        ) : (
-                          <span className="text-[#9AA59E]">—</span>
-                        )}
+                        {statusSummary.detail ? (
+                          <p className="mt-1 text-[12px] text-[#68736C]">{statusSummary.detail}</p>
+                        ) : null}
                       </td>
                     </tr>
                   )

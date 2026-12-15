@@ -1,4 +1,7 @@
+import { humanizeIdentifier } from '../../../api/errors'
+import { REPAYMENT_FREQUENCY_LABELS } from '../../../constants/lending'
 import { formatDateTime, formatMoney } from '../../../utils/money'
+import { keyFactsView } from '../../../utils/offerFacts'
 import { Card, DefinitionList } from '../../portal/ui'
 import { valueOrMissing } from './display'
 
@@ -12,6 +15,7 @@ function asCurrency(value, currency) {
  */
 export default function OfferEvidenceSection({ agreement, keyFacts, currency = 'RWF' }) {
   if (!agreement && !keyFacts) return null
+  const kfs = keyFactsView(keyFacts)
 
   return (
     <div className="space-y-4">
@@ -26,56 +30,36 @@ export default function OfferEvidenceSection({ agreement, keyFacts, currency = '
               items={[
                 {
                   label: 'Status',
-                  value: keyFacts.acknowledgedAt
+                  value: kfs.acknowledgedAt
                     ? 'Acknowledged'
-                    : keyFacts.status || keyFacts.acknowledgmentStatus || 'Not acknowledged',
+                    : kfs.presentedAt
+                      ? 'Shown to borrower, not acknowledged'
+                      : humanizeIdentifier(keyFacts.status || keyFacts.acknowledgmentStatus || keyFacts.kfsStatus) ||
+                        'Not acknowledged',
                 },
-                {
-                  label: 'Acknowledged at',
-                  value: valueOrMissing(keyFacts.acknowledgedAt, formatDateTime),
-                },
-                {
-                  label: 'Acknowledged by',
-                  value: valueOrMissing(
-                    keyFacts.acknowledgedBy || keyFacts.acknowledgedByName || keyFacts.acknowledgedByUserId,
-                  ),
-                },
-                {
-                  label: 'Version',
-                  value: valueOrMissing(keyFacts.version ?? keyFacts.termsReference),
-                },
-                {
-                  label: 'Principal',
-                  value: asCurrency(keyFacts.principal ?? keyFacts.approvedAmount ?? keyFacts.amount, currency),
-                },
-                {
-                  label: 'Interest',
-                  value: valueOrMissing(
-                    keyFacts.interestTypeDisplay ||
-                      keyFacts.interestRateDisplay ||
-                      keyFacts.interestRate ||
-                      keyFacts.interestCalculationMethod,
-                  ),
-                },
-                {
-                  label: 'Tenure',
-                  value: valueOrMissing(
-                    keyFacts.tenureMonths ?? keyFacts.tenure,
-                    (v) => `${v} months`,
-                  ),
-                },
+                { label: 'Shown to borrower', value: valueOrMissing(kfs.presentedAt, formatDateTime) },
+                { label: 'Acknowledged at', value: valueOrMissing(kfs.acknowledgedAt, formatDateTime) },
+                { label: 'Acknowledged by', value: valueOrMissing(kfs.acknowledgedBy) },
+                { label: 'Version', value: valueOrMissing(kfs.version) },
+                { label: 'Principal', value: asCurrency(kfs.principal, currency) },
+                { label: 'Interest', value: valueOrMissing(kfs.interest) },
+                { label: 'Tenure', value: valueOrMissing(kfs.tenureMonths, (v) => `${v} months`) },
                 {
                   label: 'Repayment frequency',
-                  value: valueOrMissing(keyFacts.repaymentFrequency),
+                  value: valueOrMissing(kfs.repaymentFrequency, (v) => REPAYMENT_FREQUENCY_LABELS[v] || humanizeIdentifier(v)),
+                },
+                { label: 'Instalment', value: asCurrency(kfs.instalment, currency) },
+                {
+                  label: 'Fees',
+                  value: valueOrMissing(kfs.fees, (v) => (typeof v === 'number' ? formatMoney(v, currency) : String(v))),
                 },
                 {
-                  label: 'Costs / fees',
-                  value: valueOrMissing(
-                    keyFacts.totalCostOfCredit ?? keyFacts.feesSummary ?? keyFacts.costsDisplay,
-                    (v) => (typeof v === 'number' ? formatMoney(v, currency) : String(v)),
+                  label: 'Total cost of credit',
+                  value: valueOrMissing(kfs.totalCostOfCredit, (v) =>
+                    typeof v === 'number' ? formatMoney(v, currency) : String(v),
                   ),
-                  wide: true,
                 },
+                { label: 'Total to repay', value: asCurrency(kfs.totalPayable, currency) },
               ]}
             />
           </div>

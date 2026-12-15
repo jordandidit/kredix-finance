@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeftRight,
   Banknote,
@@ -36,6 +36,10 @@ import {
   isTrustAdmin,
   roleNamesOf,
 } from '../../auth/roles'
+import { listAdminLoans } from '../../services/adminLendingService'
+import { listAdminPreApplications } from '../../services/preApplicationService'
+import { borrowerDisplayName, nameFromObject } from '../../utils/borrower'
+import { SEARCH_MIN_LENGTH, groupSearchResults, searchDestination } from '../../utils/staffSearch'
 
 const borrowerLinks = [
   { to: '/loans', label: 'My loans', icon: Wallet },
@@ -57,6 +61,97 @@ const allStaffLinks = [
   { to: '/staff/roles', label: 'Roles', icon: KeyRound, requiresViewRoles: true },
   { to: '/staff/audit-log', label: 'Audit log', icon: ScrollText, requiresAuditLog: true },
 ]
+
+const SEARCH_SOURCE_LIMIT = 100
+const SEARCH_CACHE_MS = 60_000
+
+/** Loads recent loans and pre-apps once, then filters them as the user types. */
+function useSearchSources(enabled) {
+  const [sources, setSources] = useState({ loans: [], preApps: [], loadedAt: 0, loading: false, error: '' })
+  const inFlight = useRef(false)
+  const ensure = async () => {
+    if (!enabled || inFlight.current) return
+    if (sources.loadedAt && Date.now() - sources.loadedAt < SEARCH_CACHE_MS) return
+    inFlight.current = true
+    setSources((current) => ({ ...current, loading: true, error: '' }))
+    const [loansResult, preAppsResult] = await Promise.allSettled([
+      listAdminLoans({ page: 0, limit: SEARCH_SOURCE_LIMIT, sortBy: 'updatedAt', order: 'desc' }),
+      listAdminPreApplications({ page: 0, limit: SEARCH_SOURCE_LIMIT }),
+    ])
+    const list = (result) =>
+      result.status === 'fulfilled'
+        ? Array.isArray(result.value)
+          ? result.value
+          : result.value?.content || []
+        : []
+    setSources({
+      loans: list(loansResult),
+      preApps: list(preAppsResult),
+      loadedAt: Date.now(),
+      loading: false,
+      error:
+        loansResult.status === 'rejected' && preAppsResult.status === 'rejected' ? 'Search is unavailable right now.' : '',
+    })
+    inFlight.current = false
+  }
+  return { sources, ensure }
+}
+
+function SearchResults({ groups, loading, error, onPick }) {
+  const total = groups.reduce((sum, group) => sum + group.total, 0)
+  return (
+    <div className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-[70svh] overflow-auto rounded-[14px] border border-[#E4E9E6] bg-white p-2 shadow-[0_18px_50px_-24px_rgba(17,24,20,0.45)]">
+      {error ? (
+        <p className="px-2 py-2 text-[13px] text-[#B42318]">{error}</p>
+      ) : loading && !total ? (
+        <p className="px-2 py-2 text-[13px] text-[#68736C]">Searching…</p>
+      ) : !total ? (
+        <p className="px-2 py-2 text-[13px] text-[#68736C]">No matches in recent records. Press Enter to search Applications.</p>
+      ) : (
+        groups.map((group) =>
+          group.total ? (
+            <div key={group.id} className="py-1">
+              <div className="flex items-center justify-between px-2 pb-1 pt-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">
+                  {group.label} <span className="font-normal">({group.total})</span>
+                </p>
+                <Link
+                  to={group.allHref.to}
+                  state={group.allHref.state}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={onPick}
+                  className="text-[12px] font-semibold text-[#0F6B4F]"
+                >
+                  See all
+                </Link>
+              </div>
+              <ul>
+                {group.items.map(({ item, href }) => (
+                  <li key={item.id || item.preApplicationId}>
+                    <Link
+                      to={href}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={onPick}
+                      className="flex items-center justify-between gap-3 rounded-[10px] px-2 py-2 text-[13px] hover:bg-[#F3F8F5] focus-visible:bg-[#F3F8F5] focus-visible:outline-none"
+                    >
+                      <span className="min-w-0 truncate font-medium text-[#111814]">
+                        {borrowerDisplayName(item) || nameFromObject(item) || item.email || 'Unnamed'}
+                      </span>
+                      <span className="shrink-0 text-[12px] text-[#68736C]">{item.reference || ''}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null,
+        )
+      )}
+      <p className="border-t border-[#EEF2F0] px-2 pt-2 text-[11.5px] text-[#9AA59E]">
+        Searches the {SEARCH_SOURCE_LIMIT} most recently updated loans and pre-apps.
+      </p>
+    </div>
+  )
+}
 
 function initialsFrom(name) {
   const parts = String(name || '')
@@ -107,6 +202,21 @@ export default function PortalShell({ staff = false, children }) {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [headerQuery, setHeaderQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const canSearchAll = staff && canViewAllLoans(user)
+  const { sources, ensure: ensureSearchSources } = useSearchSources(canSearchAll)
+  const trimmedQuery = headerQuery.trim()
+  const showResults = canSearchAll && searchOpen && trimmedQuery.length >= SEARCH_MIN_LENGTH
+  const searchGroups = showResults ? groupSearchResults(sources, trimmedQuery) : []
+
+  useEffect(() => {
+    if (showResults) ensureSearchSources()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showResults])
+
+  useEffect(() => {
+    setSearchOpen(false)
+  }, [location.pathname])
   const links = staff
     ? allStaffLinks.filter(
         (link) =>
@@ -135,7 +245,15 @@ export default function PortalShell({ staff = false, children }) {
     const q = headerQuery.trim()
     const scoring = location.pathname.startsWith('/staff/credit-scoring')
     const path = scoring ? '/staff/credit-scoring' : '/staff/applications'
-    navigate(q ? `${path}?q=${encodeURIComponent(q)}` : path)
+    // Phone numbers and IDs go in router state, not the URL (history, logs, shared links).
+    const { to, state } = searchDestination(path, q)
+    setSearchOpen(false)
+    navigate(to, state ? { state } : undefined)
+  }
+
+  const pickSearchResult = () => {
+    setSearchOpen(false)
+    setHeaderQuery('')
   }
 
   if (staff) {
@@ -204,10 +322,32 @@ export default function PortalShell({ staff = false, children }) {
               <input
                 className="h-10 w-full rounded-[14px] border border-[#E4E9E6] bg-[#F7F9F8] pl-10 pr-4 text-[13.5px] text-[#111814] outline-none placeholder:text-[#9AA59E] focus:border-[#0F6B4F]/40 focus:bg-white"
                 value={headerQuery}
-                placeholder="Find by borrower name, phone, or application reference…"
-                onChange={(event) => setHeaderQuery(event.target.value)}
-                aria-label="Find applications"
+                placeholder={
+                  canSearchAll
+                    ? 'Find applications, pre-apps and loans by name, phone or reference…'
+                    : 'Find by borrower name, phone, or application reference…'
+                }
+                onChange={(event) => {
+                  setHeaderQuery(event.target.value)
+                  setSearchOpen(true)
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onBlur={() => setSearchOpen(false)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSearchOpen(false)
+                }}
+                aria-label="Search records"
+                aria-expanded={showResults}
+                autoComplete="off"
               />
+              {showResults ? (
+                <SearchResults
+                  groups={searchGroups}
+                  loading={sources.loading}
+                  error={sources.error}
+                  onPick={pickSearchResult}
+                />
+              ) : null}
             </form>
             <div className="flex shrink-0 items-center gap-3">
               {showBorrowerSwitch ? (

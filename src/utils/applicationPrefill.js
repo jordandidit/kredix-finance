@@ -1,3 +1,4 @@
+import { prefillWork, pendingApplication } from './applicationWork.js'
 import { pageContent } from '../api/query'
 import { PROVINCE_TO_API, RWANDA_PROVINCES, districtsOf, sectorsOf } from '../data/rwandaAdmin'
 import { mapDraftToFormValues } from '../services/draftMapper'
@@ -79,7 +80,7 @@ function resolveSector(province, district, candidate) {
 
 /**
  * Prefill About-you fields from a prior loan application payload (API shape).
- * Only personal + residential address — not loan product / amounts.
+ * Personal, residential address and work details — not loan product / amounts.
  */
 export function prefillFromPriorApplication(values, application) {
   if (!application || !values) return values
@@ -91,7 +92,7 @@ export function prefillFromPriorApplication(values, application) {
 
   const mapped = mapDraftToFormValues(seed, values)
   return {
-    ...values,
+    ...prefillWork(values, mapped),
     personal: { ...values.personal, ...mapped.personal },
     residentialAddress: { ...values.residentialAddress, ...mapped.residentialAddress },
     financing: {
@@ -177,20 +178,24 @@ export function prefillFromUser(values, user) {
 }
 
 /** Profile first, then prior application fills remaining gaps (ID, DOB, address, …). */
-export function prefillPersonalDetails(values, { user = null, priorApplication = null } = {}) {
+export function prefillPersonalDetails(values, { user = null, priorApplication = null, verified = {} } = {}) {
   let next = values
   // Prior application is richer for ID / DOB / nationality — apply first, then profile fills gaps.
   next = prefillFromPriorApplication(next, priorApplication)
   next = prefillFromUser(next, user)
-  return next
+  return {
+    ...prefillWork(next, next),
+    personal: { ...next.personal, ...verified },
+  }
 }
 
 /** Load the most recent loan application for the signed-in borrower (best-effort). */
-export async function loadPriorApplication() {
+export async function loadPriorApplication(onPending) {
   try {
-    const page = await listMyLoans({ page: 0, limit: 5, sortBy: 'createdAt', order: 'desc' })
+    const page = await listMyLoans({ page: 0, limit: onPending ? 100 : 5, sortBy: 'createdAt', order: 'desc' })
     const rows = pageContent(page)
-    for (const loan of rows) {
+    onPending?.(pendingApplication(rows))
+    for (const loan of rows.slice(0, 5)) {
       const id = loan?.id || loan?.loanId
       if (!id) continue
       try {

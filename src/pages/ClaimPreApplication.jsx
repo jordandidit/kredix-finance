@@ -1,3 +1,4 @@
+import PreApplicationDocuments from '../components/application/PreApplicationDocuments'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
@@ -28,7 +29,7 @@ export default function ClaimPreApplication() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [claiming, setClaiming] = useState(false)
-  const [claimed, setClaimed] = useState(false)
+  const [claimed, setClaimed] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({
     firstname: '',
@@ -57,7 +58,7 @@ export default function ClaimPreApplication() {
     claimPreApplication(token)
       .then((result) => {
         if (cancelled) return
-        setClaimed(true)
+        setClaimed({ requiredDocuments: result?.requiredDocuments })
         setMessage(
           result?.message ||
             'Your application was linked to your account. Continue to finish your details and documents.',
@@ -299,6 +300,7 @@ export default function ClaimPreApplication() {
     >
       {error ? <Alert>{error}</Alert> : null}
       {message ? <Alert tone="success">{message}</Alert> : null}
+      <PreApplicationDocuments types={claimed?.requiredDocuments} />
       {claiming ? <p className="text-[14.5px] text-[#68736C]">Claiming…</p> : null}
       {claimed ? (
         <PrimaryButton className="mt-6 w-full" onClick={() => navigate('/apply', { replace: true })}>

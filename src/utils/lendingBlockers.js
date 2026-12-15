@@ -3,6 +3,7 @@
  * Keep codes exact — backend sends these strings.
  */
 const LENDING_BLOCKER_LABELS = {
+  CREDIT_RECOMMENDATION_STALE: 'The officer must submit a new recommendation.',
   LEASING_ASSET_QUOTATION_REQUIRED: 'Asset quotation must be uploaded and verified.',
   LEASING_ASSET_QUOTATION: 'Asset quotation must be uploaded and verified.',
   UNVERIFIED_REQUIRED_DOCUMENTS: 'Required documents must be verified by staff.',

@@ -1,13 +1,13 @@
+import { isDisbursed } from '../utils/loanSnapshot'
+import { loanStatusLabel } from '../utils/displayLabels'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { messageFromError } from '../api/errors'
 import { pageContent } from '../api/query'
-import { BORROWER_LOAN_STATUS_LABELS } from '../constants/lending'
 import { getMyLoanLimit, listMyLoans } from '../services/lendingService'
 import {
   borrowerNextAction,
-  isPostOfferLoan,
   sortLoansByActionPriority,
 } from '../utils/borrowerNextAction'
 import { loanReference, productLabel, productTypeOf, requestedAmountOf } from '../utils/displayLabels'
@@ -114,8 +114,7 @@ function ProgressBar({ progress, currency, overdue }) {
 function LoanCard({ loan }) {
   const status = statusOf(loan)
   const group = loanGroup(loan)
-  const showBalances = isPostOfferLoan(status)
-  const action = borrowerNextAction(loan)
+  const showBalances = isDisbursed(status)
   const currency = loan.currency || 'RWF'
   const progress = group === 'active' || status === 'PAID' ? repaymentProgress(loan) : null
   const overdue = status === 'OVERDUE' || status === 'DEFAULTED'
@@ -130,7 +129,7 @@ function LoanCard({ loan }) {
               {productLabel(productTypeOf(loan)) === '—' ? 'Financing' : productLabel(productTypeOf(loan))}
             </h3>
           </div>
-          <StatusBadge value={loan.status} labels={BORROWER_LOAN_STATUS_LABELS} />
+          <StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} />
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -162,7 +161,7 @@ function LoanCard({ loan }) {
             <div className="sm:col-span-2">
               <Label>Stage</Label>
               <p className="mt-1 text-[14px] text-[#5C6B64]">
-                {action?.title || BORROWER_LOAN_STATUS_LABELS[status] || status}
+                {loanStatusLabel(status, 'borrower')}
               </p>
             </div>
           )}
@@ -170,12 +169,10 @@ function LoanCard({ loan }) {
 
         {progress ? <ProgressBar progress={progress} currency={currency} overdue={overdue} /> : null}
 
-        {action && ['AWAITING_BORROWER_INFORMATION', 'OFFERED', 'OVERDUE'].includes(status) ? (
           <p className="mt-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#0F6B4F]">
-            {action.cta}
+            View details
             <ArrowRight className="size-3.5" aria-hidden />
           </p>
-        ) : null}
 
         {loan.declineReason ? <p className="mt-3 text-[13.5px] text-[#B42318]">{loan.declineReason}</p> : null}
       </Card>

@@ -1,14 +1,17 @@
+import { borrowerSnapshot, isDisbursed } from '../utils/loanSnapshot'
+import { loanStatusLabel } from '../utils/displayLabels'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { messageFromError } from '../api/errors'
-import { REPAYABLE_STATUSES } from '../constants/lending'
+import { COLLECTION_ACCOUNTS, REPAYABLE_STATUSES } from '../constants/lending'
 import AmortizationSchedule from '../components/portal/AmortizationSchedule'
 import { getMyLoan, getLoanSchedule, getRepaymentHistory } from '../services/lendingService'
-import { formatDate, formatDateTime, formatMoney } from '../utils/money'
+import { formatDateTime, formatMoney } from '../utils/money'
 import EarlyPayoffCard from '../components/portal/EarlyPayoffCard'
 import LoanSubnav from '../components/portal/LoanSubnav'
 import {
   Alert,
+  DefinitionList,
   Card,
   LoadingScreen,
   PageHeader,
@@ -21,6 +24,11 @@ import {
  */
 export default function LoanRepayments() {
   const { loanId } = useParams()
+  return <LoanView key={loanId} loanId={loanId} />
+}
+
+function LoanView({ loanId }) {
+  const [copyStatus, setCopyStatus] = useState('')
   const [loan, setLoan] = useState(null)
   const [schedule, setSchedule] = useState([])
   const [history, setHistory] = useState([])
@@ -67,8 +75,8 @@ export default function LoanRepayments() {
       <PageHeader
         eyebrow={loan?.reference || 'Loan'}
         title="Repayment schedule"
-        description="Your installment plan and confirmed payments. Pay using the bank details Kredix shared with you."
-        actions={loan ? <StatusBadge value={loan.status} /> : null}
+        description="Your installment plan and confirmed payments."
+        actions={loan ? <StatusBadge value={loan.status} labels={{ [loan.status]: loanStatusLabel(loan.status, 'borrower') }} /> : null}
       />
       <LoanSubnav />
       {error ? (
@@ -77,39 +85,32 @@ export default function LoanRepayments() {
         </div>
       ) : null}
 
-      <Card className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">Outstanding</p>
-            <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em] tabular-nums text-[#073D2D]">
-              {formatMoney(loan?.outstandingBalance ?? loan?.outstandingTotal, currency)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">Next payment</p>
-            <p className="mt-1 font-medium tabular-nums">
-              {loan?.nextPaymentDate
-                ? `${formatDate(loan.nextPaymentDate)} · ${formatMoney(loan.nextPaymentAmount, currency)}`
-                : '—'}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#68736C]">Overdue</p>
-            <p className="mt-1 font-medium tabular-nums">{formatMoney(loan?.overdueAmount, currency)}</p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <Alert tone="info">
-            There is no pay button in the app. Transfer through your bank, then Kredix updates this
-            schedule once the payment is confirmed.
-          </Alert>
-        </div>
-      </Card>
+      {loan && <Card className="mb-4">
+        <DefinitionList items={borrowerSnapshot(loan)} />
+        {!isDisbursed(loan.status) && <p>The repayment schedule starts after payout.</p>}
+      </Card>}
+
+      {REPAYABLE_STATUSES.includes(loan?.status) && <Card className="mb-4">
+        <h2 className="font-semibold">How to pay</h2>
+        {COLLECTION_ACCOUNTS.length ? COLLECTION_ACCOUNTS.map(line => <p key={line}>{line}</p>)
+          : <p>Kredix will send payment details when your loan is paid out.</p>}
+        {loan.reference && <p>Payment reference <strong>{loan.reference}</strong>{' '}
+          <button className="underline" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(loan.reference)
+              setCopyStatus('Copied')
+            } catch {
+              setCopyStatus('Select the reference and copy it manually.')
+            }
+          }}>Copy reference</button> <span role="status">{copyStatus}</span>
+        </p>}
+      </Card>}
 
       {REPAYABLE_STATUSES.includes(loan?.status) ? (
         <EarlyPayoffCard key={loanId} loanId={loanId} currency={currency} />
       ) : null}
 
+      {isDisbursed(loan?.status) && <>
       <AmortizationSchedule loan={loan} schedule={schedule} title="Installments" className="mb-4" />
 
       <Card>
@@ -131,6 +132,7 @@ export default function LoanRepayments() {
           </ul>
         )}
       </Card>
+      </>}
     </div>
   )
 }

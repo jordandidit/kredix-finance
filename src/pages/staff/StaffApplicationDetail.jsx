@@ -1,3 +1,4 @@
+import { latestCreditReview, latestReturn, reviewText } from '../../utils/staffReviews'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -26,8 +27,9 @@ import {
   canUploadStaffLoanDocument,
   canViewAllLoans,
 } from '../../auth/roles'
-import { getRatiosAppraisal } from '../../services/ratiosService'
+import { getRatiosAppraisal, getRatiosSummary } from '../../services/ratiosService'
 import {
+  advisoryScoreText,
   formatFraction,
   isResultStale,
   RECOMMENDATION_LABELS,
@@ -49,6 +51,7 @@ import {
   getAdminLoanKeyFacts,
   getAdminLoanSchedule,
   getApprovalAuthority,
+  getAppraisalChecklist,
   getCommitteeReferral,
   getDisbursementReadiness,
   listAdminInformationRequests,
@@ -59,6 +62,7 @@ import {
   listGuarantorAssessments,
   listLoanConditions,
   referLoanToCommittee,
+  returnLoanToOfficer,
   resolveInformationRequest,
   returnInformationRequest,
   updateLoanCondition,
@@ -71,13 +75,18 @@ import {
   openAdminLoanDocument,
   recommendLoan,
   rejectLoan,
-  requestLoanInformation,
   submitStaffInformationResponse,
   updateAdminLoanCrb,
   updateAppraisalChecklist,
   updateDocumentStatus,
 } from '../../services/adminLendingService'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money'
+import { buildDecisionBrief } from '../../utils/decisionBrief'
+import {
+  composeRecommendationNotes,
+  validateRecommendationRationale,
+} from '../../utils/recommendationRationale'
+import { findDuplicateDocuments } from '../../utils/documentIntegrity'
 import { payoutDetails } from '../../utils/payoutDetails'
 import { applyOptionToRecommendation } from '../../utils/termSuggestions'
 import {
@@ -110,7 +119,6 @@ import PreDisbursementChecklist, {
 import ReviewTabs from '../../components/staff/review/ReviewTabs'
 import SecuritySection from '../../components/staff/review/SecuritySection'
 import StaffKycStatusCard from '../../components/staff/review/StaffKycStatusCard'
-import { BYPASS_KYC } from '../../constants/featureFlags'
 import UnderwritingSection from '../../components/staff/review/UnderwritingSection'
 import StaffRepaymentPanel from '../../components/staff/review/StaffRepaymentPanel'
 import DecisionTimeline from '../../components/staff/review/DecisionTimeline'
@@ -127,23 +135,6 @@ const EXTRAS_STATUSES = new Set([
   'PAID',
   'DEFAULTED',
 ])
-
-function latestCreditReview(reviews) {
-  const list = Array.isArray(reviews) ? [...reviews] : []
-  if (!list.length) return null
-  const scored = list.map((item, index) => {
-    const type = String(item.reviewType || item.type || '').toUpperCase()
-    const rec = String(item.recommendation || item.decision || '').toUpperCase()
-    let rank = 0
-    if (type === 'CREDIT_REVIEW' || type.includes('RECOMMEND')) rank += 4
-    if (rec.includes('RECOMMEND') || rec.includes('APPROVAL') || rec.includes('DECLINE')) rank += 2
-    if (item.id) rank += 1
-    const at = Date.parse(item.createdAt || item.reviewedAt || '') || index
-    return { item, rank, at }
-  })
-  scored.sort((a, b) => b.rank - a.rank || b.at - a.at)
-  return scored[0]?.item || null
-}
 
 function referredTermsFrom(referral, review) {
   const source = referral && typeof referral === 'object' ? referral : {}
@@ -173,16 +164,6 @@ function referredTermsFrom(referral, review) {
   }
 }
 
-function recommendationIsStale(loan) {
-  if (!loan) return false
-  const flag = loan.recommendationStale ?? loan.currentRecommendationStale ?? loan.creditRecommendationStale
-  if (flag === true) return true
-  const status = String(
-    loan.currentRecommendationStatus || loan.recommendationStatus || loan.currentRecommendation?.status || '',
-  ).toUpperCase()
-  return status.includes('STALE')
-}
-
 export default function StaffApplicationDetail() {
   const { loanId } = useParams()
   const location = useLocation()
@@ -204,7 +185,10 @@ export default function StaffApplicationDetail() {
   const [underwriting, setUnderwriting] = useState(null)
   const [informationRequests, setInformationRequests] = useState([])
   const [committeeReferral, setCommitteeReferral] = useState(null)
+  const [appraisalChecklist, setAppraisalChecklist] = useState(null)
+  const returned = useMemo(() => latestReturn(reviews), [reviews])
   const [repaymentHistory, setRepaymentHistory] = useState([])
+  const [scoreSummary, setScoreSummary] = useState(null)
   const [scoringView, setScoringView] = useState(null)
   const [error, setError] = useState('')
   const [actionFeedback, setActionFeedback] = useState(null)
@@ -214,7 +198,6 @@ export default function StaffApplicationDetail() {
   const openTab = (nextTab, _anchor = null) => {
     setTab(nextTab)
   }
-  const [infoNotes, setInfoNotes] = useState('')
   const [committeeNotes, setCommitteeNotes] = useState('')
   const [recommend, setRecommend] = useState({
     recommendation: 'RECOMMEND_APPROVAL',
@@ -258,7 +241,8 @@ export default function StaffApplicationDetail() {
     setLoan(nextLoan)
     if (docsResult.status === 'fulfilled') setDocuments(Array.isArray(docsResult.value) ? docsResult.value : [])
     if (assessmentResult.status === 'fulfilled') setAssessment(assessmentResult.value)
-    if (reviewsResult.status === 'fulfilled') setReviews(Array.isArray(reviewsResult.value) ? reviewsResult.value : [])
+    const history = reviewsResult.status === 'fulfilled' ? reviewsResult.value : null
+    setReviews(Array.isArray(history) && history.length ? history : pageContent(nextLoan.reviewHistory))
 
     setApprove((current) => ({
       ...current,
@@ -282,6 +266,7 @@ export default function StaffApplicationDetail() {
       getUnderwriting(loanId),
       listAdminInformationRequests(loanId),
       getCommitteeReferral(loanId),
+      getAppraisalChecklist(loanId),
     ])
     if (extras[0].status === 'fulfilled') setConditions(extras[0].value)
     else setConditions([])
@@ -299,12 +284,14 @@ export default function StaffApplicationDetail() {
     else setInformationRequests([])
     if (extras[7].status === 'fulfilled') setCommitteeReferral(extras[7].value)
     else setCommitteeReferral(null)
+    if (extras[8].status === 'fulfilled') setAppraisalChecklist(extras[8].value)
+    else setAppraisalChecklist(null)
 
-    try {
-      const scoring = await getRatiosAppraisal(loanId)
-      setScoringView(scoring || null)
-    } catch {
-      setScoringView(null)
+    if (!canViewAllLoans(user)) return
+    if (canAppraiseSecurity(user)) {
+      setScoringView(await getRatiosAppraisal(loanId).catch(() => null))
+    } else {
+      setScoreSummary(await getRatiosSummary(loanId).catch(() => null))
     }
   }
 
@@ -360,6 +347,9 @@ export default function StaffApplicationDetail() {
     setLoading(true)
     setError('')
     setLoan(null)
+    setAppraisalChecklist(null)
+    setScoreSummary(null)
+    setActionFeedback(null)
     setTab('overview')
 
     async function boot() {
@@ -402,7 +392,7 @@ export default function StaffApplicationDetail() {
 
   useEffect(() => {
     if (!loan || loan.status !== 'PENDING') return
-    const terms = referredTermsFrom(committeeReferral, latestCreditReview(reviews))
+    const terms = referredTermsFrom(committeeReferral, latestCreditReview(loan, reviews))
     // A referred term of 0 (e.g. a 0% rate) is a real value: keep it rather than treating it as empty.
     const pick = (value, fallback) => (value === '' || value == null ? fallback : value)
     setApprove((current) => ({
@@ -412,7 +402,7 @@ export default function StaffApplicationDetail() {
       tenureMonths: pick(terms.tenureMonths, current.tenureMonths),
       repaymentFrequency: pick(terms.repaymentFrequency, current.repaymentFrequency),
     }))
-  }, [committeeReferral, reviews, loan?.id, loan?.status])
+  }, [committeeReferral, reviews, loan])
 
   const run = async (label, action, successMessage) => {
     setBusy(label)
@@ -426,7 +416,19 @@ export default function StaffApplicationDetail() {
       return true
     } catch (err) {
       const text = userMessageFromError(err)
-      setActionFeedback({ action: label, tone: 'error', text })
+      const checklistBlocked = err.status === 409 && err.code === 'APPRAISAL_CHECKLIST_INCOMPLETE'
+      setActionFeedback({
+        action: label,
+        tone: 'error',
+        text: checklistBlocked ? (
+          <>
+            {text}{' '}
+            <button type="button" className="font-semibold underline" onClick={() => openTab('appraisal')}>
+              Open appraisal checklist
+            </button>
+          </>
+        ) : text,
+      })
       if (isUncertainMutationError(err)) {
         try {
           await load()
@@ -476,15 +478,15 @@ export default function StaffApplicationDetail() {
   const showRepaymentTab =
     REPAYABLE_STATUSES.includes(loan.status) || loan.status === 'PAID' || schedule.length > 0
   const canUseRatios = canAppraiseSecurity(user)
-  const creditReview = latestCreditReview(reviews)
+  const creditReview = latestCreditReview(loan, reviews)
   const lockApproveTerms = Boolean(committeeReferral || creditReview?.recommendedAmount)
-  const staleRecommendation = recommendationIsStale(loan)
+  const staleRecommendation = loan.recommendationStale === true
   const scoringHref = canUseRatios ? `/staff/credit-scoring/${loanId}` : null
   const latestScoring = scoringView?.latestResult ?? null
   const scoringCompleted = Boolean(latestScoring?.result)
   const scoringStale = scoringCompleted ? isResultStale(scoringView, latestScoring) : false
   const hasActiveRecommendation = Boolean(loan.currentRecommendation || creditReview) && !staleRecommendation
-  const scoringSummaryText = scoringCompleted
+  const officerScoreText = scoringCompleted
     ? [
         latestScoring.result.gradeLabel ||
           (latestScoring.result.grade ? `Grade ${latestScoring.result.grade}` : null),
@@ -499,6 +501,9 @@ export default function StaffApplicationDetail() {
         .filter(Boolean)
         .join(' · ')
     : null
+  const scoringSummaryText = canUseRatios
+    ? officerScoreText
+    : advisoryScoreText(scoreSummary?.loanId === loanId ? scoreSummary : null)
   const decisionWorkspace = getDecisionWorkspace({
     loan,
     user,
@@ -506,6 +511,16 @@ export default function StaffApplicationDetail() {
     committeeReferral,
     governanceDecisions,
     approvalAuthority,
+  })
+  const decisionBrief = buildDecisionBrief({
+    loan,
+    documents,
+    checklist: appraisalChecklist,
+    creditReview,
+    committeeReferral,
+    assessment,
+    scoringSummary: scoringSummaryText,
+    duplicateGroups: findDuplicateDocuments(documents),
   })
   const attentionItems = buildOfficerAttentionItems({
     loan,
@@ -549,9 +564,12 @@ export default function StaffApplicationDetail() {
         loanId={loanId}
         assessment={assessment}
         scoringHref={scoringHref}
+        advisoryScore={canUseRatios ? null : scoringSummaryText}
         canRecommend={canRecommend(user)}
         onOpenTab={openTab}
         attentionItems={attentionItems}
+        workspace={decisionWorkspace}
+        creditReview={creditReview}
       />
       <LoanChangedNotice
         loan={loan}
@@ -560,6 +578,9 @@ export default function StaffApplicationDetail() {
         paused={Boolean(busy)}
         onReload={load}
       />
+      {returned && staleRecommendation && pending ? (
+        <div className="mb-4"><Alert tone="warning">{reviewText(returned)}</Alert></div>
+      ) : null}
       {error ? (
         <div className="mb-4">
           <Alert>{error}</Alert>
@@ -573,7 +594,7 @@ export default function StaffApplicationDetail() {
       {activeTab === 'overview' ? (
         <div className="space-y-4">
           <OverviewSection loan={loan} reviews={reviews} assessment={assessment} />
-          {!BYPASS_KYC ? <StaffKycStatusCard userId={loan.userId} /> : null}
+          <StaffKycStatusCard key={loan.userId} userId={loan.userId} />
         </div>
       ) : null}
       {activeTab === 'financial' ? (
@@ -589,7 +610,7 @@ export default function StaffApplicationDetail() {
             }
           />
           </div>
-          <UnderwritingSection underwriting={underwriting} />
+          <UnderwritingSection underwriting={underwriting} assessment={assessment} />
         </div>
       ) : null}
       {activeTab === 'security' ? (
@@ -619,6 +640,7 @@ export default function StaffApplicationDetail() {
         <DocumentsSection
           loan={loan}
           documents={documents}
+          scoringCompleted={scoringCompleted}
           canPatch={canPatchDocuments(user)}
           canUpload={canUploadStaffLoanDocument(user)}
           busy={busy}
@@ -767,34 +789,6 @@ export default function StaffApplicationDetail() {
             }
           />
 
-          {pending && canDefer(user) ? (
-            <Card>
-              <h2 className="text-[16px] font-semibold">Legacy request information</h2>
-              <p className="mt-1 text-[13px] text-[#68736C]">
-                Notes-only message to the borrower. Prefer the structured request panel above.
-              </p>
-              <Field label="Message to borrower" required>
-                <textarea
-                  className={`${textareaClass} mt-2`}
-                  rows={3}
-                  value={infoNotes}
-                  onChange={(event) => setInfoNotes(event.target.value)}
-                  required
-                />
-              </Field>
-              <PrimaryButton
-                className="mt-4"
-                disabled={Boolean(busy) || !infoNotes.trim()}
-                onClick={() =>
-                  run('info', () => requestLoanInformation(loanId, { notes: infoNotes }), 'Information requested.')
-                }
-              >
-                {busy === 'info' ? 'Sending…' : 'Request information (legacy)'}
-              </PrimaryButton>
-              <ActionFeedback action="info" />
-            </Card>
-          ) : null}
-
           {pending && canRecommend(user) && decisionWorkspace.showTab ? (
             <Card>
               <h2 className="text-[16px] font-semibold">Credit recommendation</h2>
@@ -811,19 +805,22 @@ export default function StaffApplicationDetail() {
           <Card>
             <h2 className="text-[16px] font-semibold">Decision history</h2>
             <div className="mt-4">
-              <DecisionTimeline loan={loan} reviews={reviews} assessment={assessment} />
+              <DecisionTimeline
+                loan={loan}
+                reviews={reviews}
+                assessment={assessment}
+                creditReview={creditReview}
+                committeeReferral={committeeReferral}
+                governanceDecisions={governanceDecisions}
+              />
             </div>
             {reviews.length ? (
               <ul className="mt-5 divide-y divide-[#E4E9E6] border-t border-[#E4E9E6] pt-2">
                 {reviews.map((review) => (
                   <li key={review.id} className="py-3 text-[14px]">
                     <p className="font-medium">
-                      {humanizeIdentifier(review.reviewType || review.type) || 'Review'}
-                      {review.recommendation || review.decision
-                        ? ` · ${humanizeIdentifier(review.recommendation || review.decision)}`
-                        : ''}
+                      {reviewText(review)}
                     </p>
-                    {review.notes ? <p className="text-[13px] text-[#68736C]">{review.notes}</p> : null}
                     <p className="text-[12px] text-[#68736C]">{formatDateTime(review.createdAt)}</p>
                   </li>
                 ))}
@@ -831,7 +828,7 @@ export default function StaffApplicationDetail() {
             ) : null}
             {loan.currentRecommendation ? (
               <p className="mt-3 text-[13.5px] text-[#3D4A44]">
-                Current recommendation:{' '}
+                {staleRecommendation ? 'Previous recommendation (out of date)' : 'Current recommendation'}{' '}
                 {typeof loan.currentRecommendation === 'string'
                   ? humanizeIdentifier(loan.currentRecommendation) || 'Recorded'
                   : humanizeIdentifier(
@@ -883,6 +880,7 @@ export default function StaffApplicationDetail() {
           canRejectLoan={canReject(user)}
           canRefer={canReferToCommittee(user)}
           canAppraiseSecurity={canAppraiseSecurity(user)}
+          brief={decisionBrief}
           onOpenDisbursement={() => setTab('disbursement')}
           onRecommend={() => {
             if (!scoringCompleted || scoringStale) {
@@ -893,12 +891,21 @@ export default function StaffApplicationDetail() {
               })
               return
             }
+            const rationale = validateRecommendationRationale(recommend)
+            if (!rationale.valid) {
+              setActionFeedback({
+                action: 'recommend',
+                tone: 'error',
+                text: Object.values(rationale.errors).join(' '),
+              })
+              return
+            }
             run(
               'recommend',
               () =>
                 recommendLoan(loanId, {
                   recommendation: recommend.recommendation,
-                  notes: recommend.notes,
+                  notes: composeRecommendationNotes(recommend),
                   recommendedAmount:
                     recommend.recommendation === 'RECOMMEND_APPROVAL'
                       ? Number(recommend.recommendedAmount)
@@ -916,9 +923,12 @@ export default function StaffApplicationDetail() {
                       ? recommend.recommendedRepaymentFrequency
                       : undefined,
                 }),
-              'Recommendation submitted. Awaiting management review.',
+              'Recommendation submitted. Awaiting MD referral.',
             )
           }}
+          onReturn={(reason) =>
+            run('return-to-officer', () => returnLoanToOfficer(loanId, reason), 'Returned to officer for a new recommendation.')
+          }
           onRefer={() =>
             run(
               'committee',

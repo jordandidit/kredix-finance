@@ -2,23 +2,23 @@ import { humanizeIdentifier } from '../../../../api/errors'
 import { creditDecisionLabel } from '../creditDecision'
 import { formatDateTime, formatMoney } from '../../../../utils/money'
 import { Card, DefinitionList } from '../../../portal/ui'
+import { approvalRecord, approvedPrincipal, approvedTenure } from '../../../../utils/offerFacts'
 import DecisionNextStep from './DecisionNextStep'
 
 export default function CompletedDecisionSummary({
   loan,
   reviews = [],
+  governanceDecisions = [],
   nextStepTitle,
   nextStepBody,
   disburseHref = null,
 }) {
   if (!loan) return null
   const status = String(loan.status || '').toUpperCase()
-  const approval = reviews.find(
-    (item) =>
-      String(item.reviewType || item.type || '').toUpperCase().includes('APPROV') ||
-      String(item.decision || '').toUpperCase() === 'APPROVED' ||
-      String(item.decision || '').toUpperCase() === 'APPROVED_WITH_CONDITIONS',
-  )
+  const approval = approvalRecord({ loan, reviews, governanceDecisions })
+  const principal = approvedPrincipal(loan)
+  const notRecorded = <span className="font-medium text-[#7A5B00]">Not recorded</span>
+  const decided = ['OFFERED', 'READY_TO_DISBURSE', 'DISBURSED', 'ACTIVE', 'OVERDUE', 'PAID'].includes(status)
 
   return (
     <div className="space-y-4">
@@ -38,10 +38,7 @@ export default function CompletedDecisionSummary({
               { label: 'Loan status', value: loan.status },
               {
                 label: 'Principal',
-                value:
-                  loan.requestedAmount != null || loan.principal
-                    ? formatMoney(loan.requestedAmount ?? loan.principal, loan.currency || 'RWF')
-                    : '—',
+                value: principal != null ? formatMoney(principal, loan.currency || 'RWF') : '—',
               },
               {
                 label: 'Interest rate',
@@ -49,15 +46,15 @@ export default function CompletedDecisionSummary({
               },
               {
                 label: 'Tenure',
-                value: loan.tenureMonths != null ? `${loan.tenureMonths} months` : '—',
+                value: approvedTenure(loan) != null ? `${approvedTenure(loan)} months` : '—',
               },
               {
                 label: 'Approved by',
-                value: approval?.createdByName || approval?.officerName || approval?.createdBy || '—',
+                value: approval.by || (decided ? notRecorded : '—'),
               },
               {
                 label: 'Approved at',
-                value: approval?.createdAt ? formatDateTime(approval.createdAt) : '—',
+                value: approval.at ? formatDateTime(approval.at) : decided ? notRecorded : '—',
               },
               {
                 label: 'Decline reason',

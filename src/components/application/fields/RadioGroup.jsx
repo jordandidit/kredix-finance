@@ -1,7 +1,7 @@
 import { Controller, useFormContext } from 'react-hook-form'
 import { FieldError, RequiredMark } from './FormSection'
 
-export default function RadioGroup({ name, label, required = false, options, columns = 2 }) {
+export default function RadioGroup({ name, label, required = false, options, columns = 2, onSelect }) {
   const {
     control,
     formState: { errors },
@@ -45,11 +45,12 @@ export default function RadioGroup({ name, label, required = false, options, col
                 >
                   <input
                     type="radio"
+                    aria-label={option.label}
                     className="size-4 accent-[#0F6B4F]"
                     name={name}
                     value={option.value}
                     checked={selected}
-                    onChange={() => field.onChange(option.value)}
+                    onChange={() => { field.onChange(option.value); onSelect?.(option.value) }}
                   />
                   <span>{option.label}</span>
                 </label>

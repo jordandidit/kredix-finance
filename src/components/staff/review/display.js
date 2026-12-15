@@ -1,5 +1,3 @@
-import { BYPASS_KYC } from '../../../constants/featureFlags'
-
 /** Display helpers for staff review — never invent values; show gaps explicitly. */
 
 export const NOT_PROVIDED = 'Not provided'
@@ -88,15 +86,9 @@ export function isInformationalAssessmentReason(reason) {
   )
 }
 
-function isKycAssessmentReason(reason) {
-  const text = assessmentReasonText(reason).toLowerCase()
-  return /identity verification|\bkyc\b/.test(text)
-}
-
 export function assessmentNotesForDisplay(reasons) {
   if (!Array.isArray(reasons)) return []
   return reasons
     .map(humanizeAssessmentReason)
     .filter((text) => text && !isInformationalAssessmentReason(text))
-    .filter((text) => !(BYPASS_KYC && isKycAssessmentReason(text)))
 }

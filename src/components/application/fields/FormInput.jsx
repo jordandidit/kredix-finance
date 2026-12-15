@@ -6,6 +6,7 @@ const inputClass =
 
 export default function FormInput({
   name,
+  readOnly = false,
   label,
   type = 'text',
   required = false,
@@ -38,6 +39,7 @@ export default function FormInput({
       </label>
       <input
         id={name}
+        readOnly={readOnly}
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}

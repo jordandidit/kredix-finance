@@ -2,7 +2,11 @@
  * Human-readable document labels and short helper copy for staff/borrower UI.
  * Prefer these over raw API enum / camelCase field names.
  */
-import { DOCUMENT_TYPE_LABELS, isStaffOnlyDocumentType } from '../constants/lending.js'
+import {
+  ASSET_QUOTATION_PRODUCT_TYPES,
+  DOCUMENT_TYPE_LABELS,
+  isStaffOnlyDocumentType,
+} from '../constants/lending.js'
 
 /** Extra friendly labels (override or extend DOCUMENT_TYPE_LABELS). */
 export const DOCUMENT_LABELS = {
@@ -124,6 +128,117 @@ export const DEFAULT_REQUIRED_DOCUMENT_TYPES = [
   'PASSPORT_PHOTO',
 ]
 
+/**
+ * Document types the API accepts on upload (LoanDocumentType). Other keys in
+ * DOCUMENT_LABELS (ID front/back, Passport, 6-month bank statements) are older
+ * values kept only so existing files still get a readable label.
+ */
+export const API_DOCUMENT_TYPES = [
+  'NATIONAL_ID_OR_PASSPORT',
+  'PROOF_OF_INCOME',
+  'BANK_OR_MOBILE_MONEY_STATEMENT',
+  'PROOF_OF_RESIDENCE',
+  'PASSPORT_PHOTO',
+  'COLLATERAL_DOCUMENT',
+  'GUARANTOR_DOCUMENT',
+  'BUSINESS_REGISTRATION',
+  'TIN_CERTIFICATE',
+  'FINANCIAL_RECORDS',
+  'BUSINESS_BANK_STATEMENT',
+  'DIRECTOR_ID',
+  'BUSINESS_LICENSE',
+  'EMPLOYMENT_CONFIRMATION',
+  'ASSET_QUOTATION',
+  'OTHER',
+]
+
+/** Picker wording: says what each choice covers so similar ones don't look like duplicates. */
+const PICKER_LABELS = {
+  NATIONAL_ID_OR_PASSPORT: 'National ID (both sides) or passport',
+  PASSPORT_PHOTO: 'Passport-size photo',
+  PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
+  EMPLOYMENT_CONFIRMATION: 'Employment confirmation',
+  BANK_OR_MOBILE_MONEY_STATEMENT: 'Personal bank or mobile money statements (last 6 months)',
+  PROOF_OF_RESIDENCE: 'Proof of residence',
+  BUSINESS_REGISTRATION: 'Business registration certificate',
+  TIN_CERTIFICATE: 'TIN certificate',
+  FINANCIAL_RECORDS: 'Business financial records',
+  BUSINESS_BANK_STATEMENT: 'Business bank statements',
+  BUSINESS_LICENSE: 'Business license',
+  DIRECTOR_ID: "Director's national ID",
+  COLLATERAL_DOCUMENT: 'Collateral documents',
+  GUARANTOR_DOCUMENT: 'Guarantor documents',
+  ASSET_QUOTATION: 'Asset quotation',
+  OTHER: 'Other supporting document',
+}
+
+const PICKER_GROUPS = [
+  { label: 'Identity', types: ['NATIONAL_ID_OR_PASSPORT', 'PASSPORT_PHOTO'] },
+  {
+    label: 'Income and residence',
+    types: ['PROOF_OF_INCOME', 'EMPLOYMENT_CONFIRMATION', 'BANK_OR_MOBILE_MONEY_STATEMENT', 'PROOF_OF_RESIDENCE'],
+  },
+  {
+    label: 'Business',
+    types: [
+      'BUSINESS_REGISTRATION',
+      'TIN_CERTIFICATE',
+      'FINANCIAL_RECORDS',
+      'BUSINESS_BANK_STATEMENT',
+      'BUSINESS_LICENSE',
+      'DIRECTOR_ID',
+    ],
+  },
+  { label: 'Security and asset', types: ['COLLATERAL_DOCUMENT', 'GUARANTOR_DOCUMENT', 'ASSET_QUOTATION'] },
+  { label: 'Other', types: ['OTHER'] },
+]
+
+/**
+ * Grouped options for document-type pickers (render as <optgroup>).
+ * Only API upload values; values are never renamed, only the wording and order.
+ * @returns {{ label: string, options: { value: string, label: string }[] }[]}
+ */
+export function documentTypeOptionGroups() {
+  return PICKER_GROUPS.map((group) => ({
+    label: group.label,
+    options: group.types
+      .filter((type) => API_DOCUMENT_TYPES.includes(type) && !isStaffOnlyDocumentType(type))
+      .map((type) => ({ value: type, label: PICKER_LABELS[type] || documentLabel(type) })),
+  })).filter((group) => group.options.length)
+}
+
+function typeList(value) {
+  return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item : item?.documentType || item?.type)).filter(Boolean) : []
+}
+
+/**
+ * Required document types for a pre-app or draft. Reads what the API sent
+ * (requiredDocuments / documentSummary), as KREDIX-ASSET-QUOTATION-DOCUMENT-TYPE.md asks.
+ * Only when the API sends nothing does it fall back to the same list the apply form
+ * shows: the personal package, plus Asset quotation for asset-finance products.
+ */
+export function requiredDocumentTypesFor(detail, documents = []) {
+  if (Array.isArray(detail?.requiredDocuments)) return typeList(detail.requiredDocuments).map(normalizeDocumentType)
+  const uploaded = (documents || []).map((doc) => doc?.documentType || doc?.type).filter(Boolean)
+  const fromApi = [
+    ...typeList(detail?.requiredDocumentTypes),
+    ...typeList(detail?.documentSummary?.required),
+    ...typeList(detail?.draft?.requiredDocuments),
+  ]
+  const missing = [
+    ...typeList(detail?.missingDocuments),
+    ...typeList(detail?.documentSummary?.missing),
+    ...typeList(detail?.draft?.missingDocuments),
+  ]
+  if (fromApi.length) return [...new Set([...fromApi, ...missing].map(normalizeDocumentType))]
+  if (missing.length) return [...new Set([...missing, ...uploaded].map(normalizeDocumentType))]
+
+  const product = String(detail?.productType || detail?.loanType || detail?.loanRequest?.productType || '').toUpperCase()
+  const fallback = [...DEFAULT_REQUIRED_DOCUMENT_TYPES]
+  if (ASSET_QUOTATION_PRODUCT_TYPES.includes(product)) fallback.push('ASSET_QUOTATION')
+  return fallback
+}
+
 export function documentPresenceStatus(doc) {
   const status = String(doc?.status || '').toUpperCase()
   if (status === 'VERIFIED') return 'verified'
@@ -137,7 +252,7 @@ export function documentPresenceStatus(doc) {
  * @returns {{ type: string, label: string, hint: string, status: 'verified'|'uploaded'|'rejected'|'missing', docs: object[] }[]}
  */
 export function buildDocumentChecklist(requiredTypes, documents = []) {
-  const required = (requiredTypes?.length ? requiredTypes : DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
+  const required = (requiredTypes ?? DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
     normalizeDocumentType,
   )
   const byType = new Map()
@@ -165,4 +280,13 @@ export function buildDocumentChecklist(requiredTypes, documents = []) {
   })
 
   return rows
+}
+
+export function borrowerDocumentGroups(types, missing) {
+  const separateId = types.includes('NATIONAL_ID_FRONT') && types.includes('NATIONAL_ID_BACK')
+  const available = types.filter(type => !separateId || type !== 'NATIONAL_ID_OR_PASSPORT')
+  return [
+    { label: 'Requested', types: available.filter(type => missing.includes(type)) },
+    { label: 'Other', types: available.filter(type => !missing.includes(type)) },
+  ].filter(group => group.types.length)
 }

@@ -1,3 +1,5 @@
+import { getKycDetails, getKycStatus } from '../services/kycService'
+import { resolveKycView } from '../utils/kycDisplay'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Check } from 'lucide-react'
@@ -120,7 +122,7 @@ export default function Apply() {
 
   return (
     <PortalShell>
-      <ApplyWizard user={user} />
+      <ApplyWizard key={user?.id || user?.userId} user={user} />
     </PortalShell>
   )
 }
@@ -140,6 +142,8 @@ function ApplyWizard({ user }) {
       /* ignore */
     }
   }
+  const [identity, setIdentity] = useState(null)
+  const [pending, setPending] = useState(null)
   const [step, setStep] = useState(initial.step)
   const [showDraft, setShowDraft] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -150,7 +154,6 @@ function ApplyWizard({ user }) {
   const [result, setResult] = useState(null)
   const [serverDraft, setServerDraft] = useState(null)
   const serverDraftRef = useRef(null)
-  const bootstrappedForUserRef = useRef(null)
   const submittingRef = useRef(false)
   const advancingRef = useRef(false)
   const formBusy = submitting || advancing
@@ -167,8 +170,6 @@ function ApplyWizard({ user }) {
   // Once per borrower — auth refresh must not wipe filled loan fields via reset.
   useEffect(() => {
     if (!userId) return
-    if (bootstrappedForUserRef.current === userId) return
-    bootstrappedForUserRef.current = userId
     let cancelled = false
     const currentUser = userRef.current
     const next = buildInitialValues(userId, currentUser)
@@ -182,52 +183,40 @@ function ApplyWizard({ user }) {
     setSaveStatus('idle')
 
     ;(async () => {
-      const priorApplication = await loadPriorApplication()
+      const [priorApplication, details, status] = await Promise.all([
+        loadPriorApplication(row => { if (!cancelled) setPending(row) }),
+        getKycDetails().catch(() => null),
+        getKycStatus().catch(() => null),
+      ])
       if (cancelled) return
+      const view = resolveKycView({ user: currentUser, details, status,
+        profile: { dateOfBirth: priorApplication?.personal?.dateOfBirth || currentUser.dateOfBirth,
+          fullName: currentUser.fullName || priorApplication?.personal?.fullName } })
+      setIdentity(view)
+      const resetApplication = values => methods.reset(prefillPersonalDetails(values, {
+        user: userRef.current,
+        priorApplication,
+        verified: view.prefill,
+      }))
 
       try {
-        // POST /application-drafts — create or resume (doc §3).
         const draft = await ensureApplicationDraft()
-        if (cancelled || !draft?.id) {
-          if (!cancelled) {
-            methods.reset(
-              prefillPersonalDetails(methods.getValues(), {
-                user: userRef.current,
-                priorApplication,
-              }),
-            )
-          }
+        if (cancelled) return
+        if (!draft?.id) {
+          resetApplication(methods.getValues())
           return
         }
         serverDraftRef.current = draft
         setServerDraft(draft)
         saveDraft({ userId, lang: next.lang, step: next.step, serverDraftId: draft.id })
-        if (draftHasSeededContent(draft)) {
-          const fromDraft = mapDraftToFormValues(draft, methods.getValues())
-          methods.reset(
-            prefillPersonalDetails(fromDraft, {
-              user: userRef.current,
-              priorApplication,
-            }),
-          )
-          setShowDraft(true)
-        } else {
-          methods.reset(
-            prefillPersonalDetails(methods.getValues(), {
-              user: userRef.current,
-              priorApplication,
-            }),
-          )
-        }
+        const seeded = draftHasSeededContent(draft)
+        const current = methods.getValues()
+        resetApplication(seeded ? mapDraftToFormValues(draft, current) : current)
+        setShowDraft(seeded)
         setSaveStatus('saved')
       } catch {
         if (!cancelled) {
-          methods.reset(
-            prefillPersonalDetails(methods.getValues(), {
-              user: userRef.current,
-              priorApplication,
-            }),
-          )
+          resetApplication(methods.getValues())
           setSaveStatus('error')
         }
       }
@@ -236,7 +225,7 @@ function ApplyWizard({ user }) {
     return () => {
       cancelled = true
     }
-  }, [userId, methods])
+  }, [userId, methods.reset])
 
   useEffect(() => {
     document.documentElement.lang = lang === 'rw' ? 'rw' : 'en'
@@ -420,7 +409,7 @@ function ApplyWizard({ user }) {
   const resolveConflictServer = () => {
     if (!conflict?.serverDraft) return
     const merged = mapDraftToFormValues(conflict.serverDraft, methods.getValues())
-    methods.reset(merged)
+    methods.reset(prefillPersonalDetails(merged, { user, verified: identity?.prefill }))
     serverDraftRef.current = conflict.serverDraft
     setServerDraft(conflict.serverDraft)
     setConflict(null)
@@ -442,7 +431,7 @@ function ApplyWizard({ user }) {
     const intent = loadApplyIntent()
     const priorApplication = await loadPriorApplication()
     let values = applyIntentToDefaults(defaultApplication, intent)
-    values = prefillPersonalDetails(values, { user, priorApplication })
+    values = prefillPersonalDetails(values, { user, priorApplication, verified: identity?.prefill })
     methods.reset(values)
     setStep(0)
     setShowDraft(false)
@@ -505,6 +494,11 @@ function ApplyWizard({ user }) {
     <div>
       <LeaveApplicationGuard when={!result?.success && !formBusy} t={t} />
       <ApplicationHeader lang={lang} onLangChange={setLang} t={t} />
+      {identity?.action === 'contact' && <p role="alert">{identity.body}</p>}
+      {pending && <Link className="my-4 block rounded-xl bg-amber-50 p-4 underline"
+        to={`/loans/${pending.id || pending.loanId}${pending.status === 'OFFERED' ? '/agreement' : ''}`}>
+        {t(pending.status === 'OFFERED' ? 'waitingOffer' : 'waitingApplication', { reference: pending.reference })}
+      </Link>}
       <div>
         {conflict ? (
           <div className="mb-6 rounded-[16px] border border-[#F3D9A4] bg-[#FFF8E8] px-4 py-4">
@@ -599,7 +593,7 @@ function ApplyWizard({ user }) {
                       </span>{' '}
                       {t('requiredFieldsHint')}
                     </p>
-                    <StepView t={t} onEdit={setStep} />
+                    <StepView verified={identity?.prefill} t={t} onEdit={setStep} />
                     {submitError ? (
                       <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>
                     ) : null}

@@ -1,3 +1,4 @@
+import { maskId } from '../../../utils/maskId.js'
 import { useState } from 'react'
 import {
   AlertTriangle,
@@ -18,9 +19,9 @@ import {
   repaymentFrequencyLabel,
   requestedAmountOf,
 } from '../../../utils/displayLabels'
-import { formatDateTime, formatMoney } from '../../../utils/money'
+import { formatDate, formatMoney } from '../../../utils/money'
 import { Card, DefinitionList } from '../../portal/ui'
-import { approvalReviewSummary, creditDecisionLabel } from './creditDecision'
+import { creditDecisionLabel } from './creditDecision'
 import DecisionTimeline from './DecisionTimeline'
 import { assessmentNotesForDisplay, labelMap, valueOrMissing } from './display'
 import { EMPLOYMENT_STATUS_LABELS, GENDER_LABELS, MARITAL_STATUS_LABELS } from './labels'
@@ -73,6 +74,18 @@ const SUBTABS = [
 ]
 
 export default function OverviewSection({ loan, reviews = [], assessment = null }) {
+  const [revealedFor, setRevealedFor] = useState(null)
+  const identity = loan.application?.personal?.nationalIdOrPassport || loan.application?.personal?.nationalId
+  const visible = revealedFor === loan?.id && loan?.id != null
+  const idDisplay = identity ? (
+    <>
+      {visible ? identity : maskId(identity)}
+      <button type="button" className="ml-2 text-sm text-[#0F6B4F] underline"
+        onClick={() => setRevealedFor(visible ? null : loan.id)}>
+        {visible ? 'Hide' : 'Show'}
+      </button>
+    </>
+  ) : '—'
   const [pane, setPane] = useState('snapshot')
   const personal = loan.application?.personal || {}
   const loanRequest = loan.application?.loanRequest || {}
@@ -82,7 +95,6 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
     ? loan.application.existingLiabilities
     : []
   const currency = loan.currency || 'RWF'
-  const approval = approvalReviewSummary(reviews)
   const existingOutstanding = sumLiabilities(liabilities, 'outstandingBalance') || sumLiabilities(liabilities, 'outstandingAmount')
   const monthlyIncome =
     assessment?.totalMonthlyIncome ?? financial.monthlySalaryOrBusinessIncome ?? employment.averageMonthlyIncome
@@ -143,8 +155,8 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
                 value={valueOrMissing(borrowerDisplayName(loan) || personal.fullName)}
               />
               <InfoRow icon={Phone} label="Phone number" value={valueOrMissing(personal.primaryPhone)} />
-              <InfoRow icon={IdCard} label="National ID" value={valueOrMissing(personal.nationalIdOrPassport)} />
-              <InfoRow icon={Calendar} label="Date of birth" value={valueOrMissing(personal.dateOfBirth)} />
+              <InfoRow icon={IdCard} label="National ID" value={idDisplay} />
+              <InfoRow icon={Calendar} label="Date of birth" value={formatDate(personal.dateOfBirth)} />
             </div>
           </Card>
 
@@ -227,10 +239,10 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
               items={[
                 { label: 'Full name', value: valueOrMissing(borrowerDisplayName(loan) || personal.fullName) },
                 { label: 'Gender', value: labelMap(GENDER_LABELS, personal.gender) },
-                { label: 'Date of birth', value: valueOrMissing(personal.dateOfBirth) },
+                { label: 'Date of birth', value: formatDate(personal.dateOfBirth) },
                 { label: 'Nationality', value: valueOrMissing(personal.nationality) },
                 { label: 'Marital status', value: labelMap(MARITAL_STATUS_LABELS, personal.maritalStatus) },
-                { label: 'National ID / passport', value: valueOrMissing(personal.nationalIdOrPassport) },
+                { label: 'National ID / passport', value: idDisplay },
                 { label: 'TIN', value: valueOrMissing(personal.tinNumber) },
                 { label: 'Primary phone', value: valueOrMissing(personal.primaryPhone) },
                 { label: 'Secondary phone', value: valueOrMissing(personal.secondaryPhone) },
@@ -296,12 +308,6 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
                     formatMoney(v, currency),
                   ),
                 },
-                ...(approval
-                  ? [
-                      { label: 'Approved by', value: valueOrMissing(approval.by) },
-                      { label: 'Approved at', value: valueOrMissing(approval.at, formatDateTime) },
-                    ]
-                  : []),
               ]}
             />
           </div>

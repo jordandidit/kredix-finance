@@ -126,6 +126,9 @@ export default function CommitteeDecisionAction({
           documents={documents}
           canCreate={canRecordGovernance && pending}
           busy={busy}
+          approvalAuthority={approvalAuthority}
+          committeeReferral={committeeReferral}
+          creditReview={creditReview}
           onCreate={onCreateGovernance}
         />
       ) : null}

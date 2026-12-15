@@ -9,9 +9,16 @@ import {
   Field,
   PrimaryButton,
   inputClass,
+  textareaClass,
 } from '../../../portal/ui'
 import { ActionFeedback } from '../ActionFeedback'
 import { applyOptionToRecommendation } from '../../../../utils/termSuggestions'
+import { DECLINE_REASON_OPTIONS } from '../../../../constants/declineReasons'
+import {
+  JUSTIFICATION_MIN,
+  checklistWarning,
+  validateRecommendationRationale,
+} from '../../../../utils/recommendationRationale'
 import DecisionNextStep from './DecisionNextStep'
 import TermSuggestionsPanel from './TermSuggestionsPanel'
 
@@ -28,6 +35,7 @@ export default function OfficerRecommendationAction({
   scoringHref,
   hasActiveRecommendation,
   staleRecommendation,
+  checklist = null,
   onSubmit,
 }) {
   if (hasActiveRecommendation) {
@@ -36,8 +44,8 @@ export default function OfficerRecommendationAction({
         <h2 className="text-[16px] font-semibold">Recommendation submitted</h2>
         <div className="mt-3">
           <DecisionNextStep
-            title="Recommendation submitted — awaiting management review"
-            body="A managing director will review and refer this file to the credit committee when ready."
+            title="Recommendation submitted — awaiting MD referral"
+            body="The managing director reviews your recommendation and refers the file to the credit committee."
           />
         </div>
         <div className="mt-4">
@@ -91,6 +99,20 @@ export default function OfficerRecommendationAction({
       isBlank(recommend.recommendedInterestRate) ||
       isBlank(recommend.recommendedTenureMonths) ||
       isBlank(recommend.recommendedRepaymentFrequency))
+  const rationale = validateRecommendationRationale(recommend)
+  const reasonCategories = Array.isArray(recommend.reasonCategories) ? recommend.reasonCategories : []
+  const notesLength = String(recommend.notes || '').trim().length
+  const checklistNote = checklistWarning(checklist)
+  const toggleReason = (value) =>
+    setRecommend((current) => {
+      const selected = Array.isArray(current.reasonCategories) ? current.reasonCategories : []
+      return {
+        ...current,
+        reasonCategories: selected.includes(value)
+          ? selected.filter((item) => item !== value)
+          : [...selected, value],
+      }
+    })
 
   return (
     <div className="space-y-4">
@@ -114,7 +136,7 @@ export default function OfficerRecommendationAction({
       {staleRecommendation ? (
         <div className="mt-3">
           <Alert tone="warning">
-            The earlier recommendation is stale after an information request. Submit a fresh
+            The earlier recommendation is out of date. Submit a fresh
             recommendation before referral.
           </Alert>
         </div>
@@ -149,14 +171,45 @@ export default function OfficerRecommendationAction({
             <option value="RECOMMEND_DECLINE">Recommend decline</option>
           </select>
         </Field>
-        <Field label="Notes">
-          <input
-            className={inputClass}
-            value={recommend.notes}
-            disabled={blocked || Boolean(busy)}
-            onChange={(event) => setRecommend((current) => ({ ...current, notes: event.target.value }))}
-          />
-        </Field>
+        {recommend.recommendation === 'RECOMMEND_DECLINE' ? (
+          <fieldset className="md:col-span-2">
+            <legend className="mb-1.5 text-[14px] font-medium text-[#111814]">
+              Reasons for decline
+              <span className="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">
+                *
+              </span>
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {DECLINE_REASON_OPTIONS.map((option) => (
+                <label key={option.value} className="flex items-center gap-2 text-[14px] text-[#3D4A44]">
+                  <input
+                    type="checkbox"
+                    className="size-4 rounded border-[#C5CDC8] text-[#0F6B4F]"
+                    checked={reasonCategories.includes(option.value)}
+                    disabled={blocked || Boolean(busy)}
+                    onChange={() => toggleReason(option.value)}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+        <div className="md:col-span-2">
+          <Field
+            label="Why you recommend this"
+            required
+            hint={`The MD and committee read this. Give the main facts (at least ${JUSTIFICATION_MIN} characters, ${notesLength} so far).`}
+          >
+            <textarea
+              className={textareaClass}
+              rows={3}
+              value={recommend.notes}
+              disabled={blocked || Boolean(busy)}
+              onChange={(event) => setRecommend((current) => ({ ...current, notes: event.target.value }))}
+            />
+          </Field>
+        </div>
         {recommend.recommendation === 'RECOMMEND_APPROVAL' ? (
           <>
             <Field label="Recommended amount" required>
@@ -228,12 +281,28 @@ export default function OfficerRecommendationAction({
           </>
         ) : null}
       </div>
+      {checklistNote && !blocked ? (
+        <div className="mt-3">
+          <Alert tone="warning">{checklistNote}</Alert>
+        </div>
+      ) : null}
+      {!rationale.valid && !blocked ? (
+        <ul className="mt-3 list-disc pl-5 text-[13px] text-[#68736C]">
+          {Object.values(rationale.errors).map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
       {termsMissing && !blocked ? (
         <p className="mt-3 text-[13px] text-[#68736C]">
           Fill in amount, interest rate, tenure and frequency to recommend approval.
         </p>
       ) : null}
-      <PrimaryButton className="mt-4" disabled={Boolean(busy) || blocked || termsMissing} onClick={onSubmit}>
+      <PrimaryButton
+        className="mt-4"
+        disabled={Boolean(busy) || blocked || termsMissing || !rationale.valid}
+        onClick={onSubmit}
+      >
         {busy === 'recommend' ? 'Saving…' : 'Submit recommendation'}
       </PrimaryButton>
       <ActionFeedback action="recommend" />

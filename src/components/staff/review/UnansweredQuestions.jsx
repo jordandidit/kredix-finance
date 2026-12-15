@@ -1,5 +1,7 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
 import { CircleHelp } from 'lucide-react'
 import {
+  scoringText,
   collectUnansweredQuestions,
   questionForInput,
   resolveAppraisalJumpPath,
@@ -56,14 +58,14 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[13.5px] font-semibold text-[#111814]">{group.name}</p>
+              <p className="text-[13.5px] font-semibold text-[#111814]">{scoringText(group.name)}</p>
               {group.status ? (
                 <span
                   className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${
                     incomplete ? 'text-[#B42318]' : 'text-[#9A7A32]'
                   }`}
                 >
-                  {String(group.status).replaceAll('_', ' ')}
+                  {enumLabel(group.status)}
                 </span>
               ) : null}
             </div>
@@ -76,7 +78,7 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
                       key={`${group.key}-${item.input}`}
                       className="rounded-[10px] border border-[#F0C7C3] bg-[#FDECEC] px-2.5 py-1.5 text-[13.5px] leading-relaxed text-[#B42318]"
                     >
-                      {label}
+                      {scoringText(label)}
                     </li>
                   )
                 }
@@ -88,7 +90,7 @@ export default function UnansweredQuestions({ result, onReviewFacts, onJumpToInp
                       className="group flex w-full items-start gap-2 rounded-[10px] border border-[#F0C7C3] bg-[#FDECEC] px-2.5 py-1.5 text-left text-[13.5px] leading-relaxed text-[#B42318] transition-colors hover:border-[#E5A39D] hover:bg-[#FCE4E4]"
                     >
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[#EF4444]" aria-hidden />
-                      <span className="min-w-0 flex-1 font-medium underline-offset-2 group-hover:underline">{label}</span>
+                      <span className="min-w-0 flex-1 font-medium underline-offset-2 group-hover:underline">{scoringText(label)}</span>
                       <span className="shrink-0 text-[12px] font-semibold text-[#B42318] opacity-70 transition-opacity group-hover:opacity-100">
                         Go
                       </span>
