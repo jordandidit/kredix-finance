@@ -1,4 +1,5 @@
-import { acceptGate, acknowledged, agreementLabel, agreementText, keyFactsView, reviewKey, reviewedInTab } from '../utils/offerFacts'
+import AgreementReader from '../components/portal/AgreementReader'
+import { acceptGate, acknowledged, agreementLabel, agreementContent, keyFactsView, reviewKey, reviewedInTab } from '../utils/offerFacts'
 import { loanStatusLabel, enumLabel } from '../utils/displayLabels'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -135,7 +136,7 @@ function Offer({ loanId }) {
     ...loan, ...offer, schedule: offer?.schedule || schedule,
     latePaymentTerms: offer?.latePaymentTerms || agreement?.latePaymentTerms || loan?.latePaymentTerms,
   })
-  const terms = agreementText(agreement, offer, loan)
+  const terms = agreementContent(agreement, offer, loan)
   const revision = reviewKey(loanId, agreementVersion, termsHash)
   const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(terms && revision && (opened === revision || reviewedInTab(revision))) })
   const canAccept = gate.canAccept &&
@@ -322,15 +323,18 @@ function Offer({ loanId }) {
         )}
 
         {terms ? (
-          <details key={revision} className="mt-4" onToggle={event => {
-            if (event.currentTarget.open && revision) {
+          <AgreementReader
+            key={revision}
+            terms={terms}
+            number={agreement?.agreementNumber || offer?.agreementNumber}
+            version={agreementVersion}
+            reviewed={Boolean(revision && (opened === revision || reviewedInTab(revision)))}
+            onOpen={() => {
+              if (!revision) return
               reviewedInTab(revision, true)
               setOpened(revision)
-            }
-          }}>
-            <summary className="cursor-pointer font-semibold underline">View agreement</summary>
-            <p className="mt-3 whitespace-pre-wrap break-words">{terms}</p>
-          </details>
+            }}
+          />
         ) : offered && <p className="mt-4">Agreement terms unavailable. Contact Kredix for a copy.</p>}
 
         {offered ? (

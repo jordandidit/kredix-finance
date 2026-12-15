@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveKycView } from '../src/utils/kycDisplay.js'
-import { acceptGate, keyFactsView, agreementLabel, reviewKey, agreementText } from '../src/utils/offerFacts.js'
+import { acceptGate, keyFactsView, agreementLabel, reviewKey, agreementContent } from '../src/utils/offerFacts.js'
 import { borrowerSnapshot, borrowerRequests } from '../src/utils/loanSnapshot.js'
 import { notificationLink, requestResolved } from '../src/utils/borrowerMessages.js'
 import { incomeFields, loanFields, pendingApplication, prefillWork } from '../src/utils/applicationWork.js'
@@ -110,8 +110,8 @@ test('agreement review belongs to one loan and revision, metadata is not a docum
   assert.notEqual(reviewKey('a', 1, 'v1'), reviewKey('a', 2, 'v2'))
   assert.notEqual(reviewKey('a', 1, 'v1'), reviewKey('b', 1, 'v1'))
   assert.equal(reviewKey('a', 1, null), null)
-  assert.equal(agreementText({ agreementNumber: 'test', terms: {} }), '')
-  assert.equal(agreementText({}, { termsText: 'Example terms' }), 'Example terms')
+  assert.equal(agreementContent({ agreementNumber: 'test', terms: {} }), null)
+  assert.equal(agreementContent({}, { termsText: 'Example terms' }), 'Example terms')
 })
 test('old profile flag cannot override pending verification or a conflicting account DOB', () => {
   assert.equal(resolveKycView({ user, status: 'PENDING' }).state, 'in_progress')
@@ -126,11 +126,11 @@ test('borrower can review structured agreement terms from the agreement endpoint
     repayment: { earlyPaymentPenalty: false },
     governingLaw: 'Republic of Rwanda',
   }
-  const text = agreementText({ terms }, { termsText: 'Offer summary' })
-  assert.match(text, /Approved Principal: 2000000/)
-  assert.match(text, /Monthly Interest Rate: 2.5/)
-  assert.match(text, /Item 1\s+Amount: 0\s+Item 2\s+Amount: 500/)
-  assert.match(text, /Early Payment Penalty: false/)
-  assert.match(text, /Governing Law: Republic of Rwanda/)
-  assert.equal(agreementText({ terms: { loan: {}, fees: [], text: ' ' } }), '')
+  const fields = agreementContent({ terms }, { termsText: 'Offer summary' })
+  assert.deepEqual(fields[0].content[0], { label: 'Approved Principal', content: 2000000 })
+  assert.equal(fields[0].content[1].content, 2.5)
+  assert.deepEqual(fields[1].content.map(item => item.content[0].content), [0, 500])
+  assert.equal(fields[2].content[0].content, false)
+  assert.equal(fields[3].content, 'Republic of Rwanda')
+  assert.equal(agreementContent({ terms: { loan: {}, fees: [], text: ' ' } }), null)
 })
