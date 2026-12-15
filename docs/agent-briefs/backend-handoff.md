@@ -4,9 +4,9 @@
 **Date:** 2026-12-15
 **Round 1 shipped** on staging in backend commit `86e7f06` (items 3, 5, 10, 11).
 
-**Round 2 answered** on `feat/staff-portal-handoff-round-2` (items 1, 2, 4, 6, 7, 8, 9, 12, 13, 14). The branch is pushed. Merge, deployment (including `add_loan_review_returned_to_officer.sql`) and staging verification are pending. An answer can clarify existing behaviour without adding an endpoint.
+**Round 2 shipped** on staging from `feat/staff-portal-handoff-round-2` (items 1, 2, 4, 6, 7, 8, 9, 12, 13, 14). The `recommendationStale` follow-up for staff list and detail is also deployed. The backend team confirmed deployment. Authenticated frontend checks remain pending.
 
-**Follow-up** on `fix/loan-list-recommendation-stale` adds the staff list and detail flag (#4). Merge and deployment are pending. The board restriction (#3) is intentional.
+**Optional backend follow-ups** include confirming container health before marking a deployment successful, reviewing access controls, and preserving the declared authority on committee evidence. The backend currently saves `CREDIT_COMMITTEE` even when the user declares `MANAGING_DIRECTOR`.
 
 **Outstanding backend questions** include a dedicated committee-minutes document type (#8), conflict-of-interest enforcement and structured decline reasons (#9).
 
