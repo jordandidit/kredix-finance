@@ -49,6 +49,7 @@ import {
   getAdminLoanKeyFacts,
   getAdminLoanSchedule,
   getApprovalAuthority,
+  getAppraisalChecklist,
   getCommitteeReferral,
   getDisbursementReadiness,
   listAdminInformationRequests,
@@ -71,13 +72,18 @@ import {
   openAdminLoanDocument,
   recommendLoan,
   rejectLoan,
-  requestLoanInformation,
   submitStaffInformationResponse,
   updateAdminLoanCrb,
   updateAppraisalChecklist,
   updateDocumentStatus,
 } from '../../services/adminLendingService'
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money'
+import { buildDecisionBrief } from '../../utils/decisionBrief'
+import {
+  composeRecommendationNotes,
+  validateRecommendationRationale,
+} from '../../utils/recommendationRationale'
+import { findDuplicateDocuments } from '../../utils/documentIntegrity'
 import { payoutDetails } from '../../utils/payoutDetails'
 import { applyOptionToRecommendation } from '../../utils/termSuggestions'
 import {
@@ -204,6 +210,7 @@ export default function StaffApplicationDetail() {
   const [underwriting, setUnderwriting] = useState(null)
   const [informationRequests, setInformationRequests] = useState([])
   const [committeeReferral, setCommitteeReferral] = useState(null)
+  const [appraisalChecklist, setAppraisalChecklist] = useState(null)
   const [repaymentHistory, setRepaymentHistory] = useState([])
   const [scoringView, setScoringView] = useState(null)
   const [error, setError] = useState('')
@@ -214,7 +221,6 @@ export default function StaffApplicationDetail() {
   const openTab = (nextTab, _anchor = null) => {
     setTab(nextTab)
   }
-  const [infoNotes, setInfoNotes] = useState('')
   const [committeeNotes, setCommitteeNotes] = useState('')
   const [recommend, setRecommend] = useState({
     recommendation: 'RECOMMEND_APPROVAL',
@@ -282,6 +288,7 @@ export default function StaffApplicationDetail() {
       getUnderwriting(loanId),
       listAdminInformationRequests(loanId),
       getCommitteeReferral(loanId),
+      getAppraisalChecklist(loanId),
     ])
     if (extras[0].status === 'fulfilled') setConditions(extras[0].value)
     else setConditions([])
@@ -299,7 +306,14 @@ export default function StaffApplicationDetail() {
     else setInformationRequests([])
     if (extras[7].status === 'fulfilled') setCommitteeReferral(extras[7].value)
     else setCommitteeReferral(null)
+    if (extras[8].status === 'fulfilled') setAppraisalChecklist(extras[8].value)
+    else setAppraisalChecklist(null)
 
+    // RATIOS is readable only with APPRAISE_LOAN_SECURITY; don't call it for other roles.
+    if (!canAppraiseSecurity(user)) {
+      setScoringView(null)
+      return
+    }
     try {
       const scoring = await getRatiosAppraisal(loanId)
       setScoringView(scoring || null)
@@ -507,6 +521,16 @@ export default function StaffApplicationDetail() {
     governanceDecisions,
     approvalAuthority,
   })
+  const decisionBrief = buildDecisionBrief({
+    loan,
+    documents,
+    checklist: appraisalChecklist,
+    creditReview,
+    committeeReferral,
+    assessment,
+    scoringSummary: scoringSummaryText,
+    duplicateGroups: findDuplicateDocuments(documents),
+  })
   const attentionItems = buildOfficerAttentionItems({
     loan,
     assessment,
@@ -552,6 +576,8 @@ export default function StaffApplicationDetail() {
         canRecommend={canRecommend(user)}
         onOpenTab={openTab}
         attentionItems={attentionItems}
+        workspace={decisionWorkspace}
+        creditReview={creditReview}
       />
       <LoanChangedNotice
         loan={loan}
@@ -589,7 +615,7 @@ export default function StaffApplicationDetail() {
             }
           />
           </div>
-          <UnderwritingSection underwriting={underwriting} />
+          <UnderwritingSection underwriting={underwriting} assessment={assessment} />
         </div>
       ) : null}
       {activeTab === 'security' ? (
@@ -619,6 +645,7 @@ export default function StaffApplicationDetail() {
         <DocumentsSection
           loan={loan}
           documents={documents}
+          scoringCompleted={scoringCompleted}
           canPatch={canPatchDocuments(user)}
           canUpload={canUploadStaffLoanDocument(user)}
           busy={busy}
@@ -690,6 +717,7 @@ export default function StaffApplicationDetail() {
         <AppraisalChecklistPanel
           key={loanId}
           loanId={loanId}
+          employmentStatus={loan.application?.employment?.employmentStatus}
           active={activeTab === 'appraisal'}
           canEdit={canRecommend(user)}
           hasActiveRequest={hasActiveInformationRequest}
@@ -767,34 +795,6 @@ export default function StaffApplicationDetail() {
             }
           />
 
-          {pending && canDefer(user) ? (
-            <Card>
-              <h2 className="text-[16px] font-semibold">Legacy request information</h2>
-              <p className="mt-1 text-[13px] text-[#68736C]">
-                Notes-only message to the borrower. Prefer the structured request panel above.
-              </p>
-              <Field label="Message to borrower" required>
-                <textarea
-                  className={`${textareaClass} mt-2`}
-                  rows={3}
-                  value={infoNotes}
-                  onChange={(event) => setInfoNotes(event.target.value)}
-                  required
-                />
-              </Field>
-              <PrimaryButton
-                className="mt-4"
-                disabled={Boolean(busy) || !infoNotes.trim()}
-                onClick={() =>
-                  run('info', () => requestLoanInformation(loanId, { notes: infoNotes }), 'Information requested.')
-                }
-              >
-                {busy === 'info' ? 'Sending…' : 'Request information (legacy)'}
-              </PrimaryButton>
-              <ActionFeedback action="info" />
-            </Card>
-          ) : null}
-
           {pending && canRecommend(user) && decisionWorkspace.showTab ? (
             <Card>
               <h2 className="text-[16px] font-semibold">Credit recommendation</h2>
@@ -811,7 +811,14 @@ export default function StaffApplicationDetail() {
           <Card>
             <h2 className="text-[16px] font-semibold">Decision history</h2>
             <div className="mt-4">
-              <DecisionTimeline loan={loan} reviews={reviews} assessment={assessment} />
+              <DecisionTimeline
+                loan={loan}
+                reviews={reviews}
+                assessment={assessment}
+                creditReview={creditReview}
+                committeeReferral={committeeReferral}
+                governanceDecisions={governanceDecisions}
+              />
             </div>
             {reviews.length ? (
               <ul className="mt-5 divide-y divide-[#E4E9E6] border-t border-[#E4E9E6] pt-2">
@@ -883,6 +890,7 @@ export default function StaffApplicationDetail() {
           canRejectLoan={canReject(user)}
           canRefer={canReferToCommittee(user)}
           canAppraiseSecurity={canAppraiseSecurity(user)}
+          brief={decisionBrief}
           onOpenDisbursement={() => setTab('disbursement')}
           onRecommend={() => {
             if (!scoringCompleted || scoringStale) {
@@ -893,12 +901,21 @@ export default function StaffApplicationDetail() {
               })
               return
             }
+            const rationale = validateRecommendationRationale(recommend)
+            if (!rationale.valid) {
+              setActionFeedback({
+                action: 'recommend',
+                tone: 'error',
+                text: Object.values(rationale.errors).join(' '),
+              })
+              return
+            }
             run(
               'recommend',
               () =>
                 recommendLoan(loanId, {
                   recommendation: recommend.recommendation,
-                  notes: recommend.notes,
+                  notes: composeRecommendationNotes(recommend),
                   recommendedAmount:
                     recommend.recommendation === 'RECOMMEND_APPROVAL'
                       ? Number(recommend.recommendedAmount)
@@ -916,7 +933,7 @@ export default function StaffApplicationDetail() {
                       ? recommend.recommendedRepaymentFrequency
                       : undefined,
                 }),
-              'Recommendation submitted. Awaiting management review.',
+              'Recommendation submitted. Awaiting MD referral.',
             )
           }}
           onRefer={() =>
