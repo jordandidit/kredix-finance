@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { MIN_PRINCIPAL_RWF } from '../constants/lending'
-import { requiredDocumentKeys } from '../services/applicationMapper'
+
 import { isValidTenureMonths, STEPS } from '../utils/applicationConfig'
 
 const requiredString = (message) => z.string().trim().min(1, message)
@@ -34,7 +34,7 @@ function isEmployedLike(status) {
   return ['employed', 'selfEmployed', 'businessOwner', 'casualWorker'].includes(status)
 }
 
-export function createStepSchema(stepId, t) {
+export function createStepSchema(stepId, t, uploadKeys = []) {
   switch (stepId) {
     case 'personal':
       return z.object({
@@ -265,7 +265,7 @@ export function createStepSchema(stepId, t) {
         })
         .superRefine((data, ctx) => {
           const files = data.documents.files || {}
-          requiredDocumentKeys(data).forEach((key) => {
+          uploadKeys.forEach((key) => {
             if (!files[key]) {
               ctx.addIssue({
                 code: 'custom',
@@ -304,7 +304,7 @@ export function createStepSchema(stepId, t) {
         .and(createStepSchema('guarantor', t))
 
     case 'docsReview':
-      return createStepSchema('documents', t).and(createStepSchema('review', t))
+      return createStepSchema('documents', t, uploadKeys).and(createStepSchema('review', t))
 
     default:
       return z.object({})
@@ -323,10 +323,10 @@ export function applyZodErrors(result, setError) {
 }
 
 /** Validate every wizard step before final submit. */
-export function validateAllApplicationSteps(values, t) {
+export function validateAllApplicationSteps(values, t, uploadKeys) {
   for (let index = 0; index < STEPS.length; index += 1) {
     const step = STEPS[index]
-    const parsed = createStepSchema(step.id, t).safeParse(values)
+    const parsed = createStepSchema(step.id, t, uploadKeys).safeParse(values)
     if (!parsed.success) {
       return { success: false, stepIndex: index, stepId: step.id, result: parsed }
     }

@@ -5,6 +5,7 @@
 import {
   ASSET_QUOTATION_PRODUCT_TYPES,
   DOCUMENT_TYPE_LABELS,
+  FILE_TO_DOCUMENT_TYPE,
   isStaffOnlyDocumentType,
 } from '../constants/lending.js'
 
@@ -205,6 +206,28 @@ export function documentTypeOptionGroups() {
       .filter((type) => API_DOCUMENT_TYPES.includes(type) && !isStaffOnlyDocumentType(type))
       .map((type) => ({ value: type, label: PICKER_LABELS[type] || documentLabel(type) })),
   })).filter((group) => group.options.length)
+}
+
+export function documentFieldKey(type) {
+  return Object.keys(FILE_TO_DOCUMENT_TYPE).find(key => FILE_TO_DOCUMENT_TYPE[key] === normalizeDocumentType(type))
+}
+
+// An empty API checklist is valid. A missing checklist must be retried.
+export function draftUploadKeys(draft, saved = []) {
+  const missing = draft?.missingDocuments ?? draft?.documentSummary?.missing
+  const required = draft?.requiredDocuments ?? draft?.documentSummary?.required
+  const list = Array.isArray(missing) ? missing : required
+  if (!Array.isArray(list)) return null
+  const present = new Set(typeList(saved).map(normalizeDocumentType))
+  const keys = new Set()
+  for (const item of list) {
+    const type = normalizeDocumentType(typeof item === 'string' ? item : item?.documentType || item?.type)
+    if (list !== missing && present.has(type)) continue
+    const key = documentFieldKey(type)
+    if (!key) return null
+    keys.add(key)
+  }
+  return [...keys]
 }
 
 function typeList(value) {
