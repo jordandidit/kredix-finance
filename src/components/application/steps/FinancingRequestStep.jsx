@@ -1,4 +1,6 @@
-import { useWatch } from 'react-hook-form'
+import { APPLICATION_EXTENDED_FIELDS } from '../../../constants/lending'
+import { loanTypeFromPurpose } from '../../../utils/applicationConfig'
+import { useWatch, useFormContext } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput, { FormSelect } from '../fields/FormInput'
 import CurrencyInput from '../fields/CurrencyInput'
@@ -9,6 +11,8 @@ import { DISBURSEMENT_METHODS, LOAN_PRODUCTS, LOAN_USES, REPAYMENT_MODES } from 
 
 export default function FinancingRequestStep({ t }) {
   const purpose = useWatch({ name: 'financing.purpose' })
+  const { setValue } = useFormContext()
+  const derived = loanTypeFromPurpose(purpose)
   const method = useWatch({ name: 'financing.disbursementMethod' })
   const bankName = useWatch({ name: 'financing.bankName' })
   const banks = useBankOptions()
@@ -30,6 +34,7 @@ export default function FinancingRequestStep({ t }) {
           />
           <FormSelect
             name="financing.purpose"
+            onValueChange={() => setValue('financing.loanType', '')}
             label={t('fields.purpose')}
             required
             placeholder={t('fields.selectPurpose')}
@@ -38,6 +43,13 @@ export default function FinancingRequestStep({ t }) {
               label: t(`options.${value}`),
             }))}
           />
+          {APPLICATION_EXTENDED_FIELDS && purpose && (derived ? (
+            <FormSelect name="financing.loanType" label={t('loanUseLabel')} placeholder={t(derived)}
+              options={[{ value: derived === 'BUSINESS' ? 'CONSUMER' : 'BUSINESS', label: t(derived === 'BUSINESS' ? 'CONSUMER' : 'BUSINESS') }]} />
+          ) : (
+            <RadioGroup name="financing.loanType" label={t('forBusiness')} required
+              options={[{ value: 'BUSINESS', label: t('yes') }, { value: 'CONSUMER', label: t('no') }]} />
+          ))}
           {purpose === 'other' ? (
             <FormInput name="financing.otherPurpose" label={t('fields.otherPurpose')} required />
           ) : null}

@@ -1,3 +1,6 @@
+import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../../../constants/lending'
+import { factReview, incomeTotal } from '../../../utils/applicationFacts'
+import { payBasis, summaryMode, businessApplicant } from '../../../utils/applicationWork'
 import { useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
@@ -46,11 +49,12 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
   const p = values.personal || {}
   const a = values.residentialAddress || {}
   const e = values.employment || {}
-  const w = values.workAddress || {}
+  const w = values.workAddress?.sameAsResidential ? { ...a, sameAsResidential: true } : values.workAddress || {}
   const f = values.financing || {}
   const fp = values.financialPosition || {}
   const c = values.collateral || {}
   const g = values.guarantor || {}
+  const other = APPLICATION_EXTENDED_FIELDS ? incomeTotal(values.facts?.incomeLines) : e.otherIncome
   const d = values.documents || {}
 
   return (
@@ -76,7 +80,10 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
             <Row label={t('fields.sector')} value={a.sector} />
             <Row label={t('fields.cell')} value={a.cell} />
             <Row label={t('fields.village')} value={a.village} />
+            <Row label={t('street')} value={a.street} />
+            <Row label={t('houseNumber')} value={a.houseNumber} />
             <Row label={t('fields.yearsAtResidence')} value={a.yearsAtResidence} />
+            <Row label={t('extraMonths')} value={a.monthsAtResidence} />
           </Block>
 
           <Block title={t('sections.employment')} onEdit={() => onEdit(1)} editLabel={t('edit')}>
@@ -92,10 +99,13 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
                   : e.position
               }
             />
-            <Row label={t('fields.duration')} value={e.duration} />
+            {e.status !== 'notEmployed' && <>
+              <Row label={t('workYears')} value={e.durationYears} />
+              <Row label={t('extraMonths')} value={e.durationMonths} />
+            </>}
             <Row label={t('fields.monthlyIncome')} value={e.monthlyIncome === '' ? '' : formatRwfDisplay(e.monthlyIncome)} />
-            <Row label={t('fields.otherIncome')} value={e.otherIncome === '' ? '' : formatRwfDisplay(e.otherIncome)} />
-            <Row label={t('fields.otherIncomeSource')} value={e.otherIncomeSource} />
+            <Row label={t('fields.otherIncome')} value={other === '' ? '' : formatRwfDisplay(other)} />
+            <Row label={t('fields.otherIncomeSource')} value={APPLICATION_EXTENDED_FIELDS ? '' : e.otherIncomeSource} />
             <Row label={t('sameAsResidential')} value={w.sameAsResidential ? t('yes') : t('no')} />
             <Row label={t('fields.province')} value={provinceLabel(w.province) || w.province} />
             <Row label={t('fields.district')} value={w.district} />
@@ -105,14 +115,17 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
           </Block>
 
           <Block title={t('sections.financial')} onEdit={() => onEdit(1)} editLabel={t('edit')}>
-            <Row label={t('fields.salaryIncome')} value={fp.salaryIncome === '' ? '' : formatRwfDisplay(fp.salaryIncome)} />
+            <Row label={t('fields.salaryIncome')} value={e.monthlyIncome === '' ? '' : formatRwfDisplay(e.monthlyIncome)} />
             <Row label={t('fields.rent')} value={fp.rent === '' ? '' : formatRwfDisplay(fp.rent)} />
+            <Row label={t('fields.existingLoanRepayments')} value={fp.existingLoanRepayments === '' ? '' : formatRwfDisplay(fp.existingLoanRepayments)} />
             <Row label={t('fields.hasLiabilities')} value={values.hasLiabilities === 'yes' ? t('yes') : values.hasLiabilities === 'no' ? t('no') : ''} />
-            {(values.liabilities || []).map((row, i) => (
+            {payBasis(values) && <Row label={t('basisQuestion')} value={t(payBasis(values) === 'NET_SALARY' ? 'yes' : 'no')} />}
+            {summaryMode(values) && <Row label={t('deductTotal')} value={formatRwfDisplay(fp.deductedTotal)} />}
+            {values.hasLiabilities === 'yes' && !summaryMode(values) && (values.liabilities || []).map((row, i) => (
               <Row
                 key={row.id || i}
                 label={`${t('fields.lender')} ${i + 1}`}
-                value={`${row.lender || '—'} · ${row.outstandingBalance === '' ? '' : formatRwfDisplay(row.outstandingBalance)}`}
+                value={`${row.lender || '—'} · ${row.outstandingBalance === '' ? '' : formatRwfDisplay(row.outstandingBalance)}${payBasis(values) === "NET_SALARY" && row.deducted ? " · " + t("deductQuestion") + " " + t(row.deducted) : ""}`}
               />
             ))}
           </Block>
@@ -165,15 +178,21 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
 
           <Block title={t('sections.guarantor')} onEdit={() => onEdit(2)} editLabel={t('edit')}>
             <Row label={t('fields.includeGuarantor')} value={g.included ? t(g.included) : ''} />
-            <Row label={t('fields.fullName')} value={g.fullName} />
-            <Row label={t('fields.telephone')} value={g.telephone} />
-            <Row label={t('fields.relationship')} value={g.relationship} />
+            {g.included === 'yes' && <>
+              <Row label={t('declaredBy')} value={g.fullName} />
+              <Row label={t('fields.telephone')} value={g.telephone} />
+              <Row label={t('fields.relationship')} value={g.relationship} />
+            </>}
           </Block>
+
+          {APPLICATION_EXTENDED_FIELDS && <Block title={t('otherFacts')} onEdit={() => onEdit(1)} editLabel={t('edit')}>
+            {factReview(values, t, GUARANTOR_SELF_CONFIRM).map(([label, value], i) => <Row key={i} label={label} value={value} />)}
+          </Block>}
 
           <Block title={t('sections.documents')} onEdit={() => onEdit(3)} editLabel={t('edit')}>
             <Row
               label={t('fields.applicantType')}
-              value={d.applicantType === 'business' ? t('options.businessApplicant') : d.applicantType ? t('options.individual') : ''}
+              value={businessApplicant(e.status) ? t('options.businessApplicant') : t('options.individual')}
             />
             {Object.entries(d.files || {}).map(([key, file]) => (
               <Row key={key} label={t(`docs.${key}`) === `docs.${key}` ? key : t(`docs.${key}`)} value={fileName(file)} />

@@ -1,7 +1,10 @@
+import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../constants/lending.js'
+import { factErrors } from '../utils/applicationFacts.js'
+import { payBasis, summaryMode, wholePart } from '../utils/applicationWork.js'
 import { z } from 'zod'
-import { MIN_PRINCIPAL_RWF } from '../constants/lending'
-import { requiredDocumentKeys } from '../services/applicationMapper'
-import { isValidTenureMonths, STEPS } from '../utils/applicationConfig'
+import { MIN_PRINCIPAL_RWF } from '../constants/lending.js'
+import { requiredDocumentKeys } from '../services/applicationMapper.js'
+import { isValidTenureMonths, STEPS } from '../utils/applicationConfig.js'
 
 const requiredString = (message) => z.string().trim().min(1, message)
 
@@ -34,7 +37,14 @@ function isEmployedLike(status) {
   return ['employed', 'selfEmployed', 'businessOwner', 'casualWorker'].includes(status)
 }
 
-export function createStepSchema(stepId, t) {
+export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIELDS) {
+  if (extended && ['workMoney', 'loanSecurity'].includes(stepId)) {
+    return createStepSchema(stepId, t, false).and(z.any().superRefine((values, ctx) => {
+      for (const path of factErrors(values, stepId)) {
+        ctx.addIssue({ code: 'custom', path, message: t('checkAnswer') })
+      }
+    }))
+  }
   switch (stepId) {
     case 'personal':
       return z.object({
@@ -56,7 +66,10 @@ export function createStepSchema(stepId, t) {
           sector: requiredString(t('errors.sector')),
           cell: requiredString(t('errors.cell')),
           village: requiredString(t('errors.village')),
-          yearsAtResidence: requiredString(t('errors.yearsAtResidence')),
+          street: z.string().max(128).optional(),
+          houseNumber: z.string().max(128).optional(),
+          yearsAtResidence: optionalAmount.refine(v => wholePart(v), t('wholeYears')),
+          monthsAtResidence: optionalAmount.refine(v => wholePart(v, 11), t('extraMonths')),
         }),
       })
 
@@ -68,7 +81,8 @@ export function createStepSchema(stepId, t) {
             employerName: optionalString,
             position: optionalString,
             otherBusinessType: optionalString,
-            duration: optionalString,
+            durationYears: optionalAmount,
+            durationMonths: optionalAmount,
             monthlyIncome: positiveAmount(t, 'errors.monthlyIncome'),
             otherIncome: optionalAmount,
             otherIncomeSource: optionalString,
@@ -85,6 +99,12 @@ export function createStepSchema(stepId, t) {
         })
         .superRefine((data, ctx) => {
           if (isEmployedLike(data.employment.status)) {
+            if (!wholePart(data.employment.durationYears)) {
+              ctx.addIssue({ code: 'custom', path: ['employment', 'durationYears'], message: t('wholeYears') })
+            }
+            if (!wholePart(data.employment.durationMonths, 11)) {
+              ctx.addIssue({ code: 'custom', path: ['employment', 'durationMonths'], message: t('extraMonths') })
+            }
             if (!String(data.employment.employerName || '').trim()) {
               ctx.addIssue({ code: 'custom', path: ['employment', 'employerName'], message: t('errors.employerName') })
             }
@@ -120,7 +140,6 @@ export function createStepSchema(stepId, t) {
             purpose: requiredString(t('errors.purpose')),
             otherPurpose: optionalString,
             productType: requiredString(t('errors.productType')),
-            otherProduct: optionalString,
             period: z.union([z.number(), z.string()]).refine((value) => isValidTenureMonths(value), t('errors.period')),
             repaymentMode: requiredString(t('errors.repaymentMode')),
             disbursementMethod: requiredString(t('errors.disbursementMethod')),
@@ -156,7 +175,11 @@ export function createStepSchema(stepId, t) {
     case 'financial':
       return z
         .object({
+          employment: z.object({ status: optionalString }).optional(),
           financialPosition: z.object({
+            incomeBasis: optionalString,
+            summaryOnly: z.boolean().optional(),
+            deductedTotal: optionalAmount,
             salaryIncome: optionalAmount,
             otherIncome: optionalAmount,
             rent: optionalAmount,
@@ -172,6 +195,7 @@ export function createStepSchema(stepId, t) {
             z.object({
               id: z.string(),
               lender: optionalString,
+              deducted: optionalString,
               originalAmount: optionalAmount,
               outstandingBalance: optionalAmount,
               monthlyInstallment: optionalAmount,
@@ -179,12 +203,28 @@ export function createStepSchema(stepId, t) {
           ),
         })
         .superRefine((data, ctx) => {
+          if (data.employment?.status === 'employed' && !payBasis(data)) {
+            ctx.addIssue({ code: 'custom', path: ['financialPosition', 'incomeBasis'], message: t('chooseAnswer') })
+          }
           if (data.hasLiabilities !== 'yes') return
+          if (summaryMode(data)) {
+            const { deductedTotal, existingLoanRepayments } = data.financialPosition
+            if (!(Number(existingLoanRepayments) > 0)) {
+              ctx.addIssue({ code: 'custom', path: ['financialPosition', 'existingLoanRepayments'], message: t('errors.positive') })
+            }
+            if (deductedTotal === '' || !(Number(deductedTotal) >= 0 && Number(deductedTotal) <= Number(existingLoanRepayments))) {
+              ctx.addIssue({ code: 'custom', path: ['financialPosition', 'deductedTotal'], message: t('deductLimit') })
+            }
+            return
+          }
           if (!data.liabilities.length) {
             ctx.addIssue({ code: 'custom', path: ['liabilities'], message: t('errors.liability') })
             return
           }
           data.liabilities.forEach((row, i) => {
+            if (payBasis(data) === 'NET_SALARY' && !['yes', 'no'].includes(row.deducted)) {
+              ctx.addIssue({ code: 'custom', path: ['liabilities', i, 'deducted'], message: t('chooseAnswer') })
+            }
             if (!String(row.lender || '').trim() || !row.originalAmount || !row.outstandingBalance || !row.monthlyInstallment) {
               ctx.addIssue({ code: 'custom', path: ['liabilities', i, 'lender'], message: t('errors.liability') })
             }
@@ -237,7 +277,7 @@ export function createStepSchema(stepId, t) {
         .superRefine((data, ctx) => {
           if (data.guarantor.included !== 'yes') return
           const g = data.guarantor
-          const needed = ['fullName', 'gender', 'dateOfBirth', 'nationalId', 'telephone', 'occupation', 'relationship']
+          const needed = ['fullName', 'nationalId', 'telephone', 'occupation', 'relationship']
           needed.forEach((key) => {
             if (!String(g[key] || '').trim()) {
               ctx.addIssue({ code: 'custom', path: ['guarantor', key], message: t('errors.guarantorDetails') })
@@ -246,7 +286,7 @@ export function createStepSchema(stepId, t) {
           if (g.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.email)) {
             ctx.addIssue({ code: 'custom', path: ['guarantor', 'email'], message: t('errors.email') })
           }
-          if (!g.declarationAck) {
+          if (!GUARANTOR_SELF_CONFIRM && !g.declarationAck) {
             ctx.addIssue({ code: 'custom', path: ['guarantor', 'declarationAck'], message: t('errors.guarantorAck') })
           }
         })
@@ -259,7 +299,6 @@ export function createStepSchema(stepId, t) {
           collateral: z.object({ hasCollateral: optionalString }).optional(),
           guarantor: z.object({ included: optionalString }).optional(),
           documents: z.object({
-            applicantType: optionalString,
             files: z.record(z.string(), z.any()).optional(),
           }),
         })
@@ -332,4 +371,9 @@ export function validateAllApplicationSteps(values, t) {
     }
   }
   return { success: true, stepIndex: -1, stepId: null, result: null }
+}
+
+export function questionsLeft(stepId, values, t) {
+  const parsed = createStepSchema(stepId, t).safeParse(values)
+  return parsed.success ? 0 : new Set(parsed.error.issues.map(issue => issue.path.join('.'))).size
 }

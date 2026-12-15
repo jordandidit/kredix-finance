@@ -1,10 +1,13 @@
-import { incomeFields, loanFields } from '../../../utils/applicationWork'
+import { APPLICATION_EXTENDED_FIELDS } from '../../../constants/lending'
+import { LenderType } from './ApplicationFacts'
+import { incomeTotal } from '../../../utils/applicationFacts'
+import { expenseTotal, loanFields, payBasis } from '../../../utils/applicationWork'
 import { useEffect, useRef } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
 import CurrencyInput from '../fields/CurrencyInput'
-import RadioGroup from '../fields/RadioGroup'
+import RadioGroup, { CheckboxField } from '../fields/RadioGroup'
 import { formatRwfDisplay, toNumber } from '../../../utils/currency'
 import { createLiability } from '../../../types/loanApplication'
 import { YES_NO } from '../../../utils/applicationConfig'
@@ -13,40 +16,34 @@ export default function FinancialPositionStep({ t }) {
   const { setValue, getValues } = useFormContext()
   const position = useWatch({ name: 'financialPosition' })
   const hasLiabilities = useWatch({ name: 'hasLiabilities' })
+  const status = useWatch({ name: 'employment.status' })
+  const net = payBasis({ employment: { status }, financialPosition: position }) === 'NET_SALARY'
+  const summary = net && position.summaryOnly
   const liabilities = useWatch({ name: 'liabilities' }) || []
 
   useEffect(() => {
-    if (hasLiabilities === 'yes' && !liabilities.length) {
+    if (hasLiabilities === 'yes' && !summary && !liabilities.length) {
       setValue('liabilities', [createLiability()], { shouldDirty: true })
     }
-  }, [hasLiabilities, liabilities.length, setValue])
+  }, [hasLiabilities, summary, liabilities.length, setValue])
 
-  const [monthlyIncome, otherIncome] = useWatch({ name: ['employment.monthlyIncome', 'employment.otherIncome'] })
-  useEffect(() => {
-    for (const [key, value] of Object.entries(incomeFields({ monthlyIncome, otherIncome }))) {
-      setValue('financialPosition.' + key, value)
-    }
-  }, [monthlyIncome, otherIncome, setValue])
+  const [monthlyIncome, otherAmount] = useWatch({ name: ['employment.monthlyIncome', 'employment.otherIncome'] })
+  const lines = useWatch({ name: 'facts.incomeLines' })
+  const otherIncome = APPLICATION_EXTENDED_FIELDS ? incomeTotal(lines) : otherAmount
   // Follow the detailed instalments until the borrower supplies a separate total.
   const previousSum = useRef('')
   const installmentSum = loanFields('yes', '', 'answer', liabilities).repayments
   useEffect(() => {
     const current = position?.existingLoanRepayments
-    if (hasLiabilities === 'yes' && (current === '' || current === previousSum.current) && current !== installmentSum) {
+    if (hasLiabilities === 'yes' && !summary && (current === '' || current === previousSum.current) && current !== installmentSum) {
       setValue('financialPosition.existingLoanRepayments', installmentSum)
     }
     previousSum.current = installmentSum
-  }, [hasLiabilities, installmentSum, position?.existingLoanRepayments, setValue])
+  }, [hasLiabilities, summary, installmentSum, position?.existingLoanRepayments, setValue])
 
+  const vehicleExpense = useWatch({ name: 'facts.vehicleExpense' })
   const income = toNumber(monthlyIncome) + toNumber(otherIncome)
-  const expenses =
-    toNumber(position?.rent) +
-    toNumber(position?.utilities) +
-    toNumber(position?.schoolFees) +
-    toNumber(position?.food) +
-    toNumber(position?.transport) +
-    toNumber(position?.existingLoanRepayments) +
-    toNumber(position?.otherExpenses)
+  const expenses = expenseTotal(position, liabilities, net, summary, APPLICATION_EXTENDED_FIELDS ? vehicleExpense : 0)
 
   return (
     <div className="space-y-10">
@@ -85,6 +82,7 @@ export default function FinancialPositionStep({ t }) {
             <CurrencyInput name="financialPosition.transport" label={t('fields.transport')} />
             <CurrencyInput name="financialPosition.existingLoanRepayments"
               onAmount={amount => setValue('hasLiabilities', loanFields(hasLiabilities, amount).answer)} label={t('fields.existingLoanRepayments')} />
+            {APPLICATION_EXTENDED_FIELDS && <CurrencyInput name="facts.vehicleExpense" label={t('vehicleExpense')} optionalLabel={t('optional')} />}
             <CurrencyInput name="financialPosition.otherExpenses" label={t('fields.otherExpenses')} />
           </div>
         </div>
@@ -99,7 +97,9 @@ export default function FinancialPositionStep({ t }) {
           required
           options={YES_NO.map((value) => ({ value, label: t(value) }))}
         />
-        {hasLiabilities === 'yes' ? (
+        {hasLiabilities === 'yes' && net && <CheckboxField name="financialPosition.summaryOnly" label={t('summaryOnly')} />}
+        {hasLiabilities === 'yes' && summary && <CurrencyInput name="financialPosition.deductedTotal" label={t('deductTotal')} required />}
+        {hasLiabilities === 'yes' && !summary ? (
           <div className="mt-5 space-y-4">
             {liabilities.map((row, index) => (
               <div key={row.id || index} className="rounded-[16px] border border-[#E4E9E6] bg-white p-4">
@@ -122,6 +122,9 @@ export default function FinancialPositionStep({ t }) {
                   </button>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
+                  {APPLICATION_EXTENDED_FIELDS && <LenderType index={index} t={t} />}
+                  {net && <RadioGroup name={'liabilities.' + index + '.deducted'} label={t('deductQuestion')} required
+                    options={YES_NO.map(value => ({ value, label: t(value) }))} />}
                   <FormInput name={`liabilities.${index}.lender`} label={t('fields.lender')} required />
                   <CurrencyInput name={`liabilities.${index}.originalAmount`} label={t('fields.originalAmount')} required />
                   <CurrencyInput

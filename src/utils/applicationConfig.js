@@ -124,3 +124,23 @@ export const BUSINESS_TYPE_LABELS = {
   services: 'Services',
   other: 'Other',
 }
+
+export function loanTypeFromPurpose(purpose) {
+  if (['personalConsumption', 'health', 'education', 'housePurchase'].includes(purpose)) return 'CONSUMER'
+  if (['retailTrade', 'manufacturingHandicraft', 'services', 'workingCapital'].includes(purpose)) return 'BUSINESS'
+  return null
+}
+
+export function loanUse(financing = {}) {
+  if (['CONSUMER', 'BUSINESS'].includes(financing.loanType)) {
+    return { loanType: financing.loanType, loanTypeSource: 'ANSWERED' }
+  }
+  const loanType = loanTypeFromPurpose(financing.purpose)
+  return loanType ? { loanType, loanTypeSource: 'DERIVED' } : {}
+}
+
+export function purposeFields(raw) {
+  const [label, ...details] = String(raw).split(': ')
+  const purpose = Object.keys(LOAN_USE_LABELS).find(key => LOAN_USE_LABELS[key] === label || key === label)
+  return purpose ? { purpose, otherPurpose: details.join(': ') } : { purpose: 'other', otherPurpose: raw }
+}

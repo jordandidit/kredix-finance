@@ -335,3 +335,6 @@ export const STAFF_QUEUE_DEFAULT_STATUS = 'PENDING'
 
 // Approved borrower collection instructions, one display line per account.
 export const COLLECTION_ACCOUNTS = []
+// Keep disabled until the application and draft contracts support dependencies 5–7.
+export const APPLICATION_EXTENDED_FIELDS = false
+export const GUARANTOR_SELF_CONFIRM = false

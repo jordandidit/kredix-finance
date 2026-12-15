@@ -1,3 +1,7 @@
+import { APPLICATION_EXTENDED_FIELDS } from '../constants/lending.js'
+import { restoreFacts } from '../utils/applicationFacts.js'
+import { BUSINESS_TYPE_LABELS, purposeFields } from '../utils/applicationConfig.js'
+import { splitMonths } from '../utils/applicationWork.js'
 import { defaultApplication, createLiability } from '../types/loanApplication.js'
 import { FORM_TO_API } from '../constants/lending.js'
 import { mapApplicationToApplyRequest } from './applicationMapper.js'
@@ -10,13 +14,6 @@ function text(value) {
 function money(value) {
   if (value === '' || value == null) return ''
   return String(value)
-}
-
-function yearsFromMonths(months) {
-  if (months == null || months === '') return ''
-  const n = Number(months)
-  if (!Number.isFinite(n)) return ''
-  return String(Math.round((n / 12) * 10) / 10)
 }
 
 function invertEnumMap(group) {
@@ -61,7 +58,7 @@ function yesNo(value) {
 /**
  * Merge a server application draft into local form defaults (claim seed / resume).
  */
-export function mapDraftToFormValues(draft, base = defaultApplication) {
+export function mapDraftToFormValues(draft, base = defaultApplication, extended = APPLICATION_EXTENDED_FIELDS) {
   if (!draft || typeof draft !== 'object') return base
 
   const personal = draft.personal || {}
@@ -72,12 +69,17 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
   const collateralRow = Array.isArray(draft.collateral) ? draft.collateral[0] : null
   const guarantorRow = Array.isArray(draft.guarantors) ? draft.guarantors[0] : null
 
+  const activity = text(employment.positionOrBusinessActivity)
+  const [label, ...detail] = activity.split(': ')
+  const business = ['SELF_EMPLOYED', 'BUSINESS_OWNER'].includes(employment.employmentStatus)
+  const businessType = business && Object.keys(BUSINESS_TYPE_LABELS).find(key => BUSINESS_TYPE_LABELS[key] === label || key === label)
   const provinceRaw = text(personal.residenceProvince)
   const province =
     Object.entries(FORM_TO_API.province).find(([, api]) => api === provinceRaw)?.[0] || provinceRaw
 
   return {
     ...base,
+    ...(extended && { facts: restoreFacts(draft, base.facts) }),
     personal: {
       ...base.personal,
       fullName: text(personal.fullName) || base.personal.fullName,
@@ -93,6 +95,8 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
     },
     residentialAddress: {
       ...base.residentialAddress,
+      street: text(personal.street) || base.residentialAddress.street,
+      houseNumber: text(personal.houseNumber) || base.residentialAddress.houseNumber,
       village: text(personal.residenceVillage) || base.residentialAddress.village,
       cell: text(personal.residenceCell) || base.residentialAddress.cell,
       sector: text(personal.residenceSector) || base.residentialAddress.sector,
@@ -107,10 +111,11 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
       ...base.employment,
       status: mapApiEnum('employmentStatus', employment.employmentStatus) || base.employment.status,
       employerName: text(employment.employerOrBusinessName) || base.employment.employerName,
-      position: text(employment.positionOrBusinessActivity) || base.employment.position,
-      duration: yearsFromMonths(employment.employmentOrBusinessDurationMonths) || base.employment.duration,
-      monthlyIncome: money(employment.averageMonthlyIncome) || base.employment.monthlyIncome,
-      otherIncome: money(employment.otherMonthlyIncome) || base.employment.otherIncome,
+      position: businessType || (business && activity ? 'other' : activity || base.employment.position),
+      otherBusinessType: businessType === 'other' ? detail.join(': ') : business && !businessType ? activity : base.employment.otherBusinessType,
+      ...splitMonths(employment.employmentOrBusinessDurationMonths),
+      monthlyIncome: money(employment.averageMonthlyIncome ?? financial.monthlySalaryOrBusinessIncome) || base.employment.monthlyIncome,
+      otherIncome: money(employment.otherMonthlyIncome ?? financial.otherMonthlyIncome) || base.employment.otherIncome,
       otherIncomeSource: text(employment.otherIncomeSource) || base.employment.otherIncomeSource,
     },
     workAddress: {
@@ -120,7 +125,8 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
     financing: {
       ...base.financing,
       amount: money(loanRequest.requestedAmount) || base.financing.amount,
-      purpose: text(loanRequest.purpose) || base.financing.purpose,
+      ...(loanRequest.purpose ? purposeFields(loanRequest.purpose) : {}),
+      loanType: loanRequest.loanTypeSource === 'ANSWERED' ? loanRequest.loanType : '',
       productType: mapApiEnum('productType', loanRequest.productType) || base.financing.productType,
       period:
         loanRequest.requestedTenureMonths != null
@@ -148,8 +154,11 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
     },
     financialPosition: {
       ...base.financialPosition,
-      salaryIncome: money(financial.monthlySalaryOrBusinessIncome) || base.financialPosition.salaryIncome,
-      otherIncome: money(financial.otherMonthlyIncome) || base.financialPosition.otherIncome,
+      incomeBasis: text(financial.incomeBasis),
+      summaryOnly: !liabilities.length && financial.monthlyLoanRepaymentsAlreadyDeductedFromNetSalary != null,
+      deductedTotal: money(financial.monthlyLoanRepaymentsAlreadyDeductedFromNetSalary),
+      salaryIncome: money(employment.averageMonthlyIncome ?? financial.monthlySalaryOrBusinessIncome) || base.financialPosition.salaryIncome,
+      otherIncome: money(employment.otherMonthlyIncome ?? financial.otherMonthlyIncome) || base.financialPosition.otherIncome,
       rent: money(financial.monthlyRent) || base.financialPosition.rent,
       utilities: money(financial.monthlyUtilities) || base.financialPosition.utilities,
       schoolFees: money(financial.monthlySchoolFees) || base.financialPosition.schoolFees,
@@ -159,16 +168,19 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
         money(financial.monthlyExistingLoanRepayments) || base.financialPosition.existingLoanRepayments,
       otherExpenses: money(financial.monthlyOtherExpenses) || base.financialPosition.otherExpenses,
     },
-    hasLiabilities: liabilities.length ? 'yes' : base.hasLiabilities,
+    hasLiabilities: liabilities.length || Number(financial.monthlyExistingLoanRepayments) > 0
+      ? 'yes' : financial.monthlyExistingLoanRepayments === 0 ? 'no' : base.hasLiabilities,
     liabilities: liabilities.length
       ? liabilities.map((row) => ({
           ...createLiability(),
+          lenderType: text(row.lenderType),
+          deducted: yesNo(row.deductedFromReportedNetSalary),
           lender: text(row.lenderName || row.lender),
           originalAmount: money(row.originalAmount),
           outstandingBalance: money(row.outstandingBalance),
           monthlyInstallment: money(row.monthlyInstallment),
         }))
-      : base.liabilities,
+      : Array.isArray(draft.existingLiabilities) ? [] : base.liabilities,
     collateral: collateralRow
       ? {
           ...base.collateral,
@@ -189,9 +201,16 @@ export function mapDraftToFormValues(draft, base = defaultApplication) {
           nationalId: text(guarantorRow.nationalIdOrPassport),
           telephone: text(guarantorRow.phone || guarantorRow.primaryPhone),
           email: text(guarantorRow.email),
-          occupation: text(guarantorRow.employmentOrBusiness || guarantorRow.occupation),
+          occupation: text(guarantorRow.employmentOrBusiness || guarantorRow.occupation).split(' at ')[0],
+          employerName: text(guarantorRow.employmentOrBusiness).split(' at ').slice(1).join(' at '),
           relationship: text(guarantorRow.relationshipToApplicant || guarantorRow.relationship),
-          declaration: guarantorRow.declarationAccepted === true,
+          ...(extended && guarantorRow.applicantDeclaredFinances && {
+            monthlyIncome: money(guarantorRow.applicantDeclaredFinances.monthlyIncome),
+            monthlyObligations: money(guarantorRow.applicantDeclaredFinances.monthlyObligations),
+            guaranteesOthers: yesNo(guarantorRow.applicantDeclaredFinances.guaranteesOthers),
+            installmentsGuaranteedForOthers: money(guarantorRow.applicantDeclaredFinances.installmentsGuaranteedForOthers),
+          }),
+          declarationAck: guarantorRow.declarationAccepted === true,
         }
       : base.guarantor,
   }
@@ -213,18 +232,12 @@ export function confirmedStepsForValues(values) {
 }
 
 /** Build PATCH body from form values + draft version (from last server response). */
-export function mapFormToDraftUpdate(values, version) {
-  const sections = mapApplicationToApplyRequest(values)
+export function mapFormToDraftUpdate(values, version, extended = APPLICATION_EXTENDED_FIELDS) {
+  const sections = mapApplicationToApplyRequest(values, extended)
   const parsedVersion = Number(version)
   return {
     version: Number.isFinite(parsedVersion) ? parsedVersion : 0,
-    personal: sections.personal,
-    employment: sections.employment,
-    loanRequest: sections.loanRequest,
-    financialPosition: sections.financialPosition,
-    existingLiabilities: sections.existingLiabilities,
-    collateral: sections.collateral,
-    guarantors: sections.guarantors,
+    ...sections,
     confirmedSteps: confirmedStepsForValues(values),
   }
 }
@@ -232,7 +245,8 @@ export function mapFormToDraftUpdate(values, version) {
 export function draftHasSeededContent(draft) {
   if (!draft) return false
   if (Array.isArray(draft.draftSeededSections) && draft.draftSeededSections.length) return true
-  if (draft.personal?.fullName || draft.loanRequest?.requestedAmount) return true
+  if (draft.personal?.fullName || draft.loanRequest?.requestedAmount || draft.employment?.employmentStatus ||
+      draft.employment?.averageMonthlyIncome != null || draft.guarantors?.length || draft.existingLiabilities?.length) return true
   if (Array.isArray(draft.documents) && draft.documents.length) return true
   return false
 }

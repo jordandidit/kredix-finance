@@ -96,9 +96,12 @@ export default function AddressFields({
         placeholder={t('fields.selectVillage')}
         disabled={!cell}
       />
-      {includeYears ? (
-        <FormInput name={`${prefix}.yearsAtResidence`} label={t('fields.yearsAtResidence')} required />
-      ) : null}
+      {includeYears && <>
+        <FormInput name="residentialAddress.street" label={t('street')} maxLength={128} optionalLabel={t('optional')} />
+        <FormInput name="residentialAddress.houseNumber" label={t('houseNumber')} maxLength={128} optionalLabel={t('optional')} />
+        <FormInput name="residentialAddress.yearsAtResidence" type="number" min={0} step={1} label={t('residenceYears')} required />
+        <FormInput name="residentialAddress.monthsAtResidence" type="number" min={0} max={11} step={1} label={t('extraMonths')} required />
+      </>}
       {includeTelephone ? (
         <FormInput name={`${prefix}.telephone`} label={t('fields.workTelephone')} type="tel" autoComplete="tel" />
       ) : null}
