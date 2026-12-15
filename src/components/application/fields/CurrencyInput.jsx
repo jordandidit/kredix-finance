@@ -2,7 +2,7 @@ import { Controller, useFormContext } from 'react-hook-form'
 import { formatAmountInput, parseAmount } from '../../../utils/currency'
 import { FieldError, RequiredMark } from './FormSection'
 
-export default function CurrencyInput({ name, label, required = false, optionalLabel, suffix = 'FRW' }) {
+export default function CurrencyInput({ name, label, required = false, optionalLabel, suffix = 'RWF', onAmount }) {
   const {
     control,
     formState: { errors },
@@ -31,7 +31,8 @@ export default function CurrencyInput({ name, label, required = false, optionalL
               value={formatAmountInput(field.value)}
               onChange={(event) => {
                 const parsed = parseAmount(event.target.value)
-                field.onChange(parsed === '' ? '' : parsed)
+                field.onChange(parsed)
+                onAmount?.(parsed)
               }}
               onBlur={field.onBlur}
               aria-invalid={Boolean(error?.message)}

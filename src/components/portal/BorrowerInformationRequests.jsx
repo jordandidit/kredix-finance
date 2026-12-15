@@ -1,3 +1,5 @@
+import { enumLabel } from '../../utils/displayLabels'
+import { documentLabel } from '../../utils/documentLabels'
 import { useEffect, useMemo, useState } from 'react'
 import { messageFromError } from '../../api/errors'
 import {
@@ -110,7 +112,7 @@ export default function BorrowerInformationRequests({ loanId, loanStatus }) {
                   {item.explanation || item.notes || item.message || 'Additional information needed'}
                 </p>
                 <p className="mt-1 text-[12.5px] text-[#9AA59E]">
-                  {item.status || 'OPEN'}
+                  {enumLabel(item.status || 'OPEN')}
                   {item.createdAt ? ` · ${formatDateTime(item.createdAt)}` : ''}
                   {item.actorKind === 'STAFF' ? ' · Recorded by your loan officer' : ''}
                 </p>
@@ -118,8 +120,8 @@ export default function BorrowerInformationRequests({ loanId, loanStatus }) {
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-[13.5px] text-[#3D4A44]">
                     {item.items.map((row, index) => (
                       <li key={row.id || index}>
-                        {row.type}
-                        {row.documentType ? ` · ${row.documentType}` : ''}
+                        {enumLabel(row.type)}
+                        {row.documentType ? ` · ${documentLabel(row.documentType)}` : ''}
                         {row.description ? ` — ${row.description}` : ''}
                       </li>
                     ))}
@@ -127,7 +129,7 @@ export default function BorrowerInformationRequests({ loanId, loanStatus }) {
                 ) : null}
                 {events.length ? (
                   <p className="mt-2 text-[12.5px] text-[#68736C]">
-                    Latest: {events[events.length - 1]?.type || events[events.length - 1]?.status}
+                    Latest: {enumLabel(events.at(-1)?.type || events.at(-1)?.status)}
                     {events[events.length - 1]?.type === 'RESPONDED' &&
                     events[events.length - 1]?.actorKind === 'STAFF'
                       ? ' — Your loan officer submitted this for you.'

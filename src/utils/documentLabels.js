@@ -281,3 +281,12 @@ export function buildDocumentChecklist(requiredTypes, documents = []) {
 
   return rows
 }
+
+export function borrowerDocumentGroups(types, missing) {
+  const separateId = types.includes('NATIONAL_ID_FRONT') && types.includes('NATIONAL_ID_BACK')
+  const available = types.filter(type => !separateId || type !== 'NATIONAL_ID_OR_PASSPORT')
+  return [
+    { label: 'Requested', types: available.filter(type => missing.includes(type)) },
+    { label: 'Other', types: available.filter(type => !missing.includes(type)) },
+  ].filter(group => group.types.length)
+}
