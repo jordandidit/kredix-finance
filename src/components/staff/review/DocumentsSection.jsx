@@ -1,3 +1,6 @@
+import { enumLabel } from '../../../utils/displayLabels.js'
+import ConfirmDialog from '../../portal/ConfirmDialog'
+import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref, requestVerification } from '../../../utils/documentIntegrity.js'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Upload } from 'lucide-react'
@@ -97,6 +100,7 @@ export default function DocumentsSection({
   onView,
   onUpload,
   scoringHref = null,
+  scoringCompleted,
 }) {
   const summary = loan.documentSummary || {}
   // Application evidence only: payment proofs are listed but stay out of the checklist and review.
@@ -174,6 +178,8 @@ export default function DocumentsSection({
     }
   }
 
+  const [confirmation, setConfirmation] = useState(null)
+  const warnings = duplicateWarnings(findDuplicateDocuments(documents), documentLabel)
   const handleBulkVerify = async () => {
     if (!selectedDocs.length || !onVerifyMany) return
     const ok = await onVerifyMany(selectedDocs)
@@ -218,6 +224,24 @@ export default function DocumentsSection({
 
   return (
     <div id="officer-documents" className="scroll-mt-24 space-y-4">
+      {warnings.size > 0 && (
+        <Alert tone="warning">{warnings.size} attachments may be duplicates across document types. Compare them before verifying.</Alert>
+      )}
+      {confirmation && (
+        <ConfirmDialog
+          title="Verify possible duplicates?"
+          confirmLabel="Verify anyway"
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            setConfirmation(null)
+            confirmation.verify()
+          }}
+        >
+          {confirmation.flagged.map(doc => (
+            <p key={doc.id}>{documentLabel(doc.documentType)}: {warnings.get(doc)}</p>
+          ))}
+        </ConfirmDialog>
+      )}
       <Card>
         <h2 className="text-[16px] font-semibold">Document checklist</h2>
         <p className="mt-1 text-[13.5px] text-[#68736C]">
@@ -256,7 +280,7 @@ export default function DocumentsSection({
             </Alert>
           </div>
         ) : null}
-        {!missing.length && unverified.length ? (
+        {canPatch && !missing.length && unverified.length ? (
           <div className="mt-3">
             <Alert tone="warning">
               Files are uploaded but not verified yet. Select them below and verify together before
@@ -267,9 +291,8 @@ export default function DocumentsSection({
         {allVerified ? (
           <div className="mt-3">
             <Alert tone="success">
-              Documents approved successfully.
-              {scoringHref ? ' Next step: run credit scoring.' : ' Continue with review and recommendation.'}
-              {scoringHref ? (
+              All required documents verified.
+              {scoringPromptHref(scoringHref, scoringCompleted) ? (
                 <div className="mt-3">
                   <Link to={scoringHref} className="font-semibold text-[#0F6B4F] underline-offset-2 hover:underline">
                     Run credit scoring
@@ -307,7 +330,7 @@ export default function DocumentsSection({
               <PrimaryButton
                 type="button"
                 disabled={Boolean(busy) || selectedDocs.length === 0}
-                onClick={handleBulkVerify}
+                onClick={() => requestVerification(selectedDocs, warnings, handleBulkVerify, setConfirmation)}
               >
                 {busy === 'doc-bulk'
                   ? 'Verifying…'
@@ -349,6 +372,7 @@ export default function DocumentsSection({
                   ) : null}
                   <div className="min-w-0">
                     <p className="font-medium">{documentLabel(doc.documentType)}</p>
+                    {warnings.has(doc) && <p className="text-sm text-[#7A5B00]">{warnings.get(doc)}</p>}
                     {documentHint(doc.documentType) ? (
                       <p className="text-[12px] text-[#9AA59E]">{documentHint(doc.documentType)}</p>
                     ) : null}
@@ -357,7 +381,7 @@ export default function DocumentsSection({
                       <p className="text-[12px] text-[#0F6B4F]">
                         {LOAN_DOCUMENT_ORIGIN_LABELS.STAFF_EXTERNAL}
                         {doc.receivedVia
-                          ? ` · ${DOCUMENT_RECEIVED_VIA_LABELS[doc.receivedVia] || doc.receivedVia}`
+                          ? ` · ${DOCUMENT_RECEIVED_VIA_LABELS[doc.receivedVia] || enumLabel(doc.receivedVia)}`
                           : ''}
                       </p>
                     ) : doc.contentType ? (
@@ -371,7 +395,7 @@ export default function DocumentsSection({
                   busy={busy}
                   viewingId={viewingId}
                   onView={handleView}
-                  onVerify={onVerify}
+                  onVerify={() => requestVerification([doc], warnings, () => onVerify(doc), setConfirmation)}
                   onReject={onReject}
                 />
               </li>

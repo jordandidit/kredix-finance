@@ -1,3 +1,6 @@
+import { affordability } from '../../../utils/affordability.js'
+import { enumLabel } from '../../../utils/displayLabels.js'
+import { formatMoney } from '../../../utils/money.js'
 import { Card, DefinitionList } from '../../portal/ui'
 import { valueOrMissing } from './display'
 
@@ -10,7 +13,7 @@ function asList(value) {
  * Product underwriting from GET .../underwriting.
  * Render API blockers/rules only — do not reimplement product rules in the UI.
  */
-export default function UnderwritingSection({ underwriting }) {
+export default function UnderwritingSection({ underwriting, assessment }) {
   if (!underwriting) {
     return (
       <Card>
@@ -31,20 +34,20 @@ export default function UnderwritingSection({ underwriting }) {
     <Card>
       <h2 className="text-[16px] font-semibold">Product underwriting</h2>
       <p className="mt-1 text-[13px] text-[#68736C]">
-        Product rules for this file. Use them as guidance — not as an approval.
+        Affordability is assessed separately. {affordability(assessment).value}
       </p>
       <div className="mt-4">
         <DefinitionList
           items={[
-            { label: 'Product', value: valueOrMissing(underwriting.product) },
-            { label: 'Ready', value: underwriting.ready === true ? 'Yes' : 'No' },
+            { label: 'Product', value: enumLabel(underwriting.product) },
+            { label: 'Product rules met', value: underwriting.ready === true ? 'Yes' : 'No' },
             {
               label: 'Amount basis',
-              value: valueOrMissing(terms.amountBasis),
+              value: enumLabel(terms.amountBasis),
             },
             {
               label: 'Evaluated amount',
-              value: valueOrMissing(terms.amount),
+              value: formatMoney(terms.amount, terms.currency),
             },
             {
               label: 'Tenure',
@@ -52,7 +55,7 @@ export default function UnderwritingSection({ underwriting }) {
             },
             {
               label: 'Frequency',
-              value: valueOrMissing(terms.repaymentFrequency),
+              value: enumLabel(terms.repaymentFrequency),
             },
           ]}
         />
@@ -64,7 +67,7 @@ export default function UnderwritingSection({ underwriting }) {
           <ul className="mt-2 space-y-1 text-[13.5px] text-[#3D4A44]">
             {blockers.map((item, index) => (
               <li key={item.code || index}>
-                <span className="font-medium">{item.code || `Blocker ${index + 1}`}</span>
+                <span className="font-medium">{item.code ? enumLabel(item.code) : `Blocker ${index + 1}`}</span>
                 {item.message ? ` — ${item.message}` : ''}
               </li>
             ))}
@@ -80,7 +83,7 @@ export default function UnderwritingSection({ underwriting }) {
           <ul className="mt-2 space-y-1 text-[13.5px] text-[#3D4A44]">
             {warnings.map((item, index) => (
               <li key={item.code || index}>
-                <span className="font-medium">{item.code || `Warning ${index + 1}`}</span>
+                <span className="font-medium">{item.code ? enumLabel(item.code) : `Warning ${index + 1}`}</span>
                 {item.message ? ` — ${item.message}` : ''}
               </li>
             ))}
@@ -94,13 +97,13 @@ export default function UnderwritingSection({ underwriting }) {
           <ul className="mt-2 divide-y divide-[#E4E9E6]">
             {rules.map((rule, index) => (
               <li key={rule.code || index} className="flex justify-between gap-3 py-2 text-[13.5px]">
-                <span>{rule.code || `Rule ${index + 1}`}</span>
+                <span>{rule.code ? enumLabel(rule.code) : `Rule ${index + 1}`}</span>
                 <span
                   className={
                     rule.status === 'PASSED' ? 'font-medium text-[#0F6B4F]' : 'font-medium text-[#8B2E2E]'
                   }
                 >
-                  {rule.status || '—'}
+                  {enumLabel(rule.status)}
                 </span>
               </li>
             ))}

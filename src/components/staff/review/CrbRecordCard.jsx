@@ -1,3 +1,4 @@
+import { crbPayload, crbValidation } from '../../../utils/affordability.js'
 import { useEffect, useState } from 'react'
 import { CRB_STATUS_LABELS } from '../../../constants/lending'
 import { formatDateTime } from '../../../utils/money'
@@ -15,18 +16,23 @@ export default function CrbRecordCard({
   busy,
   onSave,
 }) {
-  const [status, setStatus] = useState(
-    assessment?.crbStatus && assessment.crbStatus !== 'NOT_CHECKED' ? assessment.crbStatus : 'PENDING',
+  const [status, setStatus] = useState('')
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const { required, valid } = crbValidation(status, reference)
+  const by = assessment?.crbRecordedBy || assessment?.crbCheckedBy
+  const at = assessment?.crbRecordedAt || assessment?.crbCheckedAt
+  const audit = (by || at) && (
+    <p className="mt-2 text-sm">
+      Recorded{by ? ` by ${by.displayName || by.fullName || by.id || String(by)}` : ''}
+      {at ? ` on ${formatDateTime(at)}` : ''}
+    </p>
   )
-  const [reference, setReference] = useState(assessment?.crbReference || '')
-  const [notes, setNotes] = useState(assessment?.crbNotes || '')
 
   useEffect(() => {
-    setStatus(
-      assessment?.crbStatus && assessment.crbStatus !== 'NOT_CHECKED' ? assessment.crbStatus : 'PENDING',
-    )
-    setReference(assessment?.crbReference || assessment?.crbCheckReference || '')
-    setNotes(assessment?.crbNotes || '')
+    setStatus('')
+    setReference('')
+    setNotes('')
   }, [assessment])
 
   if (!canRecord) {
@@ -53,15 +59,8 @@ export default function CrbRecordCard({
               {valueOrMissing(assessment?.crbNotes)}
             </dd>
           </div>
-          {assessment?.crbCheckedAt || assessment?.crbRecordedAt ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#68736C]">Recorded at</dt>
-              <dd className="font-medium">
-                {formatDateTime(assessment.crbCheckedAt || assessment.crbRecordedAt)}
-              </dd>
-            </div>
-          ) : null}
         </dl>
+        {audit}
       </Card>
     )
   }
@@ -80,10 +79,12 @@ export default function CrbRecordCard({
             ? ` · Ref ${assessment.crbReference || assessment.crbCheckReference}`
             : ''}
         </Alert>
+        {audit}
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <Field label="CRB status" required>
           <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)} required>
+            <option value="">Select status</option>
             {Object.entries(CRB_STATUS_LABELS)
               .filter(([value]) => value !== 'NOT_CHECKED')
               .map(([value, label]) => (
@@ -93,10 +94,10 @@ export default function CrbRecordCard({
               ))}
           </select>
         </Field>
-        <Field label="Reference">
+        <Field label="Reference" required={required}>
           <input
             className={inputClass}
-            value={reference}
+            value={reference} required={required}
             placeholder="Bureau reference / ticket"
             onChange={(event) => setReference(event.target.value)}
           />
@@ -115,14 +116,11 @@ export default function CrbRecordCard({
       </div>
       <PrimaryButton
         className="mt-4"
-        disabled={Boolean(busy)}
-        onClick={() =>
-          onSave({
-            status,
-            reference: reference.trim() || undefined,
-            notes: notes.trim() || undefined,
-          })
-        }
+        disabled={Boolean(busy) || !valid}
+        onClick={() => {
+          const payload = crbPayload(status, reference, notes)
+          if (payload) onSave(payload)
+        }}
       >
         {busy === 'crb' ? 'Saving…' : 'Save CRB result'}
       </PrimaryButton>

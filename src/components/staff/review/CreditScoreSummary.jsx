@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getRatiosAppraisal } from '../../../services/ratiosService'
 import {
-  RECOMMENDATION_LABELS,
+  scoreExplanation,
   describeRatiosError,
   formatFraction,
   isResultStale,
@@ -81,7 +81,7 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
   const [unavailable, setUnavailable] = useState('')
 
   useEffect(() => {
-    if (!loanId) return undefined
+    if (!loanId || !scoringHref) return undefined
     let cancelled = false
     setLoading(true)
     setUnavailable('')
@@ -112,11 +112,12 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
     return () => {
       cancelled = true
     }
-  }, [loanId])
+  }, [loanId, scoringHref])
 
   const shell =
     'flex w-full items-center gap-4 rounded-[16px] border border-[#E4E9E6] bg-white px-4 py-3 shadow-[var(--shadow-quiet)]'
 
+  if (!scoringHref) return <p>Score not available to your role yet</p>
   if (loading) {
     return (
       <div className={shell}>
@@ -153,11 +154,6 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
   const score = result.totalScore
   const risk = result.gradeLabel || (result.grade ? `Grade ${result.grade}` : null)
   const recommendation = result.recommendation
-  const advisory =
-    latest?.explanations?.recommendation?.title ||
-    RECOMMENDATION_LABELS[recommendation] ||
-    recommendation ||
-    '—'
   const stale = isResultStale(view, latest)
   const tone = toneForTotal(result)
   const pill = OUTCOME_PILL[recommendation] || 'bg-[#EEF3F0] text-[#3D4A44] border-[#E4E9E6]'
@@ -184,7 +180,7 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
             </span>
           ) : null}
           <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${pill}`}>
-            {advisory}
+            {scoreExplanation(latest)}
           </span>
           {stale ? <span className="text-[12px] font-medium text-[#7A5B00]">Needs re-run</span> : null}
         </div>
