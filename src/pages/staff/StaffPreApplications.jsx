@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { messageFromError } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
 import { canDefer, canUploadStaffLoanDocument, canViewAllLoans } from '../../auth/roles'
@@ -14,15 +14,18 @@ import {
   listAdminPreApplications,
   uploadAdminPreApplicationDocument,
 } from '../../services/preApplicationService'
+import { listAdminLoans } from '../../services/adminLendingService'
+import { matchPreAppToApplication, preAppAccountId } from '../../utils/preAppMatch'
+import { searchQueryFrom } from '../../utils/staffSearch'
 import { nameFromObject } from '../../utils/borrower'
 import {
-  UPLOADABLE_DOCUMENT_LABELS,
-  DEFAULT_REQUIRED_DOCUMENT_TYPES,
   buildDocumentChecklist,
   documentHint,
   documentLabel,
+  documentTypeOptionGroups,
+  requiredDocumentTypesFor,
 } from '../../utils/documentLabels'
-import { productLabel } from '../../utils/displayLabels'
+import { loanReference, productLabel } from '../../utils/displayLabels'
 import { formatDateTime, formatMoney } from '../../utils/money'
 import ConfirmDialog from '../../components/portal/ConfirmDialog'
 import {
@@ -105,13 +108,7 @@ function documentsFromDetail(detail) {
   return Array.isArray(raw) ? raw : []
 }
 
-function requiredTypesFromDetail(detail, docs) {
-  const summaryMissing = detail?.documentSummary?.missing
-  if (Array.isArray(summaryMissing) && summaryMissing.length) {
-    return [...new Set([...summaryMissing, ...docs.map((d) => d.documentType).filter(Boolean)])]
-  }
-  return DEFAULT_REQUIRED_DOCUMENT_TYPES
-}
+const DOCUMENT_TYPE_GROUPS = documentTypeOptionGroups()
 
 function composeAskMessage(missingRows, extra, name) {
   const greeting = name && name !== 'Applicant' ? `Hello ${name.split(' ')[0]},` : 'Hello,'
@@ -171,6 +168,9 @@ function useDebouncedValue(value, delayMs = 250) {
 
 export default function StaffPreApplications() {
   const { user } = useAuth()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const openParam = searchParams.get('open')
   const [items, setItems] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [detail, setDetail] = useState(null)
@@ -179,7 +179,8 @@ export default function StaffPreApplications() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [status, setStatus] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchQueryFrom(searchParams, location.state))
+  const [linkedApplication, setLinkedApplication] = useState(null)
   const debouncedSearch = useDebouncedValue(search, 250)
   const [docType, setDocType] = useState('NATIONAL_ID_OR_PASSPORT')
   const [receivedVia, setReceivedVia] = useState('IN_PERSON')
@@ -195,7 +196,7 @@ export default function StaffPreApplications() {
   const docs = useMemo(() => documentsFromDetail(detail), [detail])
   const checklist = useMemo(() => {
     if (!detail) return []
-    return buildDocumentChecklist(requiredTypesFromDetail(detail, docs), docs)
+    return buildDocumentChecklist(requiredDocumentTypesFor(detail, docs), docs)
   }, [detail, docs])
   const missingRows = useMemo(
     () => checklist.filter((row) => row.status === 'missing' || row.status === 'rejected'),
@@ -244,6 +245,12 @@ export default function StaffPreApplications() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])
 
+  // Deep link from the global search: /staff/pre-applications?open=<id>
+  useEffect(() => {
+    if (openParam && openParam !== selectedId) openDetail(openParam)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openParam])
+
   const openDetail = async (id) => {
     setSelectedId(id)
     setDetail(null)
@@ -255,9 +262,21 @@ export default function StaffPreApplications() {
     setQueue([])
     setUploadProgress('')
     setIncludeMissingInAsk(true)
+    setLinkedApplication(null)
     try {
       const next = await getAdminPreApplication(id)
       setDetail(next)
+      const accountId = preAppAccountId(next)
+      if (accountId) {
+        // Read-only: has this person already submitted the full application?
+        try {
+          const loans = await listAdminLoans({ userId: accountId, page: 0, limit: 20, sortBy: 'createdAt', order: 'desc' })
+          const match = matchPreAppToApplication(next, Array.isArray(loans) ? loans : loans?.content || [])
+          setLinkedApplication(match)
+        } catch {
+          setLinkedApplication(null)
+        }
+      }
     } catch (err) {
       setError(messageFromError(err, 'Could not open this started application.'))
     }
@@ -393,6 +412,21 @@ export default function StaffPreApplications() {
                   </p>
                   <p className="mt-1 text-[18px] font-semibold tracking-[-0.03em]">{displayName}</p>
                 </div>
+                {linkedApplication ? (
+                  <div className="rounded-[14px] border border-[#CDEAD9] bg-[#E9F8EF] px-4 py-3 text-[13.5px] text-[#0F6B4F]">
+                    <p className="font-semibold">
+                      Application submitted:{' '}
+                      <Link to={`/staff/applications/${linkedApplication.loan.id}`} className="underline">
+                        open {loanReference(linkedApplication.loan)}
+                      </Link>
+                    </p>
+                    <p className="mt-1">
+                      {linkedApplication.how === 'link'
+                        ? 'Documents and follow-up now happen on the application.'
+                        : 'Matched on the same account, product and amount. Documents and follow-up now happen on the application.'}
+                    </p>
+                  </div>
+                ) : null}
                 <DefinitionList items={facts} />
 
                 <div className="rounded-[14px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
@@ -467,10 +501,17 @@ export default function StaffPreApplications() {
                     ) : (
                       <p className="text-[13px] text-[#0F6B4F]">Nothing looks missing from the checklist.</p>
                     )}
+                    {linkedApplication ? (
+                      <p className="text-[13px] text-[#68736C]">
+                        They already submitted the full application, so ask for anything missing from the
+                        application instead.
+                      </p>
+                    ) : null}
                     <PrimaryButton
                       type="button"
                       disabled={
                         busy ||
+                        Boolean(linkedApplication) ||
                         (!claimMissing && !(includeMissingInAsk && missingRows.length) && !extraAsk.trim())
                       }
                       onClick={() =>
@@ -502,10 +543,14 @@ export default function StaffPreApplications() {
                             onChange={(e) => setDocType(e.target.value)}
                             required
                           >
-                            {Object.entries(UPLOADABLE_DOCUMENT_LABELS).map(([value, label]) => (
-                              <option key={value} value={value}>
-                                {label}
-                              </option>
+                            {DOCUMENT_TYPE_GROUPS.map((group) => (
+                              <optgroup key={group.label} label={group.label}>
+                                {group.options.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </optgroup>
                             ))}
                           </select>
                         </Field>

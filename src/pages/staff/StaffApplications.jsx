@@ -13,6 +13,7 @@ export default function StaffApplications() {
       description="People who finished applying. Open a file to review, verify documents, and decide next steps."
       defaultFilters={{ sortBy: 'createdAt', order: 'desc' }}
       layout="table"
+      applicationColumns
     />
   )
 }

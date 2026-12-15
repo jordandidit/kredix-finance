@@ -70,7 +70,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Sign in"
-      description="Use your Kredix finance email or phone number to continue your application or manage a loan."
+      description="Use your Kredix finance email or phone number to continue your application or manage a loan. Kredix staff sign in here too, with their work account."
       footer={
         <>
           New to Kredix finance?{' '}
