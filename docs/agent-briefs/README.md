@@ -7,6 +7,8 @@ These briefs turn the December 2026 staff-portal usability audit (loan officer, 
 | [agent-a-decision-workflow.md](agent-a-decision-workflow.md) | A | Decision workflow, governance, role-aware guidance | Immediately: steps A1–A2 first |
 | [agent-b-appraisal-integrity.md](agent-b-appraisal-integrity.md) | B | Documents, checklist, affordability, scoring, formatting | Immediately: step B1 (formatters) first |
 | [agent-c-navigation-queues.md](agent-c-navigation-queues.md) | C | Dashboard, queues, lists, search, pre-apps, repayments | Immediately: reads B's formatters once merged |
+| [codex-borrower-portal.md](codex-borrower-portal.md) | Codex | Borrower portal: identity, offer acceptance, repayment, messages, apply form | Separate audit (borrower role); P0 items first |
+| [codex-application-data-gaps.md](codex-application-data-gaps.md) | Codex | Apply form: data lost on save, API fields not sent, scoring inputs not collected | Section A bugs first; overlaps P1-9 of the borrower brief |
 
 ## Scope
 
