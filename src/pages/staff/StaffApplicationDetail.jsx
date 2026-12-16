@@ -77,7 +77,6 @@ import {
   rejectLoan,
   submitStaffInformationResponse,
   updateAdminLoanCrb,
-  acceptChecklistEvidence,
   linkCollateralDocument,
   updateAppraisalChecklist,
   updateDocumentStatus,
@@ -187,6 +186,11 @@ export default function StaffApplicationDetail() {
   const [underwriting, setUnderwriting] = useState(null)
   const [informationRequests, setInformationRequests] = useState([])
   const [committeeReferral, setCommitteeReferral] = useState(null)
+  const [checklistJump, setChecklistJump] = useState(null)
+  const showMissing = (message = '') => {
+    setChecklistJump({ message })
+    setTab('appraisal')
+  }
   const [appraisalChecklist, setAppraisalChecklist] = useState(null)
   const returned = useMemo(() => latestReturn(reviews), [reviews])
   const [repaymentHistory, setRepaymentHistory] = useState([])
@@ -258,7 +262,7 @@ export default function StaffApplicationDetail() {
     }))
   }
 
-  const loadReviewExtras = async () => {
+  const loadReviewExtras = async (updatedChecklist) => {
     const extras = await Promise.allSettled([
       listLoanConditions(loanId),
       listCollateralAssessments(loanId),
@@ -268,7 +272,7 @@ export default function StaffApplicationDetail() {
       getUnderwriting(loanId),
       listAdminInformationRequests(loanId),
       getCommitteeReferral(loanId),
-      getAppraisalChecklist(loanId),
+      updatedChecklist ?? getAppraisalChecklist(loanId),
     ])
     if (extras[0].status === 'fulfilled') setConditions(extras[0].value)
     else setConditions([])
@@ -331,7 +335,7 @@ export default function StaffApplicationDetail() {
     } else setRepaymentHistory([])
   }
 
-  const load = async () => {
+  const load = async (updatedChecklist) => {
     const [loanResult, docsResult, assessmentResult, reviewsResult] = await Promise.allSettled([
       getAdminLoan(loanId),
       listAdminLoanDocuments(loanId),
@@ -341,7 +345,7 @@ export default function StaffApplicationDetail() {
     if (loanResult.status === 'rejected') throw loanResult.reason
     const nextLoan = loanResult.value
     applyCore(nextLoan, docsResult, assessmentResult, reviewsResult)
-    await Promise.all([loadReviewExtras(), loadExtras(nextLoan.status)])
+    await Promise.all([loadReviewExtras(updatedChecklist), loadExtras(nextLoan.status)])
   }
 
   useEffect(() => {
@@ -350,6 +354,7 @@ export default function StaffApplicationDetail() {
     setError('')
     setLoan(null)
     setAppraisalChecklist(null)
+    setChecklistJump(null)
     setScoreSummary(null)
     setActionFeedback(null)
     setTab('overview')
@@ -418,19 +423,11 @@ export default function StaffApplicationDetail() {
       return true
     } catch (err) {
       const text = userMessageFromError(err)
-      const checklistBlocked = err.status === 409 && err.code === 'APPRAISAL_CHECKLIST_INCOMPLETE'
-      setActionFeedback({
-        action: label,
-        tone: 'error',
-        text: checklistBlocked ? (
-          <>
-            {text}{' '}
-            <button type="button" className="font-semibold underline" onClick={() => openTab('appraisal')}>
-              Open appraisal checklist
-            </button>
-          </>
-        ) : text,
-      })
+      if (err.status === 409 && ['CHECKLIST_INCOMPLETE', 'APPRAISAL_CHECKLIST_INCOMPLETE'].includes(err.code)) {
+        showMissing(err.message)
+        return false
+      }
+      setActionFeedback({ action: label, tone: 'error', text })
       if (isUncertainMutationError(err)) {
         try {
           await load()
@@ -482,7 +479,7 @@ export default function StaffApplicationDetail() {
   const canUseRatios = canAppraiseSecurity(user)
   const creditReview = latestCreditReview(loan, reviews)
   const lockApproveTerms = Boolean(committeeReferral || creditReview?.recommendedAmount)
-  const staleRecommendation = loan.recommendationStale === true
+  const staleRecommendation = appraisalChecklist?.recommendationStale === true || loan.recommendationStale === true
   const scoringHref = canUseRatios ? `/staff/credit-scoring/${loanId}` : null
   const latestScoring = scoringView?.latestResult ?? null
   const scoringCompleted = Boolean(latestScoring?.result)
@@ -578,7 +575,7 @@ export default function StaffApplicationDetail() {
         documents={documents}
         reviews={reviews}
         paused={Boolean(busy)}
-        onReload={load}
+        onReload={() => load()}
       />
       {returned && staleRecommendation && pending ? (
         <div className="mb-4"><Alert tone="warning">{reviewText(returned)}</Alert></div>
@@ -715,18 +712,8 @@ export default function StaffApplicationDetail() {
       <div hidden={activeTab !== 'appraisal'}>
         <AppraisalChecklistPanel
           onDocuments={() => openTab('documents')}
-          onAccept={async payload => {
-            setBusy('accept-evidence')
-            setActionFeedback(null)
-            try {
-              const next = await acceptChecklistEvidence(loanId, payload)
-              setAppraisalChecklist(next)
-              loadReviewExtras().catch(() => {})
-              return next
-            } finally {
-              setBusy('')
-            }
-          }}
+          jump={checklistJump}
+          onChecklist={setAppraisalChecklist}
           key={JSON.stringify([loanId, currentUserId])}
           loanId={loanId}
           active={activeTab === 'appraisal'}
@@ -734,9 +721,20 @@ export default function StaffApplicationDetail() {
           hasActiveRequest={hasActiveInformationRequest}
           currentUserId={currentUserId}
           busy={busy}
-          onSave={(payload) =>
-            run('appraisal', () => updateAppraisalChecklist(loanId, payload), 'Appraisal checklist saved.')
-          }
+          onSave={async payload => {
+            setBusy('appraisal')
+            setActionFeedback(null)
+            try {
+              const next = await updateAppraisalChecklist(loanId, payload)
+              await load(next).catch(() => setActionFeedback({
+                action: 'appraisal', tone: 'warning', text: 'Answers saved. Refresh the loan to update referral details.',
+              }))
+              setAppraisalChecklist(next)
+              return next
+            } finally {
+              setBusy('')
+            }
+          }}
         />
       </div>
 
@@ -899,7 +897,12 @@ export default function StaffApplicationDetail() {
           canAppraiseSecurity={canAppraiseSecurity(user)}
           brief={decisionBrief}
           onOpenDisbursement={() => setTab('disbursement')}
+          onMissingChecklist={() => showMissing()}
           onRecommend={() => {
+            if (decisionBrief.checklist?.available && !decisionBrief.checklist.complete) {
+              showMissing()
+              return
+            }
             if (!scoringCompleted || scoringStale) {
               setActionFeedback({
                 action: 'recommend',

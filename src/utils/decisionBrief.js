@@ -45,6 +45,10 @@ function numberOrNull(value) {
 
 /** Counts only the questions that apply to this applicant: the same set the officer answers. */
 export function checklistCompletion(checklist) {
+  if (Number.isInteger(checklist?.answeredCount) && Number.isInteger(checklist.answerableCount)) {
+    const { answeredCount: answered, answerableCount: total } = checklist
+    return { available: true, answered, total, complete: answered >= total }
+  }
   const all = list(checklist?.items ?? checklist)
   const hasAnswerableFlag = all.some((item) => item && typeof item === 'object' && 'answerable' in item)
   const items = hasAnswerableFlag ? applicableSections(all).items : all

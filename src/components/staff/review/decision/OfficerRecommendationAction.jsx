@@ -36,6 +36,7 @@ export default function OfficerRecommendationAction({
   hasActiveRecommendation,
   staleRecommendation,
   checklist = null,
+  onMissingChecklist,
   onSubmit,
 }) {
   if (hasActiveRecommendation) {
@@ -281,9 +282,14 @@ export default function OfficerRecommendationAction({
           </>
         ) : null}
       </div>
-      {checklistNote && !blocked ? (
+      {checklistNote ? (
         <div className="mt-3">
-          <Alert tone="warning">{checklistNote}</Alert>
+          <Alert tone="warning">
+            {checklistNote}{' '}
+            <button type="button" className="font-semibold underline" onClick={onMissingChecklist}>
+              Complete the checklist first
+            </button>
+          </Alert>
         </div>
       ) : null}
       {!rationale.valid && !blocked ? (
@@ -300,7 +306,7 @@ export default function OfficerRecommendationAction({
       ) : null}
       <PrimaryButton
         className="mt-4"
-        disabled={Boolean(busy) || blocked || termsMissing || !rationale.valid}
+        disabled={Boolean(busy) || blocked || Boolean(checklistNote) || termsMissing || !rationale.valid}
         onClick={onSubmit}
       >
         {busy === 'recommend' ? 'Saving…' : 'Submit recommendation'}

@@ -16,6 +16,10 @@ const documents = [
 ]
 
 describe('checklistCompletion', () => {
+  it('uses the server counts for the recommendation gate', () => {
+    assert.deepEqual(checklistCompletion({ answeredCount: 54, answerableCount: 55, items: [] }),
+      { available: true, answered: 54, total: 55, complete: false })
+  })
   it('counts saved answers only', () => {
     const state = checklistCompletion({
       items: [{ currentAnswer: { answer: 'YES' } }, { currentAnswer: null }, {}],
