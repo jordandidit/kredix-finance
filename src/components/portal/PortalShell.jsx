@@ -30,6 +30,7 @@ import {
   canViewAllLoans,
   canViewAuditLog,
   canViewLoanFinancials,
+  canReviewKycIdentity,
   canViewRoles,
   isBorrowerUser,
   isStaffUser,
@@ -58,6 +59,7 @@ const allStaffLinks = [
   { to: '/staff/loans', label: 'Loan book', icon: Wallet, requiresViewAllLoans: true },
   { to: '/staff/financials', label: 'Financials', icon: LineChart, requiresFinancials: true },
   { to: '/staff/accounts', label: 'Staff accounts', icon: UsersRound, requiresTrustAdmin: true },
+  { to: '/staff/identity-reviews', label: 'Identity reviews', icon: IdCard, requiresIdentityReview: true },
   { to: '/staff/roles', label: 'Roles', icon: KeyRound, requiresViewRoles: true },
   { to: '/staff/audit-log', label: 'Audit log', icon: ScrollText, requiresAuditLog: true },
 ]
@@ -222,6 +224,7 @@ export default function PortalShell({ staff = false, children }) {
         (link) =>
           (!link.requiresDisburse || canDisburse(user)) &&
           (!link.requiresAuditLog || canViewAuditLog(user)) &&
+          (!link.requiresIdentityReview || canReviewKycIdentity(user)) &&
           (!link.requiresViewRoles || canViewRoles(user)) &&
           (!link.requiresTrustAdmin || isTrustAdmin(user)) &&
           (!link.requiresViewAllLoans || canViewAllLoans(user)) &&

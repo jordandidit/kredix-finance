@@ -190,9 +190,7 @@ function ApplyWizard({ user }) {
         getKycStatus().catch(() => null),
       ])
       if (cancelled) return
-      const view = resolveKycView({ user: currentUser, details, status,
-        profile: { dateOfBirth: priorApplication?.personal?.dateOfBirth || currentUser.dateOfBirth,
-          fullName: currentUser.fullName || priorApplication?.personal?.fullName } })
+      const view = resolveKycView({ details, status })
       setIdentity(view)
       const resetApplication = values => methods.reset(prefillPersonalDetails(values, {
         user: userRef.current,

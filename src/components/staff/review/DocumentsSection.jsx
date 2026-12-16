@@ -1,4 +1,4 @@
-import { EmployerConfirmation, OwnershipLink } from './DocumentEvidence'
+import { OwnershipLink } from './DocumentEvidence'
 import { enumLabel } from '../../../utils/displayLabels.js'
 import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../../../utils/documentIntegrity.js'
 import { useMemo, useRef, useState } from 'react'
@@ -89,7 +89,6 @@ function DocumentActions({ doc, canPatch, busy, viewingId, onView, onVerify, onR
 }
 
 export default function DocumentsSection({
-  loanId,
   onLink,
   loan,
   documents,
@@ -329,8 +328,6 @@ export default function DocumentsSection({
         </div>
         <ActionFeedback action="doc-bulk" />
         <ActionFeedback action="doc" />
-        <EmployerConfirmation key={loanId} loanId={loanId} employment={loan.application?.employment}
-          canPatch={canPatch} busy={busy} />
         {viewError ? (
           <div className="mt-3">
             <Alert>{viewError}</Alert>

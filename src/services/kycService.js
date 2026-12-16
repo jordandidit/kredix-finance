@@ -22,3 +22,17 @@ export function getKycStatusForUser(userId) {
 export function startKycVerification() {
   return api.post('/api/auth/kyc/start')
 }
+
+const reviewsPath = '/api/auth/kyc/identity-reviews'
+
+export function listIdentityReviews() {
+  return api.get(reviewsPath)
+}
+
+export function listVerifiedMismatches() {
+  return api.get(`${reviewsPath}/verified-mismatches`)
+}
+
+export function decideIdentityReview(verificationId, decision, reason) {
+  return api.post(`${reviewsPath}/${encodeURIComponent(verificationId)}/decision`, { decision, reason })
+}
