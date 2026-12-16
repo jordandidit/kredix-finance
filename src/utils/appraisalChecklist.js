@@ -35,6 +35,8 @@ export function checklistChanges(items, drafts) {
     if (next.answer === saved.answer && text(next.remarks) === text(saved.remarks)) return
     if (!next.answer) {
       problems.push({ code: item.code, message: 'Choose an answer' })
+    } else if (next.answer === 'NOT_APPLICABLE' && !item.conditional) {
+      problems.push({ code: item.code, message: 'Choose Yes or No' })
     } else if (needsRemark(item, next)) {
       problems.push({ code: item.code, message: 'Add a remark' })
     }
@@ -60,8 +62,28 @@ export function groupBySection(items) {
 }
 
 export function suggestedAnswer(item) {
-  const answer = item.suggestion?.answer
-  return answer === 'YES' || answer === 'NOT_APPLICABLE' ? answer : ''
+  if (item.systemFact?.status === 'SATISFIED') return 'YES'
+  if (item.systemFact?.status === 'NOT_SATISFIED') return 'NO'
+  return ''
+}
+
+export function needsAttention(item, draft) {
+  const value = effectiveAnswer(item, draft)
+  return item.answerable && (item.systemFact?.status === 'NOT_SATISFIED' ||
+    (!draft && Boolean(item.disagreement)) || disagreesWithSystem(value.answer, item.systemFact) ||
+    needsRemark(item, value) || (value.answer === 'NOT_APPLICABLE' && !item.conditional))
+}
+
+export function remainingYes(rows, drafts) {
+  return rows.filter(row => row.answerable && !row.conditional &&
+    row.systemFact?.status !== 'NOT_SATISFIED' && !effectiveAnswer(row, drafts[row.code]).answer)
+}
+
+export function firstMissing(items, message = '') {
+  const rows = items.filter(row => row.answerable)
+  const codes = String(message).split(/[^A-Za-z0-9_-]+/)
+  return codes.map(code => rows.find(row => row.code === code)).find(Boolean) ||
+    rows.find(row => !row.currentAnswer?.answer)
 }
 
 export function applicableSections(items) {
@@ -75,9 +97,30 @@ export function availableSuggestion(item, draft) {
   return item.answerable && !item.currentAnswer?.answer && !draft ? suggestedAnswer(item) : ''
 }
 
-export function selectedSuggestions(items, drafts, excluded) {
-  return items.filter(item => availableSuggestion(item, drafts[item.code]) && !excluded.has(item.code))
-    .slice(0, 100).map(item => item.code)
+export function applyBulkAnswer(rows, drafts, answer) {
+  if (!Object.hasOwn(ANSWER_LABELS, answer) ||
+      (answer === 'NOT_APPLICABLE' && !rows.every(row => row.conditional))) return drafts
+  const next = { ...drafts }
+  for (const row of rows) {
+    const value = effectiveAnswer(row, drafts[row.code])
+    if (row.answerable && !value.answer) next[row.code] = { ...value, answer }
+  }
+  return next
+}
+
+export function reviewRequired(item, draft) {
+  const value = effectiveAnswer(item, draft)
+  return item.answerable && (value.answer !== 'YES' || Boolean(item.evidenceChangedSinceAnswer) ||
+    disagreesWithSystem(value.answer, item.systemFact))
+}
+
+export function acceptSuggestions(items, drafts) {
+  const next = { ...drafts }
+  for (const row of items) {
+    const answer = availableSuggestion(row, drafts[row.code])
+    if (answer) next[row.code] = { answer, remarks: '' }
+  }
+  return next
 }
 
 export function completion(items, drafts = {}) {

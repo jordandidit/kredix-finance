@@ -1,17 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectedSuggestions } from '../src/utils/appraisalChecklist.js'
+import { acceptSuggestions, firstMissing, needsAttention, remainingYes, applyBulkAnswer, reviewRequired, checklistChanges } from '../src/utils/appraisalChecklist.js'
 import { crbPayload } from '../src/utils/affordability.js'
 import { inputsFromForm, formFromInputs, validateRatiosForm } from '../src/components/staff/review/ratiosForm.js'
 
 const row = (code, answer = 'YES') => ({ code, answerable: true, suggestion: { answer } })
 
-test('accept only selected server suggestions without manual edits or saved answers', () => {
-  const items = [row('yes'), row('na', 'NOT_APPLICABLE'), row('invalid', 'NO'), row('excluded'), row('draft'),
-    { ...row('later'), answerable: false }, { ...row('answered'), currentAnswer: { answer: 'YES' } },
-    { code: 'legacy', answerable: true, systemFact: { status: 'SATISFIED' } }]
-  assert.deepEqual(selectedSuggestions(items, { draft: { answer: 'NO' } }, new Set(['excluded'])), ['yes', 'na'])
-  assert.equal(selectedSuggestions(Array.from({ length: 101 }, (_, i) => row(String(i))), {}, new Set()).length, 100)
+test('only definite facts become suggestions, without replacing drafts or saved rows', () => {
+  const fact = (code, status) => ({ ...row(code), systemFact: { status } })
+  const items = [fact('yes', 'SATISFIED'), fact('no', 'NOT_SATISFIED'), fact('unknown', 'INDETERMINATE'),
+    row('noFact'), { ...fact('later', 'SATISFIED'), answerable: false },
+    { ...fact('saved', 'SATISFIED'), currentAnswer: { answer: 'NO' } }, fact('draft', 'SATISFIED')]
+  const drafts = { draft: { answer: 'NO', remarks: 'Reviewed' } }
+  const next = acceptSuggestions(items, drafts)
+  assert.deepEqual(next, { ...drafts, yes: { answer: 'YES', remarks: '' }, no: { answer: 'NO', remarks: '' } })
+  assert.deepEqual(remainingYes(items, drafts).map(item => item.code), ['yes', 'unknown', 'noFact'])
+  assert.equal(needsAttention(items[1], next.no), true)
+  assert.equal(needsAttention(items[0], { answer: 'NO' }), true)
+  assert.equal(needsAttention({ ...row('x'), disagreement: true }), true)
+  assert.equal(needsAttention(items[2]), false)
+})
+
+test('section shortcuts respect eligibility and section saves validate only their batch', () => {
+  const rows = [row('a'), { ...row('b'), conditional: true }]
+  assert.deepEqual(remainingYes(rows, {}), [rows[0]])
+  const drafts = { a: { answer: 'YES' }, b: { answer: 'NOT_APPLICABLE' } }
+  assert.equal(checklistChanges(rows, drafts).problems.length, 1)
+  assert.equal(checklistChanges([rows[0]], drafts).problems.length, 0)
+  assert.equal(checklistChanges([row('b')], { b: { ...drafts.b, remarks: 'why' } }).problems.length, 1)
+})
+
+test('jump uses the first exact missing code from the response, falling back to saved progress', () => {
+  const rows = [row('S1_01'), row('S7_02'), { ...row('S8_01'), answerable: false }]
+  assert.equal(firstMissing(rows, 'Missing [S8_01, S7_02, S1_01]').code, 'S7_02')
+  assert.equal(firstMissing(rows, 'S7_020').code, 'S1_01')
 })
 
 test('CRB review preserves zero, requires differences and omits hidden fields', () => {
@@ -37,4 +59,21 @@ test('statement scope starts blank and requires activity when selected', () => {
   form.statementActivity = 'NONE'
   assert.equal(validateRatiosForm(form).statementScope, undefined)
   assert.equal(inputsFromForm(form).statementScope, 'BOTH')
+})
+
+test('bulk answers preserve completed rows and enforce each remark independently', () => {
+  const rows = [{ ...row('a'), conditional: true }, { ...row('b'), conditional: true }]
+  const drafts = { c: { answer: 'NO', remarks: 'Existing' } }
+  const mixed = [...rows, row('c'), { ...row('d'), currentAnswer: { answer: 'YES' } }, { ...row('e'), answerable: false }]
+  assert.equal(applyBulkAnswer(mixed, drafts, 'NOT_APPLICABLE'), drafts)
+  const next = applyBulkAnswer(mixed, drafts, 'NO')
+  assert.deepEqual(Object.keys(next).sort(), ['a', 'b', 'c'])
+  assert.equal(next.c, drafts.c)
+  const na = applyBulkAnswer(rows, drafts, 'NOT_APPLICABLE')
+  assert.equal(checklistChanges(rows, na).problems.length, 2)
+  na.a.remarks = 'Reason'
+  assert.equal(checklistChanges(rows, na).problems[0].code, 'b')
+  assert.equal(reviewRequired(rows[0], next.a), true)
+  assert.equal(reviewRequired(rows[0], { answer: 'YES' }), false)
+  assert.equal(reviewRequired({ ...rows[0], evidenceChangedSinceAnswer: true }, { answer: 'YES' }), true)
 })

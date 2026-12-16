@@ -43,10 +43,6 @@ export function getAdminLoanAssessment(loanId) {
   return api.get(`/api/lending/admin/loans/${loanId}/assessment`)
 }
 
-export function acceptChecklistEvidence(loanId, payload) {
-  return api.post(`/api/lending/admin/loans/${loanId}/appraisal-checklist/accept-evidence`, payload)
-}
-
 export function linkCollateralDocument(loanId, documentId, payload) {
   const path = `/api/lending/admin/loans/${loanId}/documents/${documentId}/collateral-link`
   return payload ? api.put(path, payload) : api.delete(path)

@@ -47,6 +47,7 @@ export default function StaffDecisionWorkspace({
   busy,
   lockApproveTerms,
   onRecommend,
+  onMissingChecklist,
   onRefer,
   onReturn,
   onCreateGovernance,
@@ -207,6 +208,7 @@ export default function StaffDecisionWorkspace({
           hasActiveRecommendation={hasActiveRecommendation && !staleRecommendation}
           staleRecommendation={staleRecommendation}
           checklist={brief?.checklist || null}
+          onMissingChecklist={onMissingChecklist}
           onSubmit={onRecommend}
         />
       ) : null}

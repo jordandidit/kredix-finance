@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { formatDateTime, formatMoney } from '../src/lib/format.js'
 import { enumLabel, productLabel, loanStatusLabel, repaymentFrequencyLabel } from '../src/utils/displayLabels.js'
 import { duplicateWarnings, findDuplicateDocuments, scoringPromptHref } from '../src/utils/documentIntegrity.js'
-import { applicableSections, suggestedAnswer, selectedSuggestions, completion, checklistChanges } from '../src/utils/appraisalChecklist.js'
+import { applicableSections, suggestedAnswer, acceptSuggestions, completion, checklistChanges } from '../src/utils/appraisalChecklist.js'
 import { affordability, compareDeclaredVsScoring, crbPayload, crbValidation } from '../src/utils/affordability.js'
 import { maskId } from '../src/utils/maskId.js'
 import { scoreExplanation, scoringInstallment, scoringText, formatFigure } from '../src/components/staff/review/ratiosForm.js'
@@ -39,9 +39,9 @@ test('suggestions stay separate from manual answers and disagreements require re
   const saved = { ...question, code: 'saved', currentAnswer: { answer: 'NO', remarks: 'Reviewed' } }
   const items = [question, saved]
   assert.equal(suggestedAnswer(question), 'YES')
-  assert.equal(suggestedAnswer({ systemFact: { status: 'NOT_SATISFIED' } }), '')
+  assert.equal(suggestedAnswer({ systemFact: { status: 'NOT_SATISFIED' } }), 'NO')
   assert.equal(suggestedAnswer({}), '')
-  assert.deepEqual(selectedSuggestions(items, {}, new Set()), ['q'])
+  assert.deepEqual(acceptSuggestions(items, {}), { q: { answer: 'YES', remarks: '' } })
   assert.deepEqual(completion(items), { answered: 1, total: 2 })
   assert.deepEqual(checklistChanges(items, {}).answers, [])
   const changed = { q: { answer: 'NO' } }
