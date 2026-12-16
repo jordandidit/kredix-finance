@@ -91,8 +91,15 @@ export function prefillFromPriorApplication(values, application) {
   if (!seed) return values
 
   const mapped = mapDraftToFormValues(seed, values)
+  // A previous payslip is not an answer about today's salary.
+  mapped.financialPosition.incomeBasis = values.financialPosition.incomeBasis
+  mapped.liabilities = mapped.liabilities.map(row => ({ ...row, deducted: '' }))
   return {
     ...prefillWork(values, mapped),
+    facts: {
+      ...values.facts,
+      incomeLines: values.facts?.incomeLines?.length ? values.facts.incomeLines : mapped.facts?.incomeLines || [],
+    },
     personal: { ...values.personal, ...mapped.personal },
     residentialAddress: { ...values.residentialAddress, ...mapped.residentialAddress },
     financing: {
@@ -204,7 +211,7 @@ export async function loadPriorApplication(onPending) {
         if (application?.personal?.fullName || application?.personal?.nationalIdOrPassport) {
           return application
         }
-        if (application?.personal) return application
+        if (application?.personal || application?.employment) return application
       } catch {
         // Try the next loan.
       }

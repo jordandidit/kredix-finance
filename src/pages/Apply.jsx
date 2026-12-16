@@ -1,7 +1,7 @@
 import { getKycDetails, getKycStatus } from '../services/kycService'
 import { resolveKycView } from '../utils/kycDisplay'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FormProvider, useForm } from 'react-hook-form'
+import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Check } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { dictionaries, translate } from '../i18n/application'
@@ -11,6 +11,7 @@ import { clearDraft, loadDraft, saveDraft } from '../utils/applicationDraft'
 import { applyIntentToDefaults, clearApplyIntent, loadApplyIntent, productFromSearch } from '../utils/applyIntent'
 import { loadPriorApplication, prefillPersonalDetails } from '../utils/applicationPrefill'
 import {
+  questionsLeft,
   applyZodErrors,
   createStepSchema,
   validateAllApplicationSteps,
@@ -128,6 +129,12 @@ export default function Apply() {
   )
 }
 
+function RemainingQuestions({ step, t, uploadKeys }) {
+  const values = useWatch()
+  const count = questionsLeft(STEPS[step].id, values, t, uploadKeys)
+  return <p className="mb-4 text-sm font-semibold text-[#0F6B4F]" role="status">{t(count === 1 ? 'oneRemaining' : 'remainingQuestions', { count })}</p>
+}
+
 function ApplyWizard({ user }) {
   const navigate = useNavigate()
   const userId = user?.id || user?.userId || null
@@ -192,9 +199,9 @@ function ApplyWizard({ user }) {
       if (cancelled) return
       const view = resolveKycView({ details, status })
       setIdentity(view)
-      const resetApplication = values => methods.reset(prefillPersonalDetails(values, {
+      const resetApplication = (values, prior = priorApplication) => methods.reset(prefillPersonalDetails(values, {
         user: userRef.current,
-        priorApplication,
+        priorApplication: prior,
         verified: view.prefill,
       }))
 
@@ -210,7 +217,12 @@ function ApplyWizard({ user }) {
         saveDraft({ userId, lang: next.lang, step: next.step, serverDraftId: draft.id })
         const seeded = draftHasSeededContent(draft)
         const current = methods.getValues()
-        resetApplication(seeded ? mapDraftToFormValues(draft, current) : current)
+        if (seeded) {
+          const initialValues = prefillPersonalDetails(current, { priorApplication })
+          resetApplication(mapDraftToFormValues(draft, initialValues), null)
+        } else {
+          resetApplication(current)
+        }
         setShowDraft(seeded)
         setSaveStatus('saved')
       } catch {
@@ -300,9 +312,8 @@ function ApplyWizard({ user }) {
       if (name && !methods.getValues('declaration.signedName')) {
         methods.setValue('declaration.signedName', name)
       }
-      if (!methods.getValues('declaration.signedDate')) {
-        methods.setValue('declaration.signedDate', new Date().toISOString().slice(0, 10))
-      }
+      // The server records the acceptance time; we only note the language shown.
+      methods.setValue('declaration.language', lang)
     }
     const enteringReview = STEPS[step + 1]?.id === 'docsReview'
     advancingRef.current = true
@@ -518,7 +529,7 @@ function ApplyWizard({ user }) {
     <div>
       <LeaveApplicationGuard when={!result?.success && !formBusy} t={t} />
       <ApplicationHeader lang={lang} onLangChange={setLang} t={t} />
-      {identity?.action === 'contact' && <p role="alert">{identity.body}</p>}
+      {identity?.action === 'contact' && <p role="alert">{t('identityConflict')}</p>}
       {pending && <Link className="my-4 block rounded-xl bg-amber-50 p-4 underline"
         to={`/loans/${pending.id || pending.loanId}${pending.status === 'OFFERED' ? '/agreement' : ''}`}>
         {t(pending.status === 'OFFERED' ? 'waitingOffer' : 'waitingApplication', { reference: pending.reference })}
@@ -617,6 +628,7 @@ function ApplyWizard({ user }) {
                       </span>{' '}
                       {t('requiredFieldsHint')}
                     </p>
+                    <RemainingQuestions step={step} t={t} uploadKeys={uploadKeys || []} />
                     {isLast && !uploadKeys && !submitError ? <p role="alert">{t('docs.unavailable')}</p> : null}
                     <StepView uploadKeys={uploadKeys || []} verified={identity?.prefill} t={t} onEdit={setStep} />
                     {submitError ? (

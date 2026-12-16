@@ -1,3 +1,4 @@
+import { GUARANTOR_SELF_CONFIRM } from './constants/lending'
 import { lazy, Suspense } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
@@ -8,6 +9,7 @@ import StaffRoute from './components/portal/StaffRoute'
 import PortalShell from './components/portal/PortalShell'
 import ErrorBoundary from './components/portal/ErrorBoundary'
 
+const GuarantorConfirmation = lazy(() => import('./pages/GuarantorConfirmation'))
 const Apply = lazy(() => import('./pages/Apply'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
@@ -77,6 +79,7 @@ export default function App() {
               <Route path="/verify-otp" element={<VerifyOtp />} />
               {/* Guest pre-application; authenticated borrowers continue the wizard inside. */}
               <Route path="/apply" element={<Apply />} />
+              {GUARANTOR_SELF_CONFIRM && <Route path="/guarantor/confirm" element={<GuarantorConfirmation />} />}
 
               <Route element={<BorrowerRoute />}>
                 <Route element={<PortalShell />}>

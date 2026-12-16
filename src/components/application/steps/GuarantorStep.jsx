@@ -1,9 +1,11 @@
+import { APPLICATION_EXTENDED_FIELDS, GUARANTOR_SELF_CONFIRM } from '../../../constants/lending'
+import { GuarantorFinances } from './ApplicationFacts'
 import { useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
 import RadioGroup, { CheckboxField } from '../fields/RadioGroup'
 import AddressFields from '../fields/AddressFields'
-import { GENDERS, YES_NO } from '../../../utils/applicationConfig'
+import { YES_NO } from '../../../utils/applicationConfig'
 
 export default function GuarantorStep({ t }) {
   const included = useWatch({ name: 'guarantor.included' })
@@ -11,7 +13,7 @@ export default function GuarantorStep({ t }) {
   return (
     <FormSection
       title={t('sections.guarantor')}
-      description="Optional — only include a guarantor when the file needs one. Choosing No is allowed."
+      description={t('declaredBy')}
     >
       <RadioGroup
         name="guarantor.included"
@@ -25,14 +27,6 @@ export default function GuarantorStep({ t }) {
             <div className="md:col-span-2">
               <FormInput name="guarantor.fullName" label={t('fields.fullName')} required />
             </div>
-            <RadioGroup
-              name="guarantor.gender"
-              label={t('fields.gender')}
-              required
-              options={GENDERS.map((value) => ({ value, label: t(`options.${value}`) }))}
-              columns={3}
-            />
-            <FormInput name="guarantor.dateOfBirth" label={t('fields.dateOfBirth')} type="date" required />
             <FormInput name="guarantor.nationalId" label={t('fields.nationalId')} required />
             <FormInput name="guarantor.telephone" label={t('fields.telephone')} type="tel" required />
             <FormInput name="guarantor.email" label={t('fields.email')} type="email" optionalLabel={t('optional')} />
@@ -41,7 +35,13 @@ export default function GuarantorStep({ t }) {
             <FormInput name="guarantor.relationship" label={t('fields.relationship')} required />
           </div>
           <AddressFields prefix="guarantor" t={t} required={false} />
-          <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
+          {GUARANTOR_SELF_CONFIRM && (
+            <p className="rounded-[16px] border border-[#E4E9E6] bg-[#F3FAF6] p-4 text-[14px] leading-relaxed text-[#3D4A44]">
+              {t('guarantorInviteNote')}
+            </p>
+          )}
+          {APPLICATION_EXTENDED_FIELDS && !GUARANTOR_SELF_CONFIRM && <GuarantorFinances t={t} />}
+          {!GUARANTOR_SELF_CONFIRM && <div className="rounded-[16px] border border-[#E4E9E6] bg-[#FAFBFA] p-4">
             <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#111814]">{t('guarantorDeclaration')}</p>
             <p className="mt-3 text-[13px] leading-relaxed text-[#68736C]">{t('guarantorNote')}</p>
             <div className="mt-4">
@@ -51,7 +51,7 @@ export default function GuarantorStep({ t }) {
                 required
               />
             </div>
-          </div>
+          </div>}
         </div>
       ) : null}
     </FormSection>

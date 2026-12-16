@@ -1,3 +1,9 @@
+import { applicationFacts, declaredFinances, incomeTotal } from '../utils/applicationFacts.js'
+import { loanUse } from '../utils/applicationConfig.js'
+import {
+  APPLICATION_EXTENDED_FIELDS, DECLARATION_API_NAMES, DECLARATION_KEYS, DECLARATION_RECORDS, DECLARATION_VERSION, GUARANTOR_SELF_CONFIRM,
+} from '../constants/lending.js'
+import { payBasis, deductionFields, repaymentsTotal, totalMonths, wholePart } from '../utils/applicationWork.js'
 import { FILE_TO_DOCUMENT_TYPE, FORM_TO_API } from '../constants/lending.js'
 import { BUSINESS_TYPE_LABELS, LOAN_USE_LABELS } from '../utils/applicationConfig.js'
 import { toNumber } from '../utils/currency.js'
@@ -25,17 +31,12 @@ function numberOrNull(value) {
 }
 
 function formatAddress(address = {}) {
-  return [address.village, address.cell, address.sector, address.district, mapEnum('province', address.province) || address.province]
+  return [address.houseNumber, address.street, address.village, address.cell, address.sector, address.district, mapEnum('province', address.province) || address.province]
     .map((part) => text(part))
     .filter(Boolean)
     .join(', ')
 }
 
-function yearsToMonths(value) {
-  const n = numberOrNull(value)
-  if (n == null) return null
-  return Math.round(n * 12)
-}
 
 export function collectDocumentUploads(values) {
   const files = values?.documents?.files || {}
@@ -55,7 +56,24 @@ export function collectDocumentUploads(values) {
   return uploads
 }
 
-export function mapApplicationToApplyRequest(values) {
+/**
+ * Versioned consent records (backend dependency 2). The server adds the applicant ID,
+ * application version and the acceptance time in UTC; the client never sends a time.
+ */
+export function declarationRecords(declaration = {}) {
+  return {
+    declarations: Object.fromEntries(DECLARATION_KEYS.map(key => [
+      DECLARATION_API_NAMES[key],
+      { accepted: declaration[key] === true, version: DECLARATION_VERSION },
+    ])),
+    signedName: text(declaration.signedName),
+    language: text(declaration.language),
+  }
+}
+
+export function mapApplicationToApplyRequest(values, extended = APPLICATION_EXTENDED_FIELDS, declarations = DECLARATION_RECORDS) {
+  const lines = values.facts?.incomeLines || []
+  const otherIncome = extended ? incomeTotal(lines) : values.employment?.otherIncome
   const personal = values.personal || {}
   const address = values.residentialAddress || {}
   const employment = values.employment || {}
@@ -80,6 +98,9 @@ export function mapApplicationToApplyRequest(values) {
     values.hasLiabilities === 'yes'
       ? (values.liabilities || [])
           .map((row) => ({
+            ...(payBasis(values) === 'NET_SALARY' && ['yes', 'no'].includes(row.deducted)
+              ? { deductedFromReportedNetSalary: row.deducted === 'yes' } : {}),
+            ...(extended && row.lenderType ? { lenderType: row.lenderType } : {}),
             lenderName: text(row.lender),
             originalAmount: amount(row.originalAmount),
             outstandingBalance: amount(row.outstandingBalance),
@@ -111,7 +132,7 @@ export function mapApplicationToApplyRequest(values) {
             phone: text(values.guarantor.telephone),
             email: text(values.guarantor.email),
             employmentOrBusiness:
-              text(values.guarantor.occupation) || text(values.guarantor.employerName),
+              [text(values.guarantor.occupation), text(values.guarantor.employerName)].filter(Boolean).join(' at ') || null,
             residenceAddress: [
               text(values.guarantor.village),
               text(values.guarantor.cell),
@@ -122,12 +143,15 @@ export function mapApplicationToApplyRequest(values) {
               .filter(Boolean)
               .join(', ') || null,
             relationshipToApplicant: text(values.guarantor.relationship),
-            declarationAccepted: Boolean(values.guarantor.declaration),
+            ...(!GUARANTOR_SELF_CONFIRM && { declarationAccepted: Boolean(values.guarantor.declarationAck) }),
+            ...(extended && !GUARANTOR_SELF_CONFIRM && { applicantDeclaredFinances: declaredFinances(values.guarantor) }),
           },
         ]
       : []
 
   return {
+    ...(extended && { additionalInformation: applicationFacts(values) }),
+    ...(declarations && declarationRecords(values.declaration)),
     personal: {
       fullName: text(personal.fullName),
       gender: mapEnum('gender', personal.gender),
@@ -139,32 +163,36 @@ export function mapApplicationToApplyRequest(values) {
       primaryPhone: text(personal.telephone),
       secondaryPhone: text(personal.altTelephone),
       email: text(personal.email),
+      street: text(address.street),
+      houseNumber: text(address.houseNumber),
       residenceVillage: text(address.village),
       residenceCell: text(address.cell),
       residenceSector: text(address.sector),
       residenceDistrict: text(address.district),
       residenceProvince: mapEnum('province', address.province) || text(address.province),
-      yearsAtCurrentResidence: numberOrNull(address.yearsAtResidence),
+      yearsAtCurrentResidence: wholePart(address.yearsAtResidence) ? Number(address.yearsAtResidence) : null,
     },
     employment: {
       employmentStatus: mapEnum('employmentStatus', employment.status),
       employerOrBusinessName: text(employment.employerName),
       positionOrBusinessActivity: (() => {
-        const typeLabel = BUSINESS_TYPE_LABELS[employment.position]
+        const typeLabel = ['selfEmployed', 'businessOwner'].includes(employment.status)
+          ? BUSINESS_TYPE_LABELS[employment.position] : null
         if (!typeLabel) return text(employment.position)
         if (employment.position === 'other' && text(employment.otherBusinessType)) {
           return `${typeLabel}: ${text(employment.otherBusinessType)}`
         }
         return typeLabel
       })(),
-      employmentOrBusinessDurationMonths: yearsToMonths(employment.duration),
+      employmentOrBusinessDurationMonths: employment.status === 'notEmployed' ? null : totalMonths(employment.durationYears, employment.durationMonths),
       averageMonthlyIncome: amount(employment.monthlyIncome),
-      otherMonthlyIncome: amount(employment.otherIncome),
-      otherIncomeSource: text(employment.otherIncomeSource),
-      workOrBusinessAddress: formatAddress(work) || text(work.village),
+      otherMonthlyIncome: amount(otherIncome),
+      otherIncomeSource: extended ? null : text(employment.otherIncomeSource),
+      workOrBusinessAddress: formatAddress(work.sameAsResidential ? address : work) || null,
       workOrBusinessPhone: text(work.telephone),
     },
     loanRequest: {
+      ...(extended && loanUse(financing)),
       requestedAmount: amount(financing.amount),
       purpose,
       productType,
@@ -178,14 +206,15 @@ export function mapApplicationToApplyRequest(values) {
       ),
     },
     financialPosition: {
-      monthlySalaryOrBusinessIncome: amount(financial.salaryIncome) ?? amount(employment.monthlyIncome),
-      otherMonthlyIncome: amount(financial.otherIncome) ?? amount(employment.otherIncome),
+      ...deductionFields(values),
+      monthlySalaryOrBusinessIncome: amount(employment.monthlyIncome),
+      otherMonthlyIncome: amount(otherIncome),
       monthlyRent: amount(financial.rent),
       monthlyUtilities: amount(financial.utilities),
       monthlySchoolFees: amount(financial.schoolFees),
       monthlyFoodHousehold: amount(financial.food),
       monthlyTransport: amount(financial.transport),
-      monthlyExistingLoanRepayments: amount(financial.existingLoanRepayments),
+      monthlyExistingLoanRepayments: amount(repaymentsTotal(values.hasLiabilities, values.liabilities)),
       monthlyOtherExpenses: amount(financial.otherExpenses),
     },
     existingLiabilities,

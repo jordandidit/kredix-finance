@@ -26,6 +26,8 @@ export default function CurrencyInput({ name, label, required = false, optionalL
           <div className="relative">
             <input
               id={name}
+              name={field.name}
+              ref={field.ref}
               inputMode="numeric"
               autoComplete="off"
               value={formatAmountInput(field.value)}

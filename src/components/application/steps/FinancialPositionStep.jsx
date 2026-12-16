@@ -1,5 +1,8 @@
-import { incomeFields, loanFields } from '../../../utils/applicationWork'
-import { useEffect, useRef } from 'react'
+import { APPLICATION_EXTENDED_FIELDS } from '../../../constants/lending'
+import { LenderType } from './ApplicationFacts'
+import { incomeTotal } from '../../../utils/applicationFacts'
+import { expenseTotal, payBasis, repaymentsTotal } from '../../../utils/applicationWork'
+import { useEffect } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
 import FormSection from '../fields/FormSection'
 import FormInput from '../fields/FormInput'
@@ -13,6 +16,8 @@ export default function FinancialPositionStep({ t }) {
   const { setValue, getValues } = useFormContext()
   const position = useWatch({ name: 'financialPosition' })
   const hasLiabilities = useWatch({ name: 'hasLiabilities' })
+  const status = useWatch({ name: 'employment.status' })
+  const net = payBasis({ employment: { status }, financialPosition: position }) === 'NET_SALARY'
   const liabilities = useWatch({ name: 'liabilities' }) || []
 
   useEffect(() => {
@@ -21,32 +26,20 @@ export default function FinancialPositionStep({ t }) {
     }
   }, [hasLiabilities, liabilities.length, setValue])
 
-  const [monthlyIncome, otherIncome] = useWatch({ name: ['employment.monthlyIncome', 'employment.otherIncome'] })
+  const [monthlyIncome, otherAmount] = useWatch({ name: ['employment.monthlyIncome', 'employment.otherIncome'] })
+  const lines = useWatch({ name: 'facts.incomeLines' })
+  const otherIncome = APPLICATION_EXTENDED_FIELDS ? incomeTotal(lines) : otherAmount
+  // The repayment total always comes from the loan rows (read-only for the borrower).
+  const repayments = repaymentsTotal(hasLiabilities, liabilities)
   useEffect(() => {
-    for (const [key, value] of Object.entries(incomeFields({ monthlyIncome, otherIncome }))) {
-      setValue('financialPosition.' + key, value)
+    if (position?.existingLoanRepayments !== repayments) {
+      setValue('financialPosition.existingLoanRepayments', repayments)
     }
-  }, [monthlyIncome, otherIncome, setValue])
-  // Follow the detailed instalments until the borrower supplies a separate total.
-  const previousSum = useRef('')
-  const installmentSum = loanFields('yes', '', 'answer', liabilities).repayments
-  useEffect(() => {
-    const current = position?.existingLoanRepayments
-    if (hasLiabilities === 'yes' && (current === '' || current === previousSum.current) && current !== installmentSum) {
-      setValue('financialPosition.existingLoanRepayments', installmentSum)
-    }
-    previousSum.current = installmentSum
-  }, [hasLiabilities, installmentSum, position?.existingLoanRepayments, setValue])
+  }, [repayments, position?.existingLoanRepayments, setValue])
 
+  const vehicleExpense = useWatch({ name: 'facts.vehicleExpense' })
   const income = toNumber(monthlyIncome) + toNumber(otherIncome)
-  const expenses =
-    toNumber(position?.rent) +
-    toNumber(position?.utilities) +
-    toNumber(position?.schoolFees) +
-    toNumber(position?.food) +
-    toNumber(position?.transport) +
-    toNumber(position?.existingLoanRepayments) +
-    toNumber(position?.otherExpenses)
+  const expenses = expenseTotal({ ...position, existingLoanRepayments: repayments }, liabilities, net, APPLICATION_EXTENDED_FIELDS ? vehicleExpense : 0)
 
   return (
     <div className="space-y-10">
@@ -83,8 +76,7 @@ export default function FinancialPositionStep({ t }) {
             <CurrencyInput name="financialPosition.schoolFees" label={t('fields.schoolFees')} />
             <CurrencyInput name="financialPosition.food" label={t('fields.food')} />
             <CurrencyInput name="financialPosition.transport" label={t('fields.transport')} />
-            <CurrencyInput name="financialPosition.existingLoanRepayments"
-              onAmount={amount => setValue('hasLiabilities', loanFields(hasLiabilities, amount).answer)} label={t('fields.existingLoanRepayments')} />
+            {APPLICATION_EXTENDED_FIELDS && <CurrencyInput name="facts.vehicleExpense" label={t('vehicleExpense')} optionalLabel={t('optional')} />}
             <CurrencyInput name="financialPosition.otherExpenses" label={t('fields.otherExpenses')} />
           </div>
         </div>
@@ -93,8 +85,6 @@ export default function FinancialPositionStep({ t }) {
       <FormSection title={t('sections.liabilities')}>
         <RadioGroup
           name="hasLiabilities"
-          onSelect={answer => setValue('financialPosition.existingLoanRepayments',
-            loanFields(answer, position.existingLoanRepayments, 'answer', liabilities).repayments)}
           label={t('fields.hasLiabilities')}
           required
           options={YES_NO.map((value) => ({ value, label: t(value) }))}
@@ -122,6 +112,9 @@ export default function FinancialPositionStep({ t }) {
                   </button>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
+                  {APPLICATION_EXTENDED_FIELDS && <LenderType index={index} t={t} />}
+                  {net && <RadioGroup name={'liabilities.' + index + '.deducted'} label={t('deductQuestion')} required
+                    options={YES_NO.map(value => ({ value, label: t(value) }))} />}
                   <FormInput name={`liabilities.${index}.lender`} label={t('fields.lender')} required />
                   <CurrencyInput name={`liabilities.${index}.originalAmount`} label={t('fields.originalAmount')} required />
                   <CurrencyInput
@@ -144,6 +137,10 @@ export default function FinancialPositionStep({ t }) {
             >
               {t('addAnotherLoan')}
             </button>
+            <p className="text-[14px] text-[#3D4A44]">
+              {t('fields.existingLoanRepayments')} · <strong>{formatRwfDisplay(repayments)}</strong>
+              <span className="ml-2 text-[12.5px] text-[#68736C]">{t('repaymentsCalculated')}</span>
+            </p>
           </div>
         ) : null}
       </FormSection>

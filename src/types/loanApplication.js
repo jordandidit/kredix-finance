@@ -8,13 +8,30 @@ export const emptyAddress = {
 
 export const emptyLiability = {
   id: '',
+  lenderType: '',
   lender: '',
+  deducted: '',
   originalAmount: '',
   outstandingBalance: '',
   monthlyInstallment: '',
 }
 
 export const defaultApplication = {
+  facts: {
+    householdComposition: [{ ageBand: '', sex: '' }],
+    assets: {},
+    noAssets: false,
+    incomeLines: [],
+    spouseIncome: '',
+    spouseIncomeSource: '',
+    spouseConsent: false,
+    borrowedBefore: '',
+    lateOver30: '',
+    worstDaysPastDue24Months: '',
+    vehicleExpense: '',
+    business: {},
+    references: Array.from({ length: 2 }, () => ({ name: '', phone: '', relationship: '' })),
+  },
   personal: {
     fullName: '',
     gender: '',
@@ -29,14 +46,18 @@ export const defaultApplication = {
   },
   residentialAddress: {
     ...emptyAddress,
+    street: '',
+    houseNumber: '',
     yearsAtResidence: '',
+    monthsAtResidence: '',
   },
   employment: {
     status: '',
     employerName: '',
     position: '',
     otherBusinessType: '',
-    duration: '',
+    durationYears: '',
+    durationMonths: '',
     monthlyIncome: '',
     otherIncome: '',
     otherIncomeSource: '',
@@ -49,9 +70,9 @@ export const defaultApplication = {
   financing: {
     amount: '',
     purpose: '',
+    loanType: '',
     otherPurpose: '',
     productType: '',
-    otherProduct: '',
     period: '',
     repaymentMode: '',
     disbursementMethod: 'bank',
@@ -62,6 +83,7 @@ export const defaultApplication = {
     mobileMoneyName: '',
   },
   financialPosition: {
+    incomeBasis: '',
     salaryIncome: '',
     otherIncome: '',
     rent: '',
@@ -99,16 +121,21 @@ export const defaultApplication = {
     district: '',
     province: '',
     relationship: '',
+    monthlyIncome: '',
+    monthlyObligations: '',
+    guaranteesOthers: '',
+    installmentsGuaranteedForOthers: '',
     declarationAck: false,
   },
   documents: {
-    applicantType: '',
     files: {},
   },
   declaration: {
     acknowledged: false,
+    thirdPartyVerification: false,
+    creditBureauConsent: false,
     signedName: '',
-    signedDate: '',
+    language: '',
   },
 }
 

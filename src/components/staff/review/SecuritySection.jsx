@@ -4,6 +4,10 @@ import { formatDateTime, formatMoney } from '../../../utils/money'
 import { Card, DefinitionList } from '../../portal/ui'
 import CollateralAssessmentForm from './CollateralAssessmentForm'
 import GuarantorAssessmentForm from './GuarantorAssessmentForm'
+import GuarantorOfficerRecordForm from './GuarantorOfficerRecordForm'
+import { GUARANTOR_OFFICER_RECORD } from '../../../constants/lending'
+import { guarantorStatusLabel } from '../../../utils/guarantorRecord'
+import { recordGuarantorConfirmation } from '../../../services/guarantorConfirmation'
 import { labelMap, valueOrMissing } from './display'
 import { OWNERSHIP_TYPE_LABELS } from './labels'
 
@@ -125,6 +129,12 @@ export default function SecuritySection({
                         ...(existing?.status
                           ? [{ label: 'Appraisal status', value: enumLabel(existing.status) }]
                           : []),
+                        ...(GUARANTOR_OFFICER_RECORD
+                          ? [{
+                              label: 'Guarantor confirmation',
+                              value: guarantorStatusLabel(item.confirmationStatus, item.confirmationSource),
+                            }]
+                          : []),
                       ]}
                     />
                   </div>
@@ -221,6 +231,13 @@ export default function SecuritySection({
                       existingAssessment={existing}
                       busy={busy}
                       onSave={onSaveGuarantorAssessment}
+                    />
+                  ) : null}
+                  {canAppraise && GUARANTOR_OFFICER_RECORD ? (
+                    <GuarantorOfficerRecordForm
+                      guarantorId={guarantorId}
+                      busy={busy}
+                      onSave={recordGuarantorConfirmation}
                     />
                   ) : null}
                 </li>

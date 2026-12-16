@@ -7,6 +7,7 @@ const inputClass =
 export default function FormInput({
   name,
   readOnly = false,
+  maxLength,
   label,
   type = 'text',
   required = false,
@@ -40,6 +41,7 @@ export default function FormInput({
       <input
         id={name}
         readOnly={readOnly}
+        maxLength={maxLength}
         type={type}
         autoComplete={autoComplete}
         placeholder={placeholder}
