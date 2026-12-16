@@ -75,6 +75,23 @@ export function availableSuggestion(item, draft) {
   return item.answerable && !item.currentAnswer?.answer && !draft ? suggestedAnswer(item) : ''
 }
 
+export function applyBulkAnswer(rows, drafts, answer) {
+  if (!Object.hasOwn(ANSWER_LABELS, answer) ||
+      (answer === 'NOT_APPLICABLE' && !rows.every(row => row.conditional))) return drafts
+  const next = { ...drafts }
+  for (const row of rows) {
+    const value = effectiveAnswer(row, drafts[row.code])
+    if (row.answerable && !value.answer) next[row.code] = { ...value, answer }
+  }
+  return next
+}
+
+export function reviewRequired(item, draft) {
+  const value = effectiveAnswer(item, draft)
+  return item.answerable && (value.answer !== 'YES' || Boolean(item.evidenceChangedSinceAnswer) ||
+    disagreesWithSystem(value.answer, item.systemFact))
+}
+
 export function selectedSuggestions(items, drafts, excluded) {
   return items.filter(item => availableSuggestion(item, drafts[item.code]) && !excluded.has(item.code))
     .slice(0, 100).map(item => item.code)

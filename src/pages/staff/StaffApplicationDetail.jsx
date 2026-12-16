@@ -714,6 +714,7 @@ export default function StaffApplicationDetail() {
 
       <div hidden={activeTab !== 'appraisal'}>
         <AppraisalChecklistPanel
+          onDocuments={() => openTab('documents')}
           onAccept={async payload => {
             setBusy('accept-evidence')
             setActionFeedback(null)
@@ -726,7 +727,7 @@ export default function StaffApplicationDetail() {
               setBusy('')
             }
           }}
-          key={loanId}
+          key={JSON.stringify([loanId, currentUserId])}
           loanId={loanId}
           active={activeTab === 'appraisal'}
           canEdit={canRecommend(user)}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { selectedSuggestions } from '../src/utils/appraisalChecklist.js'
+import { selectedSuggestions, applyBulkAnswer, reviewRequired, checklistChanges } from '../src/utils/appraisalChecklist.js'
 import { crbPayload } from '../src/utils/affordability.js'
 import { inputsFromForm, formFromInputs, validateRatiosForm } from '../src/components/staff/review/ratiosForm.js'
 
@@ -37,4 +37,21 @@ test('statement scope starts blank and requires activity when selected', () => {
   form.statementActivity = 'NONE'
   assert.equal(validateRatiosForm(form).statementScope, undefined)
   assert.equal(inputsFromForm(form).statementScope, 'BOTH')
+})
+
+test('bulk answers preserve completed rows and enforce each remark independently', () => {
+  const rows = [{ ...row('a'), conditional: true }, { ...row('b'), conditional: true }]
+  const drafts = { c: { answer: 'NO', remarks: 'Existing' } }
+  const mixed = [...rows, row('c'), { ...row('d'), currentAnswer: { answer: 'YES' } }, { ...row('e'), answerable: false }]
+  assert.equal(applyBulkAnswer(mixed, drafts, 'NOT_APPLICABLE'), drafts)
+  const next = applyBulkAnswer(mixed, drafts, 'NO')
+  assert.deepEqual(Object.keys(next).sort(), ['a', 'b', 'c'])
+  assert.equal(next.c, drafts.c)
+  const na = applyBulkAnswer(rows, drafts, 'NOT_APPLICABLE')
+  assert.equal(checklistChanges(rows, na).problems.length, 2)
+  na.a.remarks = 'Reason'
+  assert.equal(checklistChanges(rows, na).problems[0].code, 'b')
+  assert.equal(reviewRequired(rows[0], next.a), true)
+  assert.equal(reviewRequired(rows[0], { answer: 'YES' }), false)
+  assert.equal(reviewRequired({ ...rows[0], evidenceChangedSinceAnswer: true }, { answer: 'YES' }), true)
 })

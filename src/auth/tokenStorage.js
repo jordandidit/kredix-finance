@@ -91,6 +91,12 @@ export function clearTokens() {
   try {
     store()?.removeItem(JWT_KEY)
     store()?.removeItem(REFRESH_KEY)
+    const session = store()
+    if (session) {
+      for (const key of Object.keys(session)) {
+        if (key.startsWith('appraisal-draft:')) session.removeItem(key)
+      }
+    }
   } catch {
     /* ignore */
   }

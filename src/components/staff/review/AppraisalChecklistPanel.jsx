@@ -3,7 +3,7 @@ import { userMessageFromError } from '../../../api/errors'
 import { DOCUMENT_TYPE_LABELS } from '../../../constants/lending'
 import { getAppraisalChecklist, getAppraisalChecklistHistory } from '../../../services/adminLendingService'
 import {
-  ANSWER_LABELS,
+  ANSWER_LABELS, applyBulkAnswer, reviewRequired,
   applicableSections,
   selectedSuggestions,
   availableSuggestion,
@@ -15,7 +15,7 @@ import {
   needsRemark,
 } from '../../../utils/appraisalChecklist'
 import { formatDateTime } from '../../../utils/money'
-import { Alert, Card, PrimaryButton, SecondaryButton, inputClass, textareaClass } from '../../portal/ui'
+import { Alert, Card, PrimaryButton, SecondaryButton, textareaClass } from '../../portal/ui'
 import { ActionFeedback } from './ActionFeedback'
 
 const SOURCES = {
@@ -51,6 +51,7 @@ export default function AppraisalChecklistPanel({
   hasActiveRequest,
   currentUserId,
   busy,
+  onDocuments,
   onSave,
   onAccept,
 }) {
@@ -60,7 +61,44 @@ export default function AppraisalChecklistPanel({
   const [history, setHistory] = useState(null)
   const [historyError, setHistoryError] = useState('')
   const request = useRef(0)
-  const [filter, setFilter] = useState('All')
+  const [filter, setFilter] = useState('Sections')
+  const [section, setSection] = useState('')
+  const [marked, setMarked] = useState(new Set())
+  const [notes, setNotes] = useState({})
+  const [storageError, setStorageError] = useState(false)
+  const navigation = useRef(null)
+  const initialized = useRef(false)
+  const storageKey = currentUserId && 'appraisal-draft:' + JSON.stringify([currentUserId, loanId])
+  const editable = canEdit && checklist?.editable && !hasActiveRequest
+
+  useEffect(() => {
+    if (!storageKey || !editable || !checklist) return
+    try {
+      if (!initialized.current) {
+        initialized.current = true
+        const saved = JSON.parse(sessionStorage.getItem(storageKey))
+        if (saved && saved.version === checklist.template?.version) {
+          setSection(saved.section)
+          const restored = Object.fromEntries(checklist.items.flatMap(item => {
+            const entry = saved.rows[item.code]
+            return item.answerable && entry && entry.base === JSON.stringify(item.currentAnswer ?? null)
+              ? [[item.code, entry.value]] : []
+          }))
+          setDrafts(restored)
+          if (Object.keys(saved.rows).length) setNotice({
+            tone: 'info', text: 'Restored ' + Object.keys(restored).length + ' of ' + Object.keys(saved.rows).length + ' draft answers. Changed server answers take priority.',
+          })
+          return
+        }
+      }
+      const rows = Object.fromEntries(checklist.items.filter(item => item.answerable && drafts[item.code])
+        .map(item => [item.code, { value: drafts[item.code], base: JSON.stringify(item.currentAnswer ?? null) }]))
+      sessionStorage.setItem(storageKey, JSON.stringify({ section, rows, version: checklist.template?.version }))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+  }, [checklist, drafts, editable, section, storageKey])
   const [editing, setEditing] = useState(null)
   const [loading, setLoading] = useState(false)
   const [excluded, setExcluded] = useState(new Set())
@@ -68,6 +106,7 @@ export default function AppraisalChecklistPanel({
 
   const reload = useCallback(async () => {
     const id = ++request.current
+    setMarked(new Set())
     setLoading(true)
     try {
       const next = await getAppraisalChecklist(loanId)
@@ -112,7 +151,7 @@ export default function AppraisalChecklistPanel({
   }
 
   const { items, deferred } = applicableSections(checklist.items || [])
-  const editable = canEdit && checklist.editable && !hasActiveRequest
+
   const pending = editable ? drafts : {}
   const locked = Boolean(busy || loading || error)
   const { answered, total } = completion(items, pending)
@@ -128,7 +167,20 @@ export default function AppraisalChecklistPanel({
     }
     return next
   })
+  const sections = [...new Set(items.map(item => item.section || 'General'))]
+  const inSection = name => items.filter(item => (item.section || 'General') === name)
+  const current = sections.includes(section) ? section : sections[0]
+  const index = sections.indexOf(current)
+  const navigate = (name, target = current) => {
+    setMarked(new Set())
+    setEditing(null)
+    setSection(target)
+    setFilter(name)
+    navigation.current?.scrollIntoView({ block: 'start' })
+  }
   const categories = {
+    Sections: inSection(current),
+    Review: items.filter(item => reviewRequired(item, pending[item.code])),
     All: items,
     Suggested: items.filter(suggestion),
     'Evidence changed': items.filter(item => item.evidenceChangedSinceAnswer),
@@ -142,6 +194,21 @@ export default function AppraisalChecklistPanel({
   const matches = categories[filter] || items
   // Keep the row mounted while a remark is being typed, even after it becomes valid.
   const visible = editing ? items.filter(item => item.code === editing || matches.includes(item)) : matches
+  const eligible = matches.filter(item => !effectiveAnswer(item, pending[item.code]).answer)
+  const batch = eligible.filter(item => marked.has(item.code))
+  const mark = (rows, checked) => setMarked(previous => {
+    const next = new Set(previous)
+    for (const { code } of rows) {
+      if (checked) next.add(code)
+      else next.delete(code)
+    }
+    return next
+  })
+  const apply = answer => {
+    setDrafts(previous => applyBulkAnswer(batch, previous, answer))
+    setMarked(new Set())
+    setNotice({ tone: 'info', text: 'Applied ' + ANSWER_LABELS[answer] + ' to ' + batch.length + ' draft answers. Review before saving.' })
+  }
   const accept = async () => {
     if (locked || !selected.length) return
     setNotice(null)
@@ -178,8 +245,9 @@ export default function AppraisalChecklistPanel({
     const ok = await onSave({ templateVersion: checklist.template?.version, answers })
     await reload()
     if (!ok) return
+    setNotes({})
     setDrafts({})
-    setFilter('All')
+    navigate('Sections')
     if (history) loadHistory()
   }
 
@@ -204,26 +272,29 @@ export default function AppraisalChecklistPanel({
           <div className="h-full bg-[#16704C]" style={{ width: total ? (100 * answered / total) + '%' : 0 }} />
         </div>
         {editable && <p className="text-sm text-[#46594E]">
-          Accepting suggestions saves them immediately. Use Save changes separately for manual edits.
+          {storageError || !storageKey ? 'Draft storage unavailable. Save before leaving.' : 'Drafts autosave in this tab. Save changes to update the loan.'}
         </p>}
-        {editable && categories.Suggested.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EFF6F1] p-3">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" disabled={locked}
-                checked={selected.length === categories.Suggested.length}
-                onChange={event => selectRows(categories.Suggested, event.target.checked)} />
-              Select all suggestions
-            </label>
-            <PrimaryButton disabled={locked || !selected.length} onClick={accept}>
-              Accept selected suggestions ({selected.length})
-            </PrimaryButton>
-          </div>
-        )}
         {notice && <div className="mt-3" role="status"><Alert tone={notice.tone}>{notice.text}</Alert></div>}
+        <div ref={navigation} className="mt-4 grid scroll-mt-24 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {sections.map(name => {
+            const rows = inSection(name)
+            const done = rows.filter(row => {
+              const value = effectiveAnswer(row, pending[row.code])
+              return value.answer && !needsRemark(row, value)
+            }).length
+            const chosen = filter === 'Sections' && current === name
+            return <button type="button" key={name} aria-pressed={chosen}
+              onClick={() => navigate('Sections', name)}
+              className={'flex items-center justify-between gap-2 rounded-lg border p-3 text-left text-sm ' +
+                (chosen ? 'border-[#16704C] bg-[#EFF6F1] font-semibold' : 'border-[#D5DFD9] hover:bg-[#EFF6F1]')}>
+              {name}<span className="shrink-0 text-[#16704C]">{done === rows.length && '✓ '}{done}/{rows.length}</span>
+            </button>
+          })}
+        </div>
         <div role="group" aria-label="Filter checklist" className="mt-3 flex flex-wrap gap-2">
-          {Object.entries(categories).map(([name, rows]) => (
+          {Object.entries(categories).filter(([name]) => name !== 'Sections').map(([name, rows]) => (
             <button key={name} type="button" aria-pressed={matches === rows}
-              onClick={() => { setEditing(null); setFilter(name) }}
+              onClick={() => navigate(name)}
               className={`rounded-full border px-3 py-1.5 text-[13px] font-medium ${matches === rows
                 ? 'border-[#164C38] bg-[#164C38] text-white'
                 : 'border-[#D5DFD9] text-[#364C41] hover:bg-[#EFF6F1]'}`}>
@@ -231,6 +302,24 @@ export default function AppraisalChecklistPanel({
             </button>
           ))}
         </div>
+        {editable && filter === 'Suggested' && categories.Suggested.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EFF6F1] p-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={locked}
+                checked={selected.length === categories.Suggested.length}
+                onChange={event => selectRows(categories.Suggested, event.target.checked)} />
+              Select all suggestions for immediate saving
+            </label>
+            <PrimaryButton disabled={locked || !selected.length} onClick={accept}>
+              Accept and save suggestions ({selected.length})
+            </PrimaryButton>
+          </div>
+        )}
+        {filter === 'Review' && <p className="mt-3 text-sm">
+          {items.filter(row => effectiveAnswer(row, pending[row.code]).answer === 'NO').length} No · {' '}
+          {items.filter(row => effectiveAnswer(row, pending[row.code]).answer === 'NOT_APPLICABLE').length} N/A · {' '}
+          {total - answered} unanswered · {categories['Evidence changed'].length} changed evidence · {categories.Discrepancies.length} discrepancies
+        </p>}
         <div className="mt-3 space-y-3">
           {error ? <Alert>{error}</Alert> : null}
           {historyError ? <Alert>{historyError}</Alert> : null}
@@ -281,19 +370,26 @@ export default function AppraisalChecklistPanel({
       )}
       {!visible.length && <Card>
         <p role="status" className="mb-3 text-sm">No questions match this filter.</p>
-        <SecondaryButton onClick={() => setFilter('All')}>Show all questions</SecondaryButton>
+        <SecondaryButton onClick={() => navigate('All')}>Show all questions</SecondaryButton>
       </Card>}
       {groupBySection(visible).map((group) => {
         const suggestions = group.items.filter(suggestion)
+        const selectable = group.items.filter(row => eligible.includes(row))
         return (
           <Card key={group.title}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[15px] font-semibold">{group.title}</h3>
-              {editable && suggestions.length > 0 && (
+              {editable && filter !== 'Suggested' && selectable.length > 0 &&
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" disabled={locked} checked={selectable.every(row => marked.has(row.code))}
+                    onChange={event => mark(selectable, event.target.checked)} />
+                  Select unanswered ({selectable.length})
+                </label>}
+              {editable && filter === 'Suggested' && suggestions.length > 0 && (
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" disabled={locked} checked={suggestions.every(row => selected.includes(row.code))}
                     onChange={event => selectRows(suggestions, event.target.checked)} />
-                  Select section ({suggestions.length})
+                  Select suggestions ({suggestions.length})
                 </label>
               )}
             </div>
@@ -303,18 +399,25 @@ export default function AppraisalChecklistPanel({
                 const proposed = suggestion(item)
                 const differs = disagreesWithSystem(value.answer, item.systemFact)
                 const remarkNeeded = needsRemark(item, value)
-                const showRemarks = editable && (value.answer || value.remarks)
+                const showRemarks = editable && (remarkNeeded || value.remarks || (value.answer && notes[item.code]))
                 return (
                   <li key={item.code} className="scroll-mb-44 py-3"
                     onFocus={event => {
-                      if (event.target.matches('textarea, select')) setEditing(item.code)
+                      if (event.target.matches('textarea')) setNotes(previous => ({ ...previous, [item.code]: true }))
+                      if (event.target.matches('textarea, button')) setEditing(item.code)
                     }}
                     onBlur={event => {
                       if (!event.currentTarget.contains(event.relatedTarget)) setEditing(null)
                     }}>
-                    <div className="grid gap-3 md:grid-cols-[1fr_190px] md:items-start">
+                    <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-start">
                       <div>
-                        <p className="text-[14px] font-medium">{item.code} {item.text}</p>
+                        <label className="flex items-start gap-2 text-[14px] font-medium">
+                          {editable && filter !== 'Suggested' && eligible.includes(item) &&
+                            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[#164C38]" disabled={locked}
+                              aria-label={'Select question: ' + item.text} checked={marked.has(item.code)}
+                              onChange={event => mark([item], event.target.checked)} />}
+                          {item.code} {item.text}
+                        </label>
                         {item.evidenceChangedSinceAnswer && <p className="mt-1 text-sm font-semibold text-amber-800">
                           Evidence changed since this was answered. Review the saved answer.
                         </p>}
@@ -348,34 +451,32 @@ export default function AppraisalChecklistPanel({
                         <p className="text-[13px] text-[#68736C]">Done after appraisal</p>
                       ) : editable ? (
                         <div className="grid gap-2">
-                          {proposed && <label className="flex items-center gap-2 text-sm">
+                          {filter === 'Suggested' && proposed && <label className="flex items-center gap-2 text-sm">
                             <input type="checkbox" disabled={locked} checked={selected.includes(item.code)}
                               aria-label={`Select suggestion: ${item.text}`}
                               onChange={event => selectRows([item], event.target.checked)} />
                             Include in acceptance
                           </label>}
-                          <select
-                            aria-label={`Answer: ${item.text}`}
-                            className={inputClass}
-                            value={value.answer}
-                            disabled={locked}
-                            onChange={(event) => {
-                              event.target.focus()
-                              const answer = event.target.value
-                              if (!answer) return undo(item.code)
-                              const replacingSystemRemark = item.currentAnswer?.source === 'SYSTEM_NOT_APPLICABLE_ACCEPTED'
-                                && value.remarks === item.currentAnswer.remarks
-                              edit(item, replacingSystemRemark ? { answer, remarks: '' } : { answer })
-                            }}
-                          >
-                            <option value="" disabled={Boolean(item.currentAnswer)}>
-                              {proposed ? 'Choose manually' : 'Select answer'}
-                            </option>
-                            <option value="YES">Yes</option>
-                            <option value="NO">No</option>
-                            {(item.conditional || value.answer === 'NOT_APPLICABLE') &&
-                              <option disabled={!item.conditional} value="NOT_APPLICABLE">Not applicable</option>}
-                          </select>
+                          <div role="group" aria-label={'Answer: ' + item.text} className="flex gap-1">
+                            {Object.entries(ANSWER_LABELS).map(([answer, label]) => {
+                              const na = answer === 'NOT_APPLICABLE'
+                              if (na && !item.conditional && value.answer !== answer) return null
+                              return <button key={answer} type="button" disabled={locked || (na && !item.conditional)}
+                                aria-pressed={value.answer === answer}
+                                className={'rounded-lg border px-4 py-2 text-sm font-medium ' + (value.answer === answer
+                                  ? 'border-[#164C38] bg-[#164C38] text-white' : 'border-[#D5DFD9] hover:bg-[#EFF6F1]')}
+                                onClick={() => {
+                                  if (answer === value.answer) return
+                                  mark([item], false)
+                                  const clear = item.currentAnswer?.source === 'SYSTEM_NOT_APPLICABLE_ACCEPTED'
+                                    && value.remarks === item.currentAnswer.remarks
+                                  edit(item, clear ? { answer, remarks: '' } : { answer })
+                                }}>{na ? 'N/A' : label}</button>
+                            })}
+                          </div>
+                          {value.answer && !showRemarks && <button type="button" disabled={locked}
+                            className="text-sm text-[#164C38] underline"
+                            onClick={() => setNotes({ ...notes, [item.code]: true })}>Add note</button>}
                         </div>
                       ) : (
                         <p className="text-[14px] font-semibold">
@@ -415,12 +516,27 @@ export default function AppraisalChecklistPanel({
         )
       })}
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SecondaryButton onClick={onDocuments}>View documents</SecondaryButton>
+        {filter === 'Sections' && index > 0 && <SecondaryButton onClick={() => navigate('Sections', sections[index - 1])}>Previous section</SecondaryButton>}
+        {filter === 'Sections' && <SecondaryButton onClick={() => index + 1 < sections.length
+          ? navigate('Sections', sections[index + 1]) : navigate('Review')}>
+          {index + 1 < sections.length ? 'Next section' : 'Review exceptions'}
+        </SecondaryButton>}
+      </div>
       {editable ? (
         <div className="sticky bottom-2 z-10 rounded-xl border border-[#D5DFD9] bg-white p-3 shadow-md">
+          {batch.length > 0 && <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-[#EFF6F1] p-2 text-sm">
+            <strong>{batch.length} selected</strong>
+            {Object.entries(ANSWER_LABELS).map(([answer, label]) =>
+              <SecondaryButton key={answer} disabled={locked || (answer === 'NOT_APPLICABLE' && !batch.every(row => row.conditional))}
+                onClick={() => apply(answer)}>Apply {answer === 'NOT_APPLICABLE' ? 'N/A' : label}</SecondaryButton>)}
+            <button type="button" className="underline" onClick={() => setMarked(new Set())}>Clear selection</button>
+          </div>}
           {problems.length ? (
             <div className="mb-3">
               <Alert tone="warning">
-                {problems[0].code} · {problems[0].message}
+                <button type="button" className="underline" onClick={() => navigate('Unsaved')}>{problems[0].code} · {problems[0].message}</button>
                 {problems.length > 1 && ` and resolve ${problems.length - 1} more before saving`}
               </Alert>
             </div>
@@ -429,7 +545,7 @@ export default function AppraisalChecklistPanel({
             <button type="button" className="text-sm font-medium text-[#164C38] underline"
               onClick={() => {
                 setEditing(null)
-                setFilter(filter === 'Unsaved' ? 'All' : 'Unsaved')
+                navigate(filter === 'Unsaved' ? 'All' : 'Unsaved')
               }}>
               {filter === 'Unsaved' ? 'Show all questions' : `Review unsaved (${changed.size})`}
             </button>
