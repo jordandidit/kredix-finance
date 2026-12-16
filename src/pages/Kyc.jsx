@@ -1,5 +1,4 @@
 import { formatDate } from '../utils/money'
-import { loadPriorApplication } from '../utils/applicationPrefill'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, LoaderCircle, ShieldCheck } from 'lucide-react'
@@ -7,12 +6,7 @@ import { userMessageFromError } from '../api/errors'
 import { refreshAccessToken } from '../api/http'
 import { useAuth } from '../auth/AuthContext'
 import { getKycDetails, getKycStatus, startKycVerification } from '../services/kycService'
-import {
-  resolveKycView,
-  kycActionLabel,
-  kycVerifiedFromPayload,
-  normalizeKycStatus,
-} from '../utils/kycDisplay'
+import { resolveKycView, kycActionLabel } from '../utils/kycDisplay'
 import {
   Alert,
   Card,
@@ -63,123 +57,79 @@ export default function Kyc() {
   const [busy, setBusy] = useState(false)
   const [polling, setPolling] = useState(false)
   const [pollTimedOut, setPollTimedOut] = useState(false)
-  const pollTimer = useRef(null)
   const mountedRef = useRef(true)
-
+  const refreshed = useRef(user?.kycVerified === true)
   const nextPath = params.get('next') || readStoredNext() || '/apply'
-  const [prior, setPrior] = useState(null)
-  const returnedFromDidit = Boolean(
-    params.get('verificationSessionId') ||
-      params.get('session_id') ||
-      params.get('sessionId') ||
-      params.get('status'),
-  )
 
-  const stopPolling = useCallback(() => {
-    if (pollTimer.current) {
-      clearTimeout(pollTimer.current)
-      pollTimer.current = null
-    }
-    if (mountedRef.current) setPolling(false)
-  }, [])
-
-  const loadStatus = useCallback(async (manual = false) => {
-    const [detailsResult, statusResult] = await Promise.allSettled([getKycDetails(), getKycStatus()])
-    if (!mountedRef.current) return null
-
-    const nextDetails = detailsResult.status === 'fulfilled' ? detailsResult.value : null
-    const nextStatus = statusResult.status === 'fulfilled' ? statusResult.value : null
-    if (nextDetails) setDetails(nextDetails)
-    if (nextStatus) setKycStatus(nextStatus)
-
-    if (detailsResult.status === 'rejected' && statusResult.status === 'rejected') {
-      setError(manual ? 'Verification is temporarily unavailable. Please try again.' : 'Could not load identity status.')
-    }
-
-    return nextStatus
-  }, [])
-
-  const afterVerified = useCallback(async () => {
+  const loadStatus = useCallback(async () => {
     try {
-      await refreshAccessToken()
-    } catch {
-      /* JWT refresh is best-effort; still reload profile below */
+      const payload = await getKycStatus()
+      if (mountedRef.current) setKycStatus(payload)
+      return payload
+    } catch (err) {
+      if (mountedRef.current) setError(userMessageFromError(err, 'Could not load identity status.'))
+      return null
     }
-    try {
-      await refreshUser()
-    } catch {
-      /* ignore profile refresh errors; status payload already shows verified */
-    }
-  }, [refreshUser])
-
-  const pollUntilSettled = useCallback(async () => {
-    stopPolling()
-    setPolling(true)
-    setPollTimedOut(false)
-    setBusy(true)
-    const startedAt = Date.now()
-
-    const tick = async () => {
-      if (!mountedRef.current) return
-      let statusPayload = null
-      try {
-        statusPayload = await loadStatus()
-      } catch {
-        statusPayload = null
-      }
-
-      const status = normalizeKycStatus(statusPayload)
-      if (status && status !== 'PENDING') {
-        if (kycVerifiedFromPayload(statusPayload)) await afterVerified()
-        setBusy(false)
-        setPolling(false)
-        return
-      }
-
-      if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-        setBusy(false)
-        setPolling(false)
-        setPollTimedOut(true)
-        return
-      }
-
-      pollTimer.current = setTimeout(tick, POLL_MS)
-    }
-
-    await tick()
-  }, [afterVerified, loadStatus, stopPolling])
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
     if (params.get('next')) storeNext(params.get('next'))
-
-    ;(async () => {
-      setLoading(true)
-      setError('')
-      try {
-        const [statusPayload, application] = await Promise.all([loadStatus(), loadPriorApplication()])
-        setPrior(application?.personal)
-        if (returnedFromDidit) {
-          clearDiditQueryParams(params, setSearchParams)
-          const status = normalizeKycStatus(statusPayload)
-          if (status === 'PENDING' || !statusPayload) {
-            await pollUntilSettled()
-          } else if (kycVerifiedFromPayload(statusPayload)) {
-            await afterVerified()
-          }
-        }
-      } finally {
-        if (mountedRef.current) setLoading(false)
-      }
-    })()
-
-    return () => {
-      mountedRef.current = false
-      stopPolling()
-    }
-    // Initial mount / return-from-Didit only.
+    clearDiditQueryParams(params, setSearchParams)
+    void loadStatus().finally(() => {
+      if (mountedRef.current) setLoading(false)
+    })
+    return () => { mountedRef.current = false }
+    // Read callback parameters only on entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const view = resolveKycView({ status: kycStatus, details })
+  const verified = view.state === 'verified'
+
+  useEffect(() => {
+    if (loading) return
+    let cancelled = false
+    getKycDetails().then(data => {
+      if (!cancelled) setDetails(data)
+    }).catch(() => { /* Optional masked fields */ })
+    return () => { cancelled = true }
+  }, [loading, verified])
+
+  useEffect(() => {
+    if (!verified) {
+      if (kycStatus) refreshed.current = false
+      return
+    }
+    if (refreshed.current) return
+    refreshed.current = true
+    // The loan application reads verification from the access token.
+    refreshAccessToken().catch(() => {}).then(() => refreshUser()).catch(() => {})
+  }, [verified, kycStatus, refreshUser])
+
+  useEffect(() => {
+    if (!polling) return
+    let cancelled = false
+    const deadline = Date.now() + POLL_TIMEOUT_MS
+    let timer
+    async function tick() {
+      const payload = await loadStatus()
+      if (cancelled) return
+      const pending = resolveKycView({ status: payload }).state === 'in_progress'
+      if (pending && Date.now() + POLL_MS <= deadline) {
+        timer = setTimeout(tick, POLL_MS)
+        return
+      }
+      setPollTimedOut(pending)
+      setPolling(false)
+      setBusy(false)
+    }
+    timer = setTimeout(tick, POLL_MS)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [polling, loadStatus])
 
   const start = useCallback(
     async ({ redirect = false } = {}) => {
@@ -204,7 +154,7 @@ export default function Kyc() {
         DiditSdk.shared.onComplete = (result) => {
           if (!mountedRef.current) return
           if (result?.type === 'completed') {
-            void pollUntilSettled()
+            setPolling(true)
             return
           }
           if (result?.type === 'cancelled') {
@@ -228,25 +178,15 @@ export default function Kyc() {
       } catch (err) {
         if (!mountedRef.current) return
         setBusy(false)
-        const status = err?.status
-        if (status === 400) {
-          setError('Verification is temporarily unavailable. Please try again.')
-        } else {
-          setError(
-            userMessageFromError(err, 'Verification is temporarily unavailable. Please try again.'),
-          )
-        }
+        setError(userMessageFromError(err, 'Verification is temporarily unavailable. Please try again.'))
       }
     },
-    [loadStatus, nextPath, pollUntilSettled],
+    [loadStatus, nextPath],
   )
 
-  const view = resolveKycView({ user, status: kycStatus, details,
-    profile: { dateOfBirth: prior?.dateOfBirth || user?.dateOfBirth, fullName: user?.fullName || prior?.fullName } })
-  const unavailable = !details && !kycStatus && error
-  const verified = !unavailable && view.state === 'verified'
+  const unavailable = !kycStatus
   const pending = view.state === 'in_progress'
-  const underReview = view.action === 'refresh'
+  const underReview = view.state === 'under_review'
   const showStart = !unavailable && ['start', 'continue', 'retry'].includes(view.action)
   const detailFields = [
     ...(view.maskedName ? [{ label: 'Name on ID', value: view.maskedName }] : []),
@@ -262,7 +202,7 @@ export default function Kyc() {
         title="Verify your identity"
       />
 
-      {error ? (
+      {error && !verified ? (
         <div className="mb-4">
           <Alert>{error}</Alert>
         </div>
@@ -270,7 +210,7 @@ export default function Kyc() {
 
       {pollTimedOut && pending ? (
         <div className="mb-4">
-          <Alert tone="info">Still checking — we&apos;ll update this shortly. You can refresh status anytime.</Alert>
+          <Alert tone="info">Still checking. Refresh status to check again.</Alert>
         </div>
       ) : null}
 
@@ -319,20 +259,17 @@ export default function Kyc() {
               </SecondaryButton>
             </>
           )}
-          <button
-            type="button"
-            className="text-[14px] font-medium text-[#0F6B4F]"
-            disabled={busy}
-            onClick={() => {
-              setError('')
-              setPollTimedOut(false)
-              void loadStatus(true).then((payload) => {
-                if (kycVerifiedFromPayload(payload)) void afterVerified()
-              })
-            }}
-          >
-            Refresh status
-          </button>
+          {(unavailable || (pollTimedOut && pending) || (error && showStart)) && (
+            <button type="button" className="text-[14px] font-medium text-[#0F6B4F]" disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                setError('')
+                await loadStatus()
+                setBusy(false)
+              }}>
+              Refresh status
+            </button>
+          )}
         </div>
 
         {showStart ? (

@@ -12,22 +12,43 @@ import { formatDateTime } from '../src/utils/money.js'
 const user = { firstname: 'Example', lastname: 'Test', dateOfBirth: '1990-01-01', kycVerified: true }
 test('identity reconciles status and verified fields', () => {
   const details = { personaVerifiedName: ' TÉST   Example ', verifiedDateOfBirth: '1990-01-01T00:00:00Z' }
-  const view = resolveKycView({ user, details })
+  const view = resolveKycView({ status: 'VERIFIED', details })
   assert.equal(view.state, 'verified')
   assert.equal(view.prefill.dateOfBirth, user.dateOfBirth)
   assert.equal(view.maskedName, 'TÉST •••')
   assert.equal(resolveKycView({}).state, 'not_started')
   assert.equal(resolveKycView({ status: 'PENDING' }).state, 'in_progress')
   assert.equal(resolveKycView({ status: 'FAILED' }).action, 'retry')
-  assert.equal(resolveKycView({ user, status: { status: 'FAILED' } }).action, 'contact')
 })
-for (const details of [{ verifiedName: 'Other Test' }, { verifiedDateOfBirth: '1991-01-01' }]) {
-  test('mismatch overrides verification for ' + Object.keys(details)[0], () => {
-    const view = resolveKycView({ user, details, status: 'FAILED' })
-    assert.equal(view.state, 'mismatch')
-    assert.deepEqual(view.prefill, {})
+
+test('verification wins over a later failure and conflicting ID details', () => {
+  const details = { personaVerifiedName: 'Different Name', verifiedDateOfBirth: '1991-01-01', status: 'FAILED' }
+  for (const status of [{ status: 'FAILED', resultCode: 'PROVIDER_ERROR', kycVerified: true },
+    { status: 'VERIFIED', resultCode: 'APPROVED_AFTER_REVIEW' }, { status: 'PENDING', kycVerified: true }]) {
+    const view = resolveKycView({ user, status, details })
+    assert.equal(view.state, 'verified')
+    assert.equal(view.action, 'apply')
+    assert.doesNotMatch(view.body, /unavailable/)
+  }
+})
+
+test('only status determines review, rejection and retry actions', () => {
+  const resolve = (status, resultCode) => resolveKycView({
+    user, status: { status, resultCode }, details: { kycVerified: true },
   })
-}
+  for (const code of ['IDENTITY_MISMATCH', 'OTHER']) {
+    const view = resolve('UNDER_REVIEW', code)
+    assert.equal(view.action, null)
+    assert.match(view.body, code === 'IDENTITY_MISMATCH' ? /will contact you/ : /reviewing your documents/)
+  }
+  assert.equal(resolve('FAILED', 'IDENTITY_REJECTED').action, 'contact')
+  for (const code of ['DECLINED', 'ABANDONED', 'EXPIRED', 'KYC_EXPIRED', 'PROVIDER_ERROR', 'UNKNOWN']) {
+    assert.equal(resolve('FAILED', code).action, 'retry')
+  }
+  assert.match(resolve('FAILED', 'UNKNOWN').body, /temporarily unavailable/)
+  assert.equal(resolve('PENDING').action, 'continue')
+  assert.equal(resolve('NOT_STARTED').action, 'start')
+})
 
 const loan = { status: 'OFFERED', reference: 'LN-TEST', id: 'synthetic' }
 test('acceptance requires acknowledgement and review of this version', () => {
@@ -113,12 +134,6 @@ test('agreement review belongs to one loan and revision, metadata is not a docum
   assert.equal(agreementContent({ agreementNumber: 'test', terms: {} }), null)
   assert.equal(agreementContent({}, { termsText: 'Example terms' }), 'Example terms')
 })
-test('old profile flag cannot override pending verification or a conflicting account DOB', () => {
-  assert.equal(resolveKycView({ user, status: 'PENDING' }).state, 'in_progress')
-  assert.equal(resolveKycView({ user, profile: { dateOfBirth: '1991-01-01' },
-    details: { verifiedDateOfBirth: '1991-01-01' } }).state, 'mismatch')
-})
-
 test('borrower can review structured agreement terms from the agreement endpoint', () => {
   const terms = {
     loan: { approvedPrincipal: 2000000, monthlyInterestRate: 2.5, currency: 'RWF' },

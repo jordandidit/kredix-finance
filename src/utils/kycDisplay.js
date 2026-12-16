@@ -140,27 +140,14 @@ export function kycActionLabel(status) {
   return 'Verify my ID'
 }
 
-function nameKey(value) {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().split(/\s+/).sort().join(' ')
-}
-
-export function resolveKycView({ user, status, details, profile }) {
-  const data = { ...status, ...details }
+export function resolveKycView({ status, details }) {
+  const data = details || {}
   const persona = data.persona || {}
   const fullName = String(data.personaVerifiedName || persona.verifiedName || data.verifiedName || '').trim()
   const dateOfBirth = String(data.personaVerifiedDateOfBirth || data.personaVerifiedDob ||
     persona.verifiedDateOfBirth || persona.verifiedDob || data.verifiedDateOfBirth || data.verifiedDob || data.dateOfBirth || '').slice(0, 10)
   const nationalId = data.personaVerifiedIdNumber || data.personaVerifiedNationalId || persona.verifiedIdNumber ||
     data.verifiedIdNumber || data.verifiedNationalId || data.nationalIdOrPassport || data.nationalId
-  const account = { ...user, ...profile }
-  const first = account.firstname || account.firstName
-  const last = account.lastname || account.lastName
-  const name = first && last ? [first, last].join(' ') : account.fullName || account.name
-  const dates = [user?.dateOfBirth, user?.dob, user?.birthDate, profile?.dateOfBirth, profile?.dob, profile?.birthDate]
-  const wrongName = fullName && name && nameKey(fullName) !== nameKey(name)
-  const wrongDate = dateOfBirth && dates.some(dob => dob && dateOfBirth !== String(dob).slice(0, 10))
-  const verified = user?.kycVerified || kycVerifiedFromPayload(status) || kycVerifiedFromPayload(details)
-  const codes = [status, details, user?.kycStatus].map(normalizeKycStatus)
   function view(state, title, body, tone, action) {
     const fields = state === 'verified' ? {
       fullName,
@@ -171,20 +158,26 @@ export function resolveKycView({ user, status, details, profile }) {
     return { state, title, body, tone, action, prefill, dateOfBirth,
       maskedName: fullName ? fullName.split(/\s+/)[0] + ' •••' : '' }
   }
-  if (wrongName || wrongDate) {
-    const field = wrongName ? 'name' : 'date of birth'
-    return view('mismatch', 'We need to recheck your identity',
-      "The " + field + " on your ID doesn't match your account. Contact Kredix before applying.", 'warning', 'contact')
+  const code = status?.resultCode
+  const state = normalizeKycStatus(status)
+  if (status?.kycVerified === true || state === 'VERIFIED') {
+    return view('verified', 'Verified', 'You can continue to a financing application.', 'success', 'apply')
   }
-  if (codes.some(code => ['FAILED', 'EXPIRED', 'REJECTED', 'DECLINED'].includes(code))) {
-    return verified
-      ? view('failed', 'We need to recheck your identity', 'Contact Kredix before applying.', 'warning', 'contact')
-      : view('failed', 'Verification unsuccessful', 'Try again with a valid ID.', 'warning', 'retry')
+  if (state === 'UNDER_REVIEW') {
+    const message = code === 'IDENTITY_MISMATCH'
+      ? "The name on your ID doesn't match your account. Our team is reviewing it and will contact you."
+      : "We're reviewing your documents. This can take a little while."
+    return view('under_review', 'Under review', message, 'info', null)
   }
-  if (codes.some(code => ['PENDING', 'PROCESSING', 'IN_PROGRESS', 'UNDER_REVIEW', 'IN_REVIEW'].includes(code))) {
-    return view('in_progress', 'Verification in progress', 'We are checking your identity.', 'info',
-      codes.includes('PENDING') ? 'continue' : 'refresh')
+  if (state === 'FAILED') {
+    if (code === 'IDENTITY_REJECTED') {
+      return view('failed', 'Verification unsuccessful',
+        "The name on your ID doesn't match your account. Contact Kredix.", 'warning', 'contact')
+    }
+    return view('failed', 'Verification unsuccessful', kycFailureMessage(code), 'warning', 'retry')
   }
-  if (verified) return view('verified', 'Verified', 'You can continue to a financing application.', 'success', 'apply')
+  if (state === 'PENDING') {
+    return view('in_progress', 'Verification in progress', 'We are checking your identity.', 'info', 'continue')
+  }
   return view('not_started', 'Not verified yet', 'Start a secure identity check.', 'info', 'start')
 }

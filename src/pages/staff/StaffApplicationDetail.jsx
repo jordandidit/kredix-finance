@@ -640,7 +640,6 @@ export default function StaffApplicationDetail() {
       ) : null}
       {activeTab === 'documents' ? (
         <DocumentsSection
-          loanId={loanId}
           onLink={(id, payload) => run('doc', () => linkCollateralDocument(loanId, id, payload),
             payload ? 'Ownership document linked.' : 'Ownership link removed.')}
           loan={loan}

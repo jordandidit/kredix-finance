@@ -136,7 +136,7 @@ export const DOCUMENT_TYPE_LABELS = {
   NATIONAL_ID_FRONT: 'National ID — Front side',
   NATIONAL_ID_BACK: 'National ID — Back side',
   PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
-  EMPLOYMENT_CONFIRMATION: 'Employment confirmation',
+  EMPLOYMENT_CONFIRMATION: 'Employment contract / letter',
   BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statements (last 6 months)',
   BANK_STATEMENT_LAST_6_MONTHS: 'Bank statements (last 6 months)',
   PROOF_OF_RESIDENCE: 'Proof of residence',
@@ -289,6 +289,7 @@ export const ROLES = {
 export const PERMISSIONS = {
   VIEW_USERS: 'VIEW_USERS',
   VIEW_LOGS: 'VIEW_LOGS',
+  REVIEW_KYC_IDENTITY: 'REVIEW_KYC_IDENTITY',
   VIEW_ROLES: 'VIEW_ROLES',
   VIEW_ALL_LOANS: 'VIEW_ALL_LOANS',
   VERIFY_LOAN_DOCUMENT: 'VERIFY_LOAN_DOCUMENT',
