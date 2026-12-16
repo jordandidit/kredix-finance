@@ -43,6 +43,15 @@ export function getAdminLoanAssessment(loanId) {
   return api.get(`/api/lending/admin/loans/${loanId}/assessment`)
 }
 
+export function acceptChecklistEvidence(loanId, payload) {
+  return api.post(`/api/lending/admin/loans/${loanId}/appraisal-checklist/accept-evidence`, payload)
+}
+
+export function linkCollateralDocument(loanId, documentId, payload) {
+  const path = `/api/lending/admin/loans/${loanId}/documents/${documentId}/collateral-link`
+  return payload ? api.put(path, payload) : api.delete(path)
+}
+
 /** Manual staff CRB result on the loan assessment (does not call an external bureau). */
 export function updateAdminLoanCrb(loanId, payload) {
   return api.patch(`/api/lending/admin/loans/${loanId}/crb`, payload)
@@ -240,6 +249,10 @@ export function getAppraisalChecklistHistory(loanId) {
 
 export function updateAppraisalChecklist(loanId, payload) {
   return api.put(`/api/lending/admin/loans/${loanId}/appraisal-checklist`, payload)
+}
+
+export function returnLoanToOfficer(loanId, reason) {
+  return api.post(`/api/lending/admin/loans/${loanId}/return-to-officer`, { reason })
 }
 
 export function referLoanToCommittee(loanId, payload) {

@@ -52,5 +52,5 @@ export function composeRecommendationNotes(form) {
 /** Non-blocking warning when the appraisal checklist is not finished. */
 export function checklistWarning(checklist) {
   if (!checklist?.available || checklist.complete) return null
-  return `The appraisal checklist has ${checklist.answered} of ${checklist.total} answers saved. The MD and committee will see this.`
+  return `The appraisal checklist has ${checklist.answered} of ${checklist.total} answers saved. Answer all editable rows in sections 1 to 7, including S7_02, before submitting.`
 }

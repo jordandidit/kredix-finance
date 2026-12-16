@@ -142,6 +142,8 @@ const rw = {
       'Twakiriye ubusabe bwawe. Kredix izohereza imeyili ibikubiyemo intambwe zo gushyiraho ijambo ry’ibanga no gukomeza.',
     finishedSteps: 'Wamaze kurangiza izo ntambwe?',
     sentTo: 'Byoherejwe kuri',
+    prepareDocuments: 'Inyandiko zo gutegura',
+    laterDocuments: 'Inyandiko z’ingwate n’iz’umwishingizi zishobora kongerwaho nyuma. Ntiziri kuri uru rutonde.',
     checkEmailHelp:
       'Koresha umurongo uri mu imeyili ushyireho ijambo ry’ibanga, hanyuma wiyandikishe ku busabe bwawe urangize KYC n’inyandiko muri konti yawe.',
     defaultDoneMessage:
@@ -430,6 +432,9 @@ const rw = {
     west: 'Iburengerazuba',
   },
   docs: {
+    employmentConfirmation: 'Icyemezo cy’akazi',
+    other: 'Indi nyandiko',
+    unavailable: 'Ntitwashoboye kubona inyandiko zisabwa. Subira ku ntambwe ibanza wongere ukomeze.',
     nationalId: 'Kopi y’Indangamuntu cyangwa Pasiporo',
     proofOfIncome: 'Icyemezo cy’Umushahara cyangwa amafaranga yinjira',
     bankStatement: 'Imenyekanisha rya Banki cyangwa Mobile Money',

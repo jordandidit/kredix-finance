@@ -24,7 +24,8 @@ const pendingStale = {
   id: 'c',
   status: 'PENDING',
   createdAt: '2026-12-14T09:00:00Z',
-  currentRecommendation: { id: 'r2', status: 'STALE' },
+  currentRecommendation: { id: 'r2' },
+  recommendationStale: true,
 }
 const ready = { id: 'd', status: 'READY_TO_DISBURSE', createdAt: '2026-12-01T09:00:00Z', currentRecommendation: null }
 
@@ -88,9 +89,6 @@ describe('ageInDays / formatAge', () => {
   })
 })
 
-/** Single-loan lookup returning the fixture's own recommendation (the list may not carry it). */
-const fixtureLoan = (...loans) => async (id) => loans.flat().find((loan) => loan.id === id) ?? { id, currentRecommendation: null }
-
 function page(content, totalElements = content.length) {
   return { content, totalElements, totalPages: 1, number: 0 }
 }
@@ -105,49 +103,48 @@ describe('loadStaffQueues', () => {
         if (params.referredToCommittee === 'true') return page([pendingRec])
         return page([pendingNoRec, pendingRec])
       },
-      getReferral: async () => {
-        throw new Error('should not be called')
-      },
-      getLoan: fixtureLoan(pendingNoRec, pendingRec),
     }
     const result = await loadStaffQueues(committee, deps, { now: NOW })
     assert.equal(result.queues[0].id, QUEUE_IDS.COMMITTEE)
     assert.equal(result.queues[0].count, 1)
     assert.equal(result.queues[0].incomplete, false)
+    assert.equal(calls.length, 1)
     assert.ok(calls.every((params) => params.limit <= 100))
   })
 
-  it('falls back to per-loan referral lookups when the filter was ignored, within the cap', async () => {
-    const recs = Array.from({ length: 5 }, (_, i) => ({ ...pendingRec, id: `r${i}` }))
-    const all = [pendingNoRec, ...recs]
-    const looked = []
-    const deps = {
-      // Ignores the filter: returns every pending loan, including one with no recommendation.
-      listLoans: async (params) => (params.status === 'READY_TO_DISBURSE' ? page([]) : page(all)),
-      getReferral: async (id) => {
-        looked.push(id)
-        if (id === 'r0') return { id: 'ref-0' }
-        const err = new Error('not found')
-        err.status = 404
-        throw err
+  it('uses one pending list for more than 20 unrecommended files and preserves server order', async () => {
+    const files = Array.from({ length: 25 }, (_, id) => ({ ...pendingNoRec, id, principal: 100 - id }))
+    const calls = []
+    const result = await loadStaffQueues(officer, {
+      listLoans: async (params) => {
+        calls.push(params)
+        return page([pendingStale, ...files, pendingRec])
       },
-      getLoan: fixtureLoan(all),
-    }
-    const result = await loadStaffQueues(md, deps, { cap: 3, now: NOW })
-    assert.equal(looked.length, 3)
-    const referral = result.queues.find((q) => q.id === QUEUE_IDS.MD_REFERRAL)
-    assert.equal(referral.incomplete, true)
-    assert.deepEqual(
-      referral.loans.map((loan) => loan.id),
-      ['r1', 'r2'],
-    )
+    }, { sortBy: 'principal', order: 'desc', now: NOW })
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].sortBy, 'principal')
+    assert.equal(calls[0].order, 'desc')
+    assert.deepEqual(result.queues[0].loans, [pendingStale, ...files])
+    assert.equal(result.queues[0].incomplete, false)
+  })
+
+  it('uses list recommendations and excludes current referrals from the MD queue', async () => {
+    const referred = { ...pendingRec, id: 'referred' }
+    const result = await loadStaffQueues(md, {
+      listLoans: async (params) => {
+        if (params.status === 'READY_TO_DISBURSE') return page([ready])
+        if (params.referredToCommittee) return page([referred])
+        return page([pendingNoRec, pendingRec, referred, pendingStale])
+      },
+    })
+    assert.deepEqual(result.queues[0].loans, [pendingRec])
+    assert.deepEqual(result.queues[1].loans, [ready])
   })
 
   it('marks queues incomplete when the list has more loans than one page', async () => {
     const deps = {
       listLoans: async (params) =>
         params.referredToCommittee ? page([], 0) : page([pendingNoRec], 250),
-      getReferral: async () => null,
     }
     const result = await loadStaffQueues(officer, deps, { now: NOW })
     assert.equal(result.queues[0].count, 1)
@@ -159,76 +156,8 @@ describe('loadStaffQueues', () => {
       listLoans: async () => {
         throw new Error('no calls expected')
       },
-      getReferral: async () => null,
     }
     const result = await loadStaffQueues(accountant, deps)
     assert.deepEqual(result.queues, [])
-  })
-})
-
-describe('list returns currentRecommendation: null (seen live 2026-12-15)', () => {
-  const recommendedInList = { id: 'x', status: 'PENDING', createdAt: '2026-12-14T15:50:00Z', currentRecommendation: null }
-  const notRecommended = { id: 'y', status: 'PENDING', createdAt: '2026-12-13T09:00:00Z', currentRecommendation: null }
-  const details = {
-    x: { id: 'x', currentRecommendation: { id: 'rv', recommendation: 'RECOMMEND_DECLINE' } },
-    y: { id: 'y', currentRecommendation: null },
-  }
-  const listing = async (params) => {
-    if (params.status === 'READY_TO_DISBURSE') return page([])
-    if (params.referredToCommittee) return page([])
-    return page([recommendedInList, notRecommended])
-  }
-
-  it('keeps a recommended loan out of the officer queue after checking the loan', async () => {
-    const looked = []
-    const result = await loadStaffQueues(officer, {
-      listLoans: listing,
-      getReferral: async () => null,
-      getLoan: async (id) => {
-        looked.push(id)
-        return details[id]
-      },
-    }, { now: NOW })
-    const queue = result.queues.find((q) => q.id === QUEUE_IDS.OFFICER)
-    assert.deepEqual(queue.loans.map((loan) => loan.id), ['y'])
-    assert.equal(queue.incomplete, false)
-    assert.deepEqual(looked.sort(), ['x', 'y'])
-  })
-
-  it('puts the recommended, unreferred loan in the MD referral queue', async () => {
-    const result = await loadStaffQueues(md, {
-      listLoans: listing,
-      getReferral: async () => {
-        const err = new Error('not found')
-        err.status = 404
-        throw err
-      },
-      getLoan: async (id) => details[id],
-    }, { now: NOW })
-    const queue = result.queues.find((q) => q.id === QUEUE_IDS.MD_REFERRAL)
-    assert.deepEqual(queue.loans.map((loan) => loan.id), ['x'])
-  })
-
-  it('marks the queue incomplete when a loan lookup fails or the cap is hit', async () => {
-    const failing = await loadStaffQueues(officer, {
-      listLoans: listing,
-      getReferral: async () => null,
-      getLoan: async () => {
-        throw new Error('boom')
-      },
-    }, { now: NOW })
-    assert.equal(failing.queues[0].incomplete, true)
-
-    const capped = await loadStaffQueues(officer, {
-      listLoans: listing,
-      getReferral: async () => null,
-      getLoan: async (id) => details[id],
-    }, { cap: 1, now: NOW })
-    assert.equal(capped.queues[0].incomplete, true)
-  })
-
-  it('treats null as unknown when no loan lookup is available', async () => {
-    const result = await loadStaffQueues(officer, { listLoans: listing, getReferral: async () => null }, { now: NOW })
-    assert.equal(result.queues[0].incomplete, true)
   })
 })

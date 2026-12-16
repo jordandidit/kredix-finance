@@ -136,7 +136,7 @@ export default function OfficerRecommendationAction({
       {staleRecommendation ? (
         <div className="mt-3">
           <Alert tone="warning">
-            The earlier recommendation is stale after an information request. Submit a fresh
+            The earlier recommendation is out of date. Submit a fresh
             recommendation before referral.
           </Alert>
         </div>

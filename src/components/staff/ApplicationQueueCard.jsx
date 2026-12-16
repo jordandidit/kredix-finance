@@ -1,3 +1,4 @@
+import { isRecommendationStale } from '../../utils/staffQueues'
 import { Link } from 'react-router-dom'
 import { initialsFromName } from '../../utils/borrower'
 import {
@@ -41,6 +42,9 @@ export default function ApplicationQueueCard({ loan, to, extra = null }) {
           <span className="sr-only">{assessmentLabel(loan, loan.assessmentOutcome)}</span>
         ) : null}
         {loan.assessmentOutcome ? <AssessmentBadge value={loan.assessmentOutcome} loan={loan} /> : null}
+        {loan.status === 'PENDING' && isRecommendationStale(loan) ? (
+          <span className="text-sm text-[#7A5B00]">Needs a new recommendation</span>
+        ) : null}
         {extra}
       </div>
     </Link>

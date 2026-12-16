@@ -136,7 +136,7 @@ export const DOCUMENT_TYPE_LABELS = {
   NATIONAL_ID_FRONT: 'National ID — Front side',
   NATIONAL_ID_BACK: 'National ID — Back side',
   PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
-  EMPLOYMENT_CONFIRMATION: 'Employment confirmation',
+  EMPLOYMENT_CONFIRMATION: 'Employment contract / letter',
   BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statements (last 6 months)',
   BANK_STATEMENT_LAST_6_MONTHS: 'Bank statements (last 6 months)',
   PROOF_OF_RESIDENCE: 'Proof of residence',
@@ -249,6 +249,8 @@ export const FORM_TO_API = {
 
 export const FILE_TO_DOCUMENT_TYPE = {
   nationalId: 'NATIONAL_ID_OR_PASSPORT',
+  employmentConfirmation: 'EMPLOYMENT_CONFIRMATION',
+  other: 'OTHER',
   proofOfIncome: 'PROOF_OF_INCOME',
   bankStatement: 'BANK_OR_MOBILE_MONEY_STATEMENT',
   proofOfResidence: 'PROOF_OF_RESIDENCE',
@@ -272,22 +274,6 @@ export const ASSET_QUOTATION_PRODUCT_TYPES = [
   'ASSET_FINANCING_LEASING',
 ]
 
-export const PERSONAL_DOCUMENT_KEYS = [
-  { key: 'nationalId', type: 'NATIONAL_ID_OR_PASSPORT', required: true },
-  { key: 'proofOfIncome', type: 'PROOF_OF_INCOME', required: true },
-  { key: 'bankStatement', type: 'BANK_OR_MOBILE_MONEY_STATEMENT', required: true },
-  { key: 'proofOfResidence', type: 'PROOF_OF_RESIDENCE', required: true },
-  { key: 'passportPhoto', type: 'PASSPORT_PHOTO', required: true },
-]
-
-export const BUSINESS_DOCUMENT_KEYS = [
-  { key: 'incorporation', type: 'BUSINESS_REGISTRATION', required: true },
-  { key: 'tinCertificate', type: 'TIN_CERTIFICATE', required: true },
-  { key: 'financialStatements', type: 'FINANCIAL_RECORDS', required: false },
-  { key: 'bankStatements', type: 'BUSINESS_BANK_STATEMENT', required: false },
-  { key: 'businessLicense', type: 'BUSINESS_LICENSE', required: false },
-]
-
 export const ROLES = {
   USER: 'USER',
   LOAN_OFFICER: 'LOAN_OFFICER',
@@ -303,6 +289,7 @@ export const ROLES = {
 export const PERMISSIONS = {
   VIEW_USERS: 'VIEW_USERS',
   VIEW_LOGS: 'VIEW_LOGS',
+  REVIEW_KYC_IDENTITY: 'REVIEW_KYC_IDENTITY',
   VIEW_ROLES: 'VIEW_ROLES',
   VIEW_ALL_LOANS: 'VIEW_ALL_LOANS',
   VERIFY_LOAN_DOCUMENT: 'VERIFY_LOAN_DOCUMENT',

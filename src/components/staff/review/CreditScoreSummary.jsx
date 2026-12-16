@@ -117,7 +117,7 @@ export default function CreditScoreSummary({ loanId, scoringHref }) {
   const shell =
     'flex w-full items-center gap-4 rounded-[16px] border border-[#E4E9E6] bg-white px-4 py-3 shadow-[var(--shadow-quiet)]'
 
-  if (!scoringHref) return <p>Score not available to your role yet</p>
+  if (!scoringHref) return null
   if (loading) {
     return (
       <div className={shell}>

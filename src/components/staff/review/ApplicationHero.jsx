@@ -11,6 +11,7 @@ import {
 import { formatDateTime, formatMoney } from '../../../utils/money'
 import { staffNextStep } from '../../../utils/staffNextStep'
 import { NextActionCard, PrimaryButton, StatusBadge } from '../../portal/ui'
+import { approverLine } from './creditDecision'
 import CreditScoreSummary from './CreditScoreSummary'
 import OfficerAttentionBanner from './OfficerAttentionBanner'
 import { assessmentNotesForDisplay } from './display'
@@ -19,6 +20,7 @@ export default function ApplicationHero({
   loan,
   assessment,
   scoringHref = null,
+  advisoryScore = null,
   loanId = null,
   canRecommend = false,
   onOpenTab = null,
@@ -33,6 +35,7 @@ export default function ApplicationHero({
   const currency = loan?.currency || 'RWF'
   const reasons = assessmentNotesForDisplay(assessment?.reasons)
   const reference = loanReference(loan)
+  const approval = approverLine(loan)
   const next = staffNextStep(loan, { scoringHref, canRecommend, workspace, creditReview })
   const assessmentText = fileAssessmentLabel(loan, assessment)
   const docsSummary =
@@ -64,6 +67,8 @@ export default function ApplicationHero({
         </p>
       </div>
 
+      {approval ? <p className="text-sm font-medium text-[#073D2D]">{approval}</p> : null}
+
       <OfficerAttentionBanner items={attentionItems} onOpenTab={onOpenTab} />
 
       {next ? (
@@ -89,6 +94,13 @@ export default function ApplicationHero({
         </div>
       </div>
 
+      {advisoryScore ? (
+        <div className="rounded-[16px] border border-[#E4E9E6] bg-white p-4 text-sm">
+          <h2 className="font-semibold">Credit scoring advice</h2>
+          <p>{advisoryScore}</p>
+          <p className="text-[#68736C]">Staff make the final credit decision.</p>
+        </div>
+      ) : null}
       {loanId && scoringHref ? (
         <CreditScoreSummary loanId={loanId} scoringHref={scoringHref} />
       ) : null}

@@ -1,5 +1,5 @@
-import { matchPreAppToApplication } from '../../utils/preAppMatch'
-import { useAuth } from '../../auth/AuthContext'
+import { pageContent } from '../../api/query'
+import PreApplicationDocuments from '../application/PreApplicationDocuments'
 import { useEffect, useState } from 'react'
 import { listMyPreApplications } from '../../services/preApplicationService'
 import { productLabel } from '../../utils/displayLabels'
@@ -7,9 +7,7 @@ import { formatDate, formatMoney } from '../../utils/money'
 import { Alert, Card } from './ui'
 
 /** What the borrower sent before they had an account, with the messages Kredix sent back. Hidden when there is none. */
-export default function MyPreApplications({ loans = [] }) {
-  const { user } = useAuth()
-  const userId = user?.id || user?.userId
+export default function MyPreApplications() {
   const [items, setItems] = useState([])
   const [failed, setFailed] = useState(false)
 
@@ -17,7 +15,7 @@ export default function MyPreApplications({ loans = [] }) {
     let cancelled = false
     listMyPreApplications()
       .then((result) => {
-        if (!cancelled) setItems(Array.isArray(result) ? result : [])
+        if (!cancelled) setItems(pageContent(result))
       })
       .catch(() => {
         if (!cancelled) setFailed(true)
@@ -34,8 +32,7 @@ export default function MyPreApplications({ loans = [] }) {
       </div>
     )
   }
-  const ownLoans = loans.map(loan => ({ userId, ...loan }))
-  const remaining = items.filter(item => !matchPreAppToApplication({ userId, ...item }, ownLoans))
+  const remaining = items.filter(item => !item.loanId)
   if (!remaining.length) return null
 
   return (
@@ -55,6 +52,7 @@ export default function MyPreApplications({ loans = [] }) {
                 {item.status === 'CLOSED' ? 'Closed' : 'Kredix will contact you'} · {formatDate(item.createdAt)}
               </p>
             </div>
+            <PreApplicationDocuments types={item.requiredDocuments} />
             {(item.followUps || []).map((followUp) => (
               <div key={followUp.id} className="mt-3 rounded-[12px] bg-[#F7F9F8] p-3 text-[13.5px]">
                 <p className="text-[12px] text-[#68736C]">Message from Kredix · {formatDate(followUp.createdAt)}</p>

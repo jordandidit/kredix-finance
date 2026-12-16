@@ -814,6 +814,11 @@ export default function RatiosAppraisalPanel({
                 onChange={setTop('statementActivity')}
                 missing={isMissing('statementActivity')}
               />
+              <div>
+                <EnumSelect name="statementScope" value={form.statementScope}
+                  onChange={setTop('statementScope')} error={fieldErrors.statementScope} />
+                <p className="mt-1 text-xs text-[#68736C]">Optional · Identifies the statements rated for S3A_04 and S3B_03.</p>
+              </div>
             </Section>
 
             <Section

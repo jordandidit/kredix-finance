@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { RETURN_REASON_LIMIT, returnReason } from '../../../../utils/staffReviews'
 import { humanizeIdentifier } from '../../../../api/errors'
 import { formatDateTime } from '../../../../utils/money'
 import { Alert, Card, Field, PrimaryButton, textareaClass } from '../../../portal/ui'
@@ -55,8 +57,7 @@ export default function ManagingDirectorReferralAction({
     <Card>
       <h2 className="text-[16px] font-semibold">Refer to credit committee</h2>
       <p className="mt-1 text-[13.5px] leading-relaxed text-[#68736C]">
-        Review the officer recommendation, then refer this file so the committee can record evidence and
-        decide.
+        Review the officer recommendation. Refer the file for a decision or return it for revision.
       </p>
 
       {creditReview ? (
@@ -94,6 +95,31 @@ export default function ManagingDirectorReferralAction({
           ) : null}
         </div>
       ) : null}
+    </Card>
+  )
+}
+
+export function ReturnToOfficer({ busy, onReturn }) {
+  const [value, setValue] = useState('')
+  const reason = returnReason(value)
+  return (
+    <Card>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        if (reason && !busy) onReturn(reason)
+      }}>
+        <Field label="Reason for returning to the officer" required>
+          <textarea className={textareaClass} rows={3} required maxLength={RETURN_REASON_LIMIT}
+            value={value} onChange={(event) => setValue(event.target.value)} disabled={Boolean(busy)} />
+        </Field>
+        <p className="my-3 text-sm text-[#5C6B64]">
+          This cancels any current referral and asks the officer for a new recommendation.
+        </p>
+        <PrimaryButton type="submit" disabled={!reason || Boolean(busy)}>
+          {busy === 'return-to-officer' ? 'Returning...' : 'Return to officer'}
+        </PrimaryButton>
+        <ActionFeedback action="return-to-officer" />
+      </form>
     </Card>
   )
 }

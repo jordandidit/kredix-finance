@@ -41,8 +41,6 @@ export const QUEUES = {
   },
 }
 
-/** Most requests the loader makes to look up referrals one loan at a time. */
-export const DEFAULT_REFERRAL_LOOKUP_CAP = 20
 const LIST_LIMIT = 100
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -69,30 +67,11 @@ function upper(value) {
 }
 
 export function isRecommendationStale(loan) {
-  if (!loan) return false
-  const flag = loan.recommendationStale ?? loan.currentRecommendationStale ?? loan.creditRecommendationStale
-  if (flag === true) return true
-  const status = upper(
-    loan.currentRecommendationStatus || loan.recommendationStatus || loan.currentRecommendation?.status,
-  )
-  return status.includes('STALE')
+  return loan?.recommendationStale === true
 }
 
 export function hasRecommendation(loan) {
-  return Boolean(loan?.currentRecommendation || loan?.currentRecommendationStatus || loan?.creditRecommendation)
-}
-
-/**
- * True when the list response can't tell us whether there is a recommendation.
- * The live loan list returns `currentRecommendation: null` even for recommended loans
- * (seen 2026-12-15; the single-loan response has it), so null counts as unknown until
- * the loan has been looked up (`recommendationChecked`).
- */
-export function recommendationUnknown(loan) {
-  if (!loan || typeof loan !== 'object') return true
-  if (loan.recommendationChecked === true) return false
-  if (hasRecommendation(loan)) return false
-  return !(loan.currentRecommendationStatus || loan.creditRecommendation)
+  return Boolean(loan?.currentRecommendation)
 }
 
 /** Referral as the API or our lookup gave it: true, false, or null when unknown. */
@@ -152,7 +131,7 @@ export function formatAge(days) {
 }
 
 /**
- * One summary per queue: count, oldest age, the loans (oldest first) and whether it
+ * One summary per queue: count, oldest age, the loans (in list order) and whether it
  * may be missing items.
  */
 export function summarizeQueues(user, loans = [], { referrals = {}, incomplete = {}, now = Date.now() } = {}) {
@@ -164,9 +143,7 @@ export function summarizeQueues(user, loans = [], { referrals = {}, incomplete =
     }
   }
   return ids.map((id) => {
-    const items = [...buckets[id]].sort(
-      (a, b) => (Date.parse(receivedAt(a) ?? '') || 0) - (Date.parse(receivedAt(b) ?? '') || 0),
-    )
+    const items = buckets[id]
     const ages = items.map((loan) => ageInDays(receivedAt(loan), now)).filter((age) => age != null)
     return {
       ...QUEUES[id],
@@ -190,118 +167,33 @@ function truncated(page) {
   return total > list.length
 }
 
-/** Runs `fn` over `items` with at most `limit` in flight. */
-async function mapLimit(items, limit, fn) {
-  const results = new Array(items.length)
-  let next = 0
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next
-      next += 1
-      results[index] = await fn(items[index], index)
-    }
-  })
-  await Promise.all(workers)
-  return results
-}
-
-/**
- * Loads the loans behind this user's queues.
- *
- * Referral state comes from the documented `referredToCommittee` list filter. When that
- * filter is unavailable, or the response shows it was ignored (a referred loan must have
- * a recommendation), it falls back to `GET …/committee-referral` for PENDING loans with a
- * recommendation, at most `cap` requests; the queues are marked incomplete past the cap.
- *
- * @param {object} deps `{ listLoans(params), getReferral(loanId), getLoan?(loanId) }`; `getLoan` confirms
- *   recommendations the list leaves null, at most `cap` requests.
- */
-export async function loadStaffQueues(user, deps, { cap = DEFAULT_REFERRAL_LOOKUP_CAP, now = Date.now() } = {}) {
+export async function loadStaffQueues(user, deps, { now = Date.now(), sortBy = 'createdAt', order = 'asc' } = {}) {
   const ids = queuesForUser(user)
   if (!ids.length) return { queues: [], loans: [], referrals: {}, incomplete: {} }
 
-  const needsPending = ids.some((id) => id !== QUEUE_IDS.MD_DISBURSE)
+  const needsPending = ids.includes(QUEUE_IDS.OFFICER) || ids.includes(QUEUE_IDS.MD_REFERRAL)
   const needsReferral = ids.includes(QUEUE_IDS.MD_REFERRAL) || ids.includes(QUEUE_IDS.COMMITTEE)
-  const incomplete = {}
-  const referrals = {}
-  const markPendingQueuesIncomplete = () => {
-    for (const id of ids) if (id !== QUEUE_IDS.MD_DISBURSE) incomplete[id] = true
-  }
-
-  const oldestFirst = { sortBy: 'createdAt', order: 'asc', page: 0, limit: LIST_LIMIT }
-  const [pendingResult, referredResult, readyResult] = await Promise.allSettled([
-    needsPending ? deps.listLoans({ ...oldestFirst, status: 'PENDING' }) : Promise.resolve([]),
-    needsPending && needsReferral
-      ? deps.listLoans({ ...oldestFirst, status: 'PENDING', referredToCommittee: 'true' })
-      : Promise.resolve(null),
-    ids.includes(QUEUE_IDS.MD_DISBURSE)
-      ? deps.listLoans({ ...oldestFirst, status: 'READY_TO_DISBURSE' })
-      : Promise.resolve([]),
+  const listParams = { sortBy: sortBy === 'principal' ? 'principal' : 'createdAt', order, page: 0, limit: LIST_LIMIT }
+  const [pendingPage, referredPage, readyPage] = await Promise.all([
+    needsPending ? deps.listLoans({ ...listParams, status: 'PENDING' }) : null,
+    needsReferral ? deps.listLoans({ ...listParams, status: 'PENDING', referredToCommittee: 'true' }) : null,
+    ids.includes(QUEUE_IDS.MD_DISBURSE) ? deps.listLoans({ ...listParams, status: 'READY_TO_DISBURSE' }) : null,
   ])
 
-  if (needsPending && pendingResult.status === 'rejected') throw pendingResult.reason
-  let pending = pendingResult.status === 'fulfilled' ? content(pendingResult.value) : []
-  if (pendingResult.status === 'fulfilled' && truncated(pendingResult.value)) markPendingQueuesIncomplete()
-
-  // The list can't say whether a loan is recommended: confirm from the single-loan response.
-  const checked = new Map()
-  const withChecked = (loan) => (checked.has(loan.id) ? { ...loan, ...checked.get(loan.id) } : loan)
-  if (typeof deps.getLoan === 'function') {
-    const unknown = pending.filter(recommendationUnknown)
-    if (unknown.length > cap) markPendingQueuesIncomplete()
-    await mapLimit(unknown.slice(0, cap), 4, async (loan) => {
-      try {
-        const detail = await deps.getLoan(loan.id)
-        const body = detail?.data ?? detail
-        checked.set(loan.id, {
-          currentRecommendation: body?.currentRecommendation ?? null,
-          recommendationStale: body?.recommendationStale ?? loan.recommendationStale,
-          currentRecommendationStatus: body?.currentRecommendationStatus ?? loan.currentRecommendationStatus,
-          recommendationChecked: true,
-        })
-      } catch {
-        markPendingQueuesIncomplete()
-      }
-    })
-    pending = pending.map(withChecked)
-  }
-  if (pending.some(recommendationUnknown)) markPendingQueuesIncomplete()
-
-  let ready = []
-  if (readyResult.status === 'fulfilled') {
-    ready = content(readyResult.value)
-    if (truncated(readyResult.value)) incomplete[QUEUE_IDS.MD_DISBURSE] = true
-  } else {
-    incomplete[QUEUE_IDS.MD_DISBURSE] = true
+  // Committee-only users need just the filtered page.
+  const pending = content(needsPending ? pendingPage : referredPage)
+  const ready = content(readyPage)
+  const referrals = {}
+  if (needsReferral) {
+    const referredIds = new Set(content(referredPage).map((loan) => loan.id))
+    for (const loan of pending) referrals[loan.id] = referredIds.has(loan.id)
   }
 
-  if (needsPending && needsReferral) {
-    const referred = referredResult.status === 'fulfilled' ? content(referredResult.value).map(withChecked) : null
-    // A loan can only be referred after a recommendation. If the "referred" page holds a
-    // loan without one, the server ignored the filter, so don't trust it.
-    const filterTrusted =
-      referred !== null && !referred.some((loan) => !recommendationUnknown(loan) && !hasRecommendation(loan))
-
-    if (filterTrusted) {
-      const referredIds = new Set(referred.map((loan) => loan.id))
-      for (const loan of pending) referrals[loan.id] = referredIds.has(loan.id)
-      if (truncated(referredResult.value)) markPendingQueuesIncomplete()
-    } else {
-      const candidates = pending.filter((loan) => hasRecommendation(loan) && !isRecommendationStale(loan))
-      const lookups = candidates.slice(0, cap)
-      if (candidates.length > cap) markPendingQueuesIncomplete()
-      for (const loan of pending) if (!hasRecommendation(loan)) referrals[loan.id] = false
-      await mapLimit(lookups, 4, async (loan) => {
-        try {
-          const referral = await deps.getReferral(loan.id)
-          referrals[loan.id] = Boolean(referral && (typeof referral !== 'object' || Object.keys(referral).length))
-        } catch (err) {
-          if (Number(err?.status) === 404) referrals[loan.id] = false
-          else markPendingQueuesIncomplete()
-        }
-      })
-    }
+  const incomplete = {}
+  if (truncated(pendingPage) || truncated(referredPage)) {
+    for (const id of ids) if (id !== QUEUE_IDS.MD_DISBURSE) incomplete[id] = true
   }
+  if (truncated(readyPage)) incomplete[QUEUE_IDS.MD_DISBURSE] = true
 
   const loans = [...pending, ...ready]
   return {

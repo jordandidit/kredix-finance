@@ -23,7 +23,8 @@ import {
   syncApplicationDraft,
 } from '../services/applicationService'
 import SavedDraftDocuments from '../components/application/SavedDraftDocuments'
-import { ensureApplicationDraft } from '../services/draftService'
+import { draftUploadKeys } from '../utils/documentLabels'
+import { ensureApplicationDraft, getApplicationDraft } from '../services/draftService'
 import { draftHasSeededContent, mapDraftToFormValues } from '../services/draftMapper'
 import { isKycRequiredError, isUncertainMutationError, userMessageFromError } from '../api/errors'
 import { BYPASS_KYC } from '../constants/featureFlags'
@@ -128,9 +129,9 @@ export default function Apply() {
   )
 }
 
-function RemainingQuestions({ step, t }) {
+function RemainingQuestions({ step, t, uploadKeys }) {
   const values = useWatch()
-  const count = questionsLeft(STEPS[step].id, values, t)
+  const count = questionsLeft(STEPS[step].id, values, t, uploadKeys)
   return <p className="mb-4 text-sm font-semibold text-[#0F6B4F]" role="status">{t(count === 1 ? 'oneRemaining' : 'remainingQuestions', { count })}</p>
 }
 
@@ -196,9 +197,7 @@ function ApplyWizard({ user }) {
         getKycStatus().catch(() => null),
       ])
       if (cancelled) return
-      const view = resolveKycView({ user: currentUser, details, status,
-        profile: { dateOfBirth: priorApplication?.personal?.dateOfBirth || currentUser.dateOfBirth,
-          fullName: currentUser.fullName || priorApplication?.personal?.fullName } })
+      const view = resolveKycView({ details, status })
       setIdentity(view)
       const resetApplication = (values, prior = priorApplication) => methods.reset(prefillPersonalDetails(values, {
         user: userRef.current,
@@ -261,6 +260,19 @@ function ApplyWizard({ user }) {
   }, [userId, lang, step, serverDraft])
 
   const StepView = STEP_COMPONENTS[step]
+  const [savedDocuments, setSavedDocuments] = useState([])
+  const uploadKeys = draftUploadKeys(serverDraft, savedDocuments)
+  const refreshChecklist = async () => {
+    const id = serverDraft?.id
+    try {
+      const fresh = await getApplicationDraft(id)
+      if (serverDraftRef.current?.id !== id) return
+      serverDraftRef.current = fresh
+      setServerDraft(fresh)
+    } catch {
+      if (serverDraftRef.current?.id === id) setServerDraft({ id })
+    }
+  }
   const isLast = step === STEPS.length - 1
 
   const goNext = async () => {
@@ -271,7 +283,11 @@ function ApplyWizard({ user }) {
     if (values.hasLiabilities === 'yes' && !(values.liabilities || []).length) {
       methods.setValue('liabilities', [createLiability()], { shouldDirty: true })
     }
-    const parsed = createStepSchema(STEPS[step].id, t).safeParse(methods.getValues())
+    if (isLast && !uploadKeys) {
+      setSubmitError(t('docs.unavailable'))
+      return
+    }
+    const parsed = createStepSchema(STEPS[step].id, t, uploadKeys).safeParse(methods.getValues())
     if (!parsed.success) {
       const paths = applyZodErrors(parsed, methods.setError)
       setSubmitError(t('errors.formIncomplete'))
@@ -280,7 +296,7 @@ function ApplyWizard({ user }) {
     }
     if (isLast) {
       if (submittingRef.current) return
-      const all = validateAllApplicationSteps(methods.getValues(), t)
+      const all = validateAllApplicationSteps(methods.getValues(), t, uploadKeys)
       if (!all.success) {
         const paths = applyZodErrors(all.result, methods.setError)
         setStep(all.stepIndex)
@@ -299,39 +315,43 @@ function ApplyWizard({ user }) {
       // The server records the acceptance time; we only note the language shown.
       methods.setValue('declaration.language', lang)
     }
-    const draft = serverDraftRef.current
+    const enteringReview = STEPS[step + 1]?.id === 'docsReview'
     advancingRef.current = true
     setAdvancing(true)
-    setSaveStatus(draft?.id ? 'saving' : 'idle')
+    setSaveStatus('saving')
     try {
+      let draft = serverDraftRef.current
+      if (!draft?.id && enteringReview) draft = await ensureApplicationDraft()
+      if (!draft?.id && enteringReview) throw new Error(t('docs.unavailable'))
       if (draft?.id) {
-        try {
-          const updated = await syncApplicationDraft(methods.getValues(), draft)
-          serverDraftRef.current = updated
-          setServerDraft(updated)
-          saveDraft({
-            userId,
-            lang,
-            step: step + 1,
-            serverDraftId: updated?.id,
-          })
-          setConflict(null)
-          setSaveStatus('saved')
-        } catch (error) {
-          if (error instanceof DraftConflictError) {
-            setConflict(error)
-            setSaveStatus('error')
-            return
-          }
-          // PATCH blocked — keep going locally; final submit uses POST /loans/apply.
-          setSaveStatus('error')
+        let updated = await syncApplicationDraft(methods.getValues(), draft)
+        if (enteringReview && !draftUploadKeys(updated)) {
+          updated = await getApplicationDraft(draft.id)
         }
+        serverDraftRef.current = updated
+        setServerDraft(updated)
+        saveDraft({ userId, lang, step: step + 1, serverDraftId: updated.id })
+        setConflict(null)
+        setSaveStatus('saved')
+      } else {
+        setSaveStatus('idle')
       }
-      setStep((s) => s + 1)
+    } catch (error) {
+      setSaveStatus('error')
+      if (error instanceof DraftConflictError) {
+        setConflict(error)
+        return
+      }
+      // Earlier steps can stay local. Review needs a checklist for the latest answers.
+      if (enteringReview) {
+        setSubmitError(userMessageFromError(error, t('saveError')))
+        return
+      }
     } finally {
       advancingRef.current = false
       setAdvancing(false)
     }
+    setStep(s => s + 1)
   }
 
   const onSubmit = async () => {
@@ -340,11 +360,14 @@ function ApplyWizard({ user }) {
     setSubmitError('')
     setSubmitting(true)
     try {
-      const response = await submitLoanApplication(methods.getValues())
+      const values = methods.getValues()
+      const files = Object.fromEntries(uploadKeys.map(key => [key, values.documents.files?.[key]]))
+      const response = await submitLoanApplication({ ...values, documents: { ...values.documents, files } })
       clearDraft(userId)
       clearApplyIntent()
       serverDraftRef.current = null
       setServerDraft(null)
+      setSavedDocuments([])
       setResult(response)
     } catch (error) {
       if (error instanceof DraftConflictError) {
@@ -439,6 +462,7 @@ function ApplyWizard({ user }) {
     }
     serverDraftRef.current = null
     setServerDraft(null)
+    setSavedDocuments([])
     const intent = loadApplyIntent()
     const priorApplication = await loadPriorApplication()
     let values = applyIntentToDefaults(defaultApplication, intent)
@@ -566,7 +590,7 @@ function ApplyWizard({ user }) {
             onSelect={formBusy ? undefined : setStep}
           />
           <div className="min-w-0 w-full max-w-full flex-1 overflow-x-clip">
-            {isLast ? <SavedDraftDocuments draftId={serverDraft?.id} disabled={formBusy} t={t} /> : null}
+            {isLast ? <SavedDraftDocuments onItems={setSavedDocuments} onRemoved={refreshChecklist} draftId={serverDraft?.id} disabled={formBusy} t={t} /> : null}
             <FormProvider {...methods}>
               <form
                 className="relative max-w-full overflow-x-clip rounded-[24px] border border-[#E4E9E6] bg-white p-4 shadow-[0_8px_30px_-24px_rgba(17,24,20,0.18)] sm:p-5 md:p-8"
@@ -604,8 +628,9 @@ function ApplyWizard({ user }) {
                       </span>{' '}
                       {t('requiredFieldsHint')}
                     </p>
-                    <RemainingQuestions step={step} t={t} />
-                    <StepView verified={identity?.prefill} t={t} onEdit={setStep} />
+                    <RemainingQuestions step={step} t={t} uploadKeys={uploadKeys || []} />
+                    {isLast && !uploadKeys && !submitError ? <p role="alert">{t('docs.unavailable')}</p> : null}
+                    <StepView uploadKeys={uploadKeys || []} verified={identity?.prefill} t={t} onEdit={setStep} />
                     {submitError ? (
                       <p className="mt-6 whitespace-pre-line text-[14px] text-[#B42318]">{submitError}</p>
                     ) : null}

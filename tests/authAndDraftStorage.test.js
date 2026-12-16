@@ -2,8 +2,15 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import { APPLICATION_DRAFT_KEY } from '../src/utils/applicationConfig.js'
 import { clearDraft, loadDraft, saveDraft } from '../src/utils/applicationDraft.js'
-import { postLoginPathFor, sanitizeReturnPath } from '../src/auth/roles.js'
+import { canReviewKycIdentity, isStaffUser, postLoginPathFor, sanitizeReturnPath } from '../src/auth/roles.js'
 import { networkErrorFrom, isUncertainMutationError } from '../src/api/errors.js'
+
+it('requires explicit identity review permission even for staff', () => {
+  assert.equal(canReviewKycIdentity({ roleNames: ['LOAN_OFFICER'] }), false)
+  const reviewer = { authorities: ['REVIEW_KYC_IDENTITY'] }
+  assert.equal(canReviewKycIdentity(reviewer), true)
+  assert.equal(isStaffUser(reviewer), true)
+})
 
 function memoryStorage() {
   const map = new Map()

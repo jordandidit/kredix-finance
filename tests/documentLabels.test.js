@@ -4,6 +4,7 @@ import {
   API_DOCUMENT_TYPES,
   documentTypeOptionGroups,
   requiredDocumentTypesFor,
+  draftUploadKeys,
 } from '../src/utils/documentLabels.js'
 
 describe('documentTypeOptionGroups', () => {
@@ -30,6 +31,10 @@ describe('documentTypeOptionGroups', () => {
 })
 
 describe('requiredDocumentTypesFor', () => {
+  it('respects an explicitly empty pre-application list', () => {
+    assert.deepEqual(requiredDocumentTypesFor({ requiredDocuments: [] }), [])
+  })
+
   it('uses the required list the API sends', () => {
     assert.deepEqual(
       requiredDocumentTypesFor({ requiredDocuments: ['NATIONAL_ID_OR_PASSPORT', 'ASSET_QUOTATION'] }),
@@ -48,5 +53,28 @@ describe('requiredDocumentTypesFor', () => {
     assert.ok(requiredDocumentTypesFor({ productType: 'ASSET_FINANCE' }).includes('ASSET_QUOTATION'))
     assert.ok(requiredDocumentTypesFor({ productType: 'FINANCE_LEASE' }).includes('ASSET_QUOTATION'))
     assert.ok(!requiredDocumentTypesFor({ productType: 'MONEY_LENDING' }).includes('ASSET_QUOTATION'))
+  })
+})
+
+describe('draft upload checklist', () => {
+  it('uses missing documents even when empty', () => {
+    const draft = { requiredDocuments: ['PROOF_OF_INCOME', 'EMPLOYMENT_CONFIRMATION'] }
+    assert.deepEqual(draftUploadKeys(draft, [{ documentType: 'PROOF_OF_INCOME' }]), ['employmentConfirmation'])
+    assert.deepEqual(draftUploadKeys({ ...draft, missingDocuments: [] }), [])
+    assert.deepEqual(draftUploadKeys({ ...draft, missingDocuments: ['PROOF_OF_INCOME'] }), ['proofOfIncome'])
+  })
+
+  it('includes business evidence only when requested, without inferring from product', () => {
+    const draft = { productType: 'PAWNSHOP', requiredDocuments: ['PASSPORT_PHOTO'] }
+    assert.deepEqual(draftUploadKeys(draft), ['passportPhoto'])
+    assert.deepEqual(draftUploadKeys({ missingDocuments: [
+      'BUSINESS_REGISTRATION', 'TIN_CERTIFICATE', 'FINANCIAL_RECORDS', { type: 'DIRECTOR_ID' }, 'DIRECTOR_ID',
+    ] }), ['incorporation', 'tinCertificate', 'financialStatements', 'directorIds'])
+  })
+
+  it('distinguishes unavailable checklists from completed drafts', () => {
+    assert.equal(draftUploadKeys({}), null)
+    assert.equal(draftUploadKeys({ missingDocuments: ['UNKNOWN'] }), null)
+    assert.deepEqual(draftUploadKeys({ requiredDocuments: [] }), [])
   })
 })

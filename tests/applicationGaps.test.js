@@ -247,13 +247,13 @@ test('borrower expense summary counts payroll deductions once', () => {
 })
 test('verified identity prefill omits masked, failed and mismatched data', () => {
   const details = { verifiedName: 'Example Test', verifiedIdNumber: 'TEST-ID', verifiedDateOfBirth: '1991-01-01' }
-  const user = { kycVerified: true, fullName: 'Test Example' }
-  assert.deepEqual(resolveKycView({ user, details }).prefill, {
+  const status = { kycVerified: true, status: 'VERIFIED' }
+  assert.deepEqual(resolveKycView({ status, details }).prefill, {
     fullName: 'Example Test', nationalId: 'TEST-ID', dateOfBirth: '1991-01-01',
   })
-  assert.deepEqual(resolveKycView({ user, details, status: 'FAILED' }).prefill, {})
-  assert.deepEqual(resolveKycView({ user, details, profile: { fullName: 'Example Other' } }).prefill, {})
-  assert.equal(resolveKycView({ user, details: { ...details, verifiedIdNumber: '****' } }).prefill.nationalId, undefined)
+  assert.deepEqual(resolveKycView({ details, status: 'FAILED' }).prefill, {})
+  assert.deepEqual(resolveKycView({ details, status: { status: 'UNDER_REVIEW', resultCode: 'IDENTITY_MISMATCH' } }).prefill, {})
+  assert.equal(resolveKycView({ status, details: { ...details, verifiedIdNumber: '****' } }).prefill.nationalId, undefined)
 })
 test('draft restores business dropdown, custom activity and zero months', () => {
   const v = form()
@@ -268,7 +268,7 @@ test('extended step validation accepts matching fields and rejects incomplete on
   Object.assign(v.employment, { employerName: 'Test', position: 'Example', durationYears: 1, durationMonths: 6, monthlyIncome: 100 })
   v.financialPosition.incomeBasis = 'NET_SALARY'
   Object.assign(v.liabilities[0], { id: 'one', originalAmount: 200, outstandingBalance: 100, monthlyInstallment: 10, deducted: 'no' })
-  const schema = createStepSchema('workMoney', k => k, true)
+  const schema = createStepSchema('workMoney', k => k, [], true)
   assert.equal(schema.safeParse(v).success, true)
   v.facts.spouseConsent = false
   assert.equal(schema.safeParse(v).success, false)

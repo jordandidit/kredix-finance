@@ -14,8 +14,6 @@ import {
   listAdminPreApplications,
   uploadAdminPreApplicationDocument,
 } from '../../services/preApplicationService'
-import { listAdminLoans } from '../../services/adminLendingService'
-import { matchPreAppToApplication, preAppAccountId } from '../../utils/preAppMatch'
 import { searchQueryFrom } from '../../utils/staffSearch'
 import { nameFromObject } from '../../utils/borrower'
 import {
@@ -25,7 +23,7 @@ import {
   documentTypeOptionGroups,
   requiredDocumentTypesFor,
 } from '../../utils/documentLabels'
-import { loanReference, productLabel } from '../../utils/displayLabels'
+import { productLabel } from '../../utils/displayLabels'
 import { formatDateTime, formatMoney } from '../../utils/money'
 import ConfirmDialog from '../../components/portal/ConfirmDialog'
 import {
@@ -180,7 +178,7 @@ export default function StaffPreApplications() {
   const [message, setMessage] = useState('')
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState(() => searchQueryFrom(searchParams, location.state))
-  const [linkedApplication, setLinkedApplication] = useState(null)
+  const linkedApplication = detail?.loanId
   const debouncedSearch = useDebouncedValue(search, 250)
   const [docType, setDocType] = useState('NATIONAL_ID_OR_PASSPORT')
   const [receivedVia, setReceivedVia] = useState('IN_PERSON')
@@ -262,21 +260,9 @@ export default function StaffPreApplications() {
     setQueue([])
     setUploadProgress('')
     setIncludeMissingInAsk(true)
-    setLinkedApplication(null)
     try {
       const next = await getAdminPreApplication(id)
       setDetail(next)
-      const accountId = preAppAccountId(next)
-      if (accountId) {
-        // Read-only: has this person already submitted the full application?
-        try {
-          const loans = await listAdminLoans({ userId: accountId, page: 0, limit: 20, sortBy: 'createdAt', order: 'desc' })
-          const match = matchPreAppToApplication(next, Array.isArray(loans) ? loans : loans?.content || [])
-          setLinkedApplication(match)
-        } catch {
-          setLinkedApplication(null)
-        }
-      }
     } catch (err) {
       setError(messageFromError(err, 'Could not open this started application.'))
     }
@@ -416,14 +402,12 @@ export default function StaffPreApplications() {
                   <div className="rounded-[14px] border border-[#CDEAD9] bg-[#E9F8EF] px-4 py-3 text-[13.5px] text-[#0F6B4F]">
                     <p className="font-semibold">
                       Application submitted:{' '}
-                      <Link to={`/staff/applications/${linkedApplication.loan.id}`} className="underline">
-                        open {loanReference(linkedApplication.loan)}
+                      <Link to={`/staff/applications/${linkedApplication}`} className="underline">
+                        Open application
                       </Link>
                     </p>
                     <p className="mt-1">
-                      {linkedApplication.how === 'link'
-                        ? 'Documents and follow-up now happen on the application.'
-                        : 'Matched on the same account, product and amount. Documents and follow-up now happen on the application.'}
+                      Documents and follow-up now happen on the application.
                     </p>
                   </div>
                 ) : null}

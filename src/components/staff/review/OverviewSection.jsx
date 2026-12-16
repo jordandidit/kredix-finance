@@ -19,9 +19,9 @@ import {
   repaymentFrequencyLabel,
   requestedAmountOf,
 } from '../../../utils/displayLabels'
-import { formatDate, formatDateTime, formatMoney } from '../../../utils/money'
+import { formatDate, formatMoney } from '../../../utils/money'
 import { Card, DefinitionList } from '../../portal/ui'
-import { approvalReviewSummary, creditDecisionLabel } from './creditDecision'
+import { creditDecisionLabel } from './creditDecision'
 import DecisionTimeline from './DecisionTimeline'
 import { assessmentNotesForDisplay, labelMap, valueOrMissing } from './display'
 import { EMPLOYMENT_STATUS_LABELS, GENDER_LABELS, MARITAL_STATUS_LABELS } from './labels'
@@ -95,7 +95,6 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
     ? loan.application.existingLiabilities
     : []
   const currency = loan.currency || 'RWF'
-  const approval = approvalReviewSummary(reviews)
   const existingOutstanding = sumLiabilities(liabilities, 'outstandingBalance') || sumLiabilities(liabilities, 'outstandingAmount')
   const monthlyIncome =
     assessment?.totalMonthlyIncome ?? financial.monthlySalaryOrBusinessIncome ?? employment.averageMonthlyIncome
@@ -309,12 +308,6 @@ export default function OverviewSection({ loan, reviews = [], assessment = null 
                     formatMoney(v, currency),
                   ),
                 },
-                ...(approval
-                  ? [
-                      { label: 'Approved by', value: valueOrMissing(approval.by) },
-                      { label: 'Approved at', value: valueOrMissing(approval.at, formatDateTime) },
-                    ]
-                  : []),
               ]}
             />
           </div>

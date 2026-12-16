@@ -1,4 +1,5 @@
-import { acceptGate, acknowledged, agreementLabel, agreementText, keyFactsView, reviewKey, reviewedInTab } from '../utils/offerFacts'
+import AgreementReader from '../components/portal/AgreementReader'
+import { acceptGate, acknowledged, agreementLabel, agreementContent, keyFactsView, reviewKey, reviewedInTab } from '../utils/offerFacts'
 import { loanStatusLabel, enumLabel } from '../utils/displayLabels'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -113,6 +114,7 @@ function Offer({ loanId }) {
         )
         try {
           await load()
+          setStaleOffer(false)
         } catch {
           /* keep prior offer until reload succeeds */
         }
@@ -134,11 +136,12 @@ function Offer({ loanId }) {
     ...loan, ...offer, schedule: offer?.schedule || schedule,
     latePaymentTerms: offer?.latePaymentTerms || agreement?.latePaymentTerms || loan?.latePaymentTerms,
   })
-  const terms = agreementText(agreement, offer, loan)
+  const terms = agreementContent(agreement, offer, loan)
   const revision = reviewKey(loanId, agreementVersion, termsHash)
-  const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(revision && (opened === revision || reviewedInTab(revision))) })
+  const gate = acceptGate({ loan, keyFacts: offer, agreement, agreementOpened: Boolean(terms && revision && (opened === revision || reviewedInTab(revision))) })
   const canAccept = gate.canAccept &&
     offered &&
+    Boolean(terms) &&
     canAcceptLoan(user) &&
     agreementVersion != null &&
     Boolean(termsHash) &&
@@ -220,7 +223,11 @@ function Offer({ loanId }) {
                   label: 'Total amount to repay',
                   value: formatMoney(offer.totalAmountToRepay ?? offer.scheduledTotalPayable, currency),
                 },
-                ...(offer.totalInterest != null ? [{ label: 'Total interest', value: formatMoney(offer.totalInterest, currency) }]
+                ...(facts.totalCostOfCredit != null
+                  ? [{ label: 'Total cost of credit', value: formatMoney(facts.totalCostOfCredit, currency) }] : []),
+                ...(offer.totalInterestPayable != null
+                  ? [{ label: 'Total interest', value: formatMoney(offer.totalInterestPayable, currency) }]
+                  : offer.totalInterest != null ? [{ label: 'Total interest', value: formatMoney(offer.totalInterest, currency) }]
                   : facts.totalInterest != null ? [{ label: 'Total interest (derived)', value: formatMoney(facts.totalInterest, currency) }] : []),
                 ...(offer.annualRateNominal != null ? [{ label: 'Nominal annual rate', value: offer.annualRateNominal + '%' }]
                   : facts.annualRateNominal != null ? [{ label: 'Nominal annual rate (derived)', value: facts.annualRateNominal + '%' }] : []),
@@ -316,16 +323,19 @@ function Offer({ loanId }) {
         )}
 
         {terms ? (
-          <details key={revision} className="mt-4" onToggle={event => {
-            if (event.currentTarget.open && revision) {
+          <AgreementReader
+            key={revision}
+            terms={terms}
+            number={agreement?.agreementNumber || offer?.agreementNumber}
+            version={agreementVersion}
+            reviewed={Boolean(revision && (opened === revision || reviewedInTab(revision)))}
+            onOpen={() => {
+              if (!revision) return
               reviewedInTab(revision, true)
               setOpened(revision)
-            }
-          }}>
-            <summary className="cursor-pointer font-semibold underline">View agreement</summary>
-            <p className="mt-3 whitespace-pre-wrap break-words">{terms}</p>
-          </details>
-        ) : offered && <p className="mt-4">Agreement text unavailable. Contact Kredix for a copy.</p>}
+            }}
+          />
+        ) : offered && <p className="mt-4">Agreement terms unavailable. Contact Kredix for a copy.</p>}
 
         {offered ? (
           <div className="mt-6 space-y-3">

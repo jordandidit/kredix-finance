@@ -3,7 +3,6 @@ import { factErrors } from '../utils/applicationFacts.js'
 import { payBasis, wholePart } from '../utils/applicationWork.js'
 import { z } from 'zod'
 import { MIN_PRINCIPAL_RWF } from '../constants/lending.js'
-import { requiredDocumentKeys } from '../services/applicationMapper.js'
 import { isValidTenureMonths, STEPS } from '../utils/applicationConfig.js'
 
 const requiredString = (message) => z.string().trim().min(1, message)
@@ -37,9 +36,9 @@ function isEmployedLike(status) {
   return ['employed', 'selfEmployed', 'businessOwner', 'casualWorker'].includes(status)
 }
 
-export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIELDS) {
+export function createStepSchema(stepId, t, uploadKeys = [], extended = APPLICATION_EXTENDED_FIELDS) {
   if (extended && ['workMoney', 'loanSecurity'].includes(stepId)) {
-    return createStepSchema(stepId, t, false).and(z.any().superRefine((values, ctx) => {
+    return createStepSchema(stepId, t, uploadKeys, false).and(z.any().superRefine((values, ctx) => {
       for (const path of factErrors(values, stepId)) {
         ctx.addIssue({ code: 'custom', path, message: t('checkAnswer') })
       }
@@ -292,7 +291,7 @@ export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIEL
         })
         .superRefine((data, ctx) => {
           const files = data.documents.files || {}
-          requiredDocumentKeys(data).forEach((key) => {
+          uploadKeys.forEach((key) => {
             if (!files[key]) {
               ctx.addIssue({
                 code: 'custom',
@@ -330,7 +329,7 @@ export function createStepSchema(stepId, t, extended = APPLICATION_EXTENDED_FIEL
         .and(createStepSchema('guarantor', t))
 
     case 'docsReview':
-      return createStepSchema('documents', t).and(createStepSchema('review', t))
+      return createStepSchema('documents', t, uploadKeys).and(createStepSchema('review', t))
 
     default:
       return z.object({})
@@ -349,10 +348,10 @@ export function applyZodErrors(result, setError) {
 }
 
 /** Validate every wizard step before final submit. */
-export function validateAllApplicationSteps(values, t) {
+export function validateAllApplicationSteps(values, t, uploadKeys) {
   for (let index = 0; index < STEPS.length; index += 1) {
     const step = STEPS[index]
-    const parsed = createStepSchema(step.id, t).safeParse(values)
+    const parsed = createStepSchema(step.id, t, uploadKeys).safeParse(values)
     if (!parsed.success) {
       return { success: false, stepIndex: index, stepId: step.id, result: parsed }
     }
@@ -360,7 +359,7 @@ export function validateAllApplicationSteps(values, t) {
   return { success: true, stepIndex: -1, stepId: null, result: null }
 }
 
-export function questionsLeft(stepId, values, t) {
-  const parsed = createStepSchema(stepId, t).safeParse(values)
+export function questionsLeft(stepId, values, t, uploadKeys) {
+  const parsed = createStepSchema(stepId, t, uploadKeys).safeParse(values)
   return parsed.success ? 0 : new Set(parsed.error.issues.map(issue => issue.path.join('.'))).size
 }

@@ -1,3 +1,5 @@
+import { formatDate } from '../../../utils/money.js'
+
 /**
  * Present credit decision separately from lifecycle status (FE-GAP-09).
  * Does not invent an APPROVED lifecycle status.
@@ -22,17 +24,7 @@ export function creditDecisionLabel(loan) {
   return 'Not provided'
 }
 
-export function approvalReviewSummary(reviews = []) {
-  const list = Array.isArray(reviews) ? reviews : []
-  const approval = list.find((review) => {
-    const type = String(review.reviewType || review.type || '').toUpperCase()
-    const decision = String(review.recommendation || review.decision || '').toUpperCase()
-    return type.includes('APPROV') || decision.includes('APPROV')
-  })
-  if (!approval) return null
-  return {
-    by: approval.reviewedBy || approval.createdBy || approval.actorName || approval.userId || null,
-    at: approval.createdAt || approval.reviewedAt || approval.decidedAt || null,
-    notes: approval.notes || null,
-  }
+export function approverLine(loan) {
+  const by = loan?.approvedByName || loan?.approvedBy
+  return by ? `Approved by ${by}${loan.approvedAt ? ' on ' + formatDate(loan.approvedAt) : ''}` : null
 }

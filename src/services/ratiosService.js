@@ -1,10 +1,14 @@
 import { api } from '../api/http'
 
 /**
- * RATIOS 5 Cs staff pilot. Every call requires APPRAISE_LOAN_SECURITY (reads included).
+ * RATIOS 5 Cs staff pilot. Full appraisal calls require APPRAISE_LOAN_SECURITY.
  * Scores, grade, installment and collateral values are computed by the server only.
  */
 const base = (loanId) => `/api/lending/admin/loans/${loanId}/ratios`
+
+export function getRatiosSummary(loanId) {
+  return api.get(`${base(loanId)}/summary`)
+}
 
 export function getRatiosAppraisal(loanId) {
   return api.get(base(loanId))

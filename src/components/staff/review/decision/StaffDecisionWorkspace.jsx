@@ -5,6 +5,7 @@ import {
   DECISION_STAGES,
   decisionActionLabel,
 } from '../../../../utils/decisionWorkspaceCore'
+import { ActionFeedback } from '../ActionFeedback'
 import MdDecisionBrief from '../MdDecisionBrief'
 import OfferEvidenceSection from '../OfferEvidenceSection'
 import { SecondaryButton } from '../../../portal/ui'
@@ -12,7 +13,7 @@ import CompletedDecisionSummary from './CompletedDecisionSummary'
 import CommitteeDecisionAction from './CommitteeDecisionAction'
 import DecisionNextStep from './DecisionNextStep'
 import DecisionStageSummary from './DecisionStageSummary'
-import ManagingDirectorReferralAction from './ManagingDirectorReferralAction'
+import ManagingDirectorReferralAction, { ReturnToOfficer } from './ManagingDirectorReferralAction'
 import OfficerRecommendationAction from './OfficerRecommendationAction'
 
 export default function StaffDecisionWorkspace({
@@ -47,6 +48,7 @@ export default function StaffDecisionWorkspace({
   lockApproveTerms,
   onRecommend,
   onRefer,
+  onReturn,
   onCreateGovernance,
   onCreateCondition,
   onUpdateCondition,
@@ -225,6 +227,12 @@ export default function StaffDecisionWorkspace({
           onRefer={onRefer}
         />
       ) : null}
+
+      {canRefer && workspace.pending && workspace.completed.recommendation ? (
+        <ReturnToOfficer key={loanId} busy={busy} onReturn={onReturn} />
+      ) : (
+        <ActionFeedback action="return-to-officer" />
+      )}
 
       {showCommitteeAction ? (
         <CommitteeDecisionAction

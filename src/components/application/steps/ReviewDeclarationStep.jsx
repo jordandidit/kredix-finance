@@ -44,7 +44,7 @@ function fileName(file) {
   return file?.name || ''
 }
 
-export default function ReviewDeclarationStep({ t, onEdit }) {
+export default function ReviewDeclarationStep({ t, onEdit, uploadKeys }) {
   const values = useWatch()
   const p = values.personal || {}
   const a = values.residentialAddress || {}
@@ -189,10 +189,12 @@ export default function ReviewDeclarationStep({ t, onEdit }) {
           </Block>}
 
           <Block title={t('sections.documents')} onEdit={() => onEdit(3)} editLabel={t('edit')}>
-            {/* Applicant type is the legal identity of the account (server-derived), never employment status. */}
-            <Row label={t('fields.applicantType')} value={t('options.individual')} />
-            {Object.entries(d.files || {}).map(([key, file]) => (
-              <Row key={key} label={t(`docs.${key}`) === `docs.${key}` ? key : t(`docs.${key}`)} value={fileName(file)} />
+            <Row
+              label={t('fields.applicantType')}
+              value={d.applicantType === 'business' ? t('options.businessApplicant') : d.applicantType ? t('options.individual') : ''}
+            />
+            {uploadKeys.map((key) => (
+              <Row key={key} label={t(`docs.${key}`) === `docs.${key}` ? key : t(`docs.${key}`)} value={fileName(d.files?.[key])} />
             ))}
           </Block>
         </div>

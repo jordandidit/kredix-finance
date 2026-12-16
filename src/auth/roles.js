@@ -42,6 +42,7 @@ export function hasPermission(user, permission) {
 /** Gate UI on authorities (permissions), not role names — roles are reconfigurable. */
 export function isStaffUser(user) {
   return (
+    canReviewKycIdentity(user) ||
     hasPermission(user, PERMISSIONS.VIEW_ALL_LOANS) ||
     hasPermission(user, PERMISSIONS.VIEW_LOAN_FINANCIALS) ||
     hasPermission(user, PERMISSIONS.RECOMMEND_LOAN) ||
@@ -139,10 +140,7 @@ export function canUpdateConditions(user) {
 }
 
 export function canReferToCommittee(user) {
-  return (
-    hasPermission(user, PERMISSIONS.REFER_LOAN_TO_COMMITTEE) ||
-    hasRole(user, ROLES.MANAGING_DIRECTOR)
-  )
+  return hasPermission(user, PERMISSIONS.REFER_LOAN_TO_COMMITTEE)
 }
 
 export function canConfirmGuarantee(user) {
@@ -155,6 +153,10 @@ export function canViewAllLoans(user) {
 
 export function canViewAuditLog(user) {
   return hasPermission(user, PERMISSIONS.VIEW_LOGS)
+}
+
+export function canReviewKycIdentity(user) {
+  return hasPermission(user, PERMISSIONS.REVIEW_KYC_IDENTITY)
 }
 
 export function canViewRoles(user) {

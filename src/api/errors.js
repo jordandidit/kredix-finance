@@ -181,7 +181,15 @@ export function userMessageFromError(error, fallback = 'Something went wrong. Pl
     }
   } else if (status === 404) base = messageFromError(error, 'This record is not available.')
   else if (status === 409) {
-    if (error.code === 'APPROVAL_AUTHORITY_NOT_CONFIGURED') {
+    if (error.code === 'APPRAISAL_CHECKLIST_INCOMPLETE') {
+      base = messageFromError(error, 'Complete the appraisal checklist before recommending this loan.')
+    } else if (error.code === 'UNRESOLVED_APPROVAL_POLICY') {
+      base = 'The approval policy has no board approval path. Contact operations to resolve the required authority.'
+    } else if (error.code === 'AUTHORITY_LEVEL_INSUFFICIENT') {
+      base = 'The selected authority cannot approve this amount. Record a decision from the required authority or higher.'
+    } else if (error.code === 'REFERRAL_REQUIRED') {
+      base = 'The managing director must refer this file to the committee before you can record a decision.'
+    } else if (error.code === 'APPROVAL_AUTHORITY_NOT_CONFIGURED') {
       base = messageFromError(
         error,
         'Approval authority rules are not configured yet. Contact operations.',

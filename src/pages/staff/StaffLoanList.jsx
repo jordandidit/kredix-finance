@@ -5,8 +5,8 @@ import { messageFromError } from '../../api/errors'
 import { pageContent, pageMeta } from '../../api/query'
 import { LOAN_STATUSES } from '../../constants/lending'
 import { useAuth } from '../../auth/AuthContext'
-import { getAdminLoan, getCommitteeReferral, listAdminLoans } from '../../services/adminLendingService'
-import { APPLICATION_SORTS, applicationSort, applicationStatusSummary, receivedAtOf, sortLoans } from '../../utils/applicationList'
+import { listAdminLoans } from '../../services/adminLendingService'
+import { APPLICATION_SORTS, applicationSort, applicationStatusSummary, receivedAtOf } from '../../utils/applicationList'
 import { borrowerDisplayName } from '../../utils/borrower'
 import {
   customerTitle,
@@ -68,7 +68,7 @@ export default function StaffLoanList({
   const userQueues = applicationColumns ? queuesForUser(user) : []
   const queueParam = searchParams.get('queue')
   const activeQueue = applicationColumns && isQueueId(queueParam) && userQueues.includes(queueParam) ? queueParam : null
-  const [queueState, setQueueState] = useState({ loans: [], referrals: {}, incomplete: false })
+  const [referrals, setReferrals] = useState({})
   const [sortValue, setSortValue] = useState(() =>
     defaultFilters.order === 'asc' && defaultFilters.sortBy === 'createdAt' ? 'oldest' : 'newest',
   )
@@ -150,11 +150,11 @@ export default function StaffLoanList({
       setLoading(true)
       setError('')
       try {
-        const result = await loadStaffQueues(user, { listLoans: listAdminLoans, getReferral: getCommitteeReferral, getLoan: getAdminLoan })
+        const result = await loadStaffQueues(user, { listLoans: listAdminLoans }, applicationSort(sortValue))
         if (cancelled) return
         const queue = result.queues.find((item) => item.id === activeQueue)
         const loans = queue?.loans || []
-        setQueueState({ loans, referrals: result.referrals, incomplete: Boolean(queue?.incomplete) })
+        setReferrals(result.referrals)
         setRows(loans)
         setMeta({ totalPages: 1, number: 0, totalElements: loans.length })
         const hydrated = await hydrateBorrowerNames(loans)
@@ -172,7 +172,7 @@ export default function StaffLoanList({
     return () => {
       cancelled = true
     }
-  }, [activeQueue, user])
+  }, [activeQueue, user, sortValue])
 
   const selectQueue = (value) =>
     setSearchParams((current) => {
@@ -192,9 +192,8 @@ export default function StaffLoanList({
 
   const visibleRows = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    const ordered = applicationColumns ? sortLoans(rows, sortValue) : rows
-    if (!needle) return ordered
-    return ordered.filter((loan) => {
+    if (!needle) return rows
+    return rows.filter((loan) => {
       const blob = [
         loan.reference,
         loan.id,
@@ -208,10 +207,11 @@ export default function StaffLoanList({
         .toLowerCase()
       return blob.includes(needle)
     })
-  }, [rows, query, applicationColumns, sortValue])
+  }, [rows, query])
 
   const clearFilters = () => {
     if (activeQueue) selectQueue('')
+    setSortValue('newest')
     if (statusFilter) {
       setQuery('')
       statusFilter.onChange('')
@@ -417,14 +417,6 @@ export default function StaffLoanList({
         ) : null}
       </div>
 
-      {activeQueue && queueState.incomplete ? (
-        <div className="mb-4">
-          <Alert tone="warning">
-            Queue may be incomplete: only the oldest files were checked. Use the full list to see everything.
-          </Alert>
-        </div>
-      ) : null}
-
       {error ? (
         <div className="mb-4">
           <Alert>{error}</Alert>
@@ -522,7 +514,7 @@ export default function StaffLoanList({
                 {visibleRows.map((loan) => {
                   const href = loanHref(loan)
                   const statusSummary = applicationStatusSummary(loan, {
-                    referral: activeQueue ? queueState.referrals[loan.id] : undefined,
+                    referral: activeQueue ? referrals[loan.id] : undefined,
                   })
                   const received = receivedAtOf(loan)
                   return (

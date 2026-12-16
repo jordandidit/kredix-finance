@@ -142,6 +142,8 @@ const en = {
       'We received your request. Kredix will email the steps to set your password and continue.',
     finishedSteps: 'Already finished those steps?',
     sentTo: 'Sent to',
+    prepareDocuments: 'Documents to prepare',
+    laterDocuments: 'Collateral and guarantor documents may be added later. They are excluded from this list.',
     checkEmailHelp:
       'Use the link in the email to set your password, then claim your application and finish KYC and documents in your account.',
     defaultDoneMessage:
@@ -429,6 +431,9 @@ const en = {
     west: 'Western Province',
   },
   docs: {
+    employmentConfirmation: 'Employment confirmation letter',
+    other: 'Other supporting document',
+    unavailable: 'Could not load the required documents. Go back one step and continue to retry.',
     nationalId: 'National ID / Passport',
     proofOfIncome: 'Proof of Income / Salary Slip',
     bankStatement: 'Bank or Mobile Money Statement',

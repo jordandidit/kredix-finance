@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../utils/money.js'
 import { enumLabel } from '../../../utils/displayLabels.js'
 /**
  * RATIOS 5 Cs pilot — form mapping, validation and display helpers.
@@ -136,6 +137,11 @@ export const ENUM_OPTIONS = {
     { value: 'AVERAGE', label: 'Average' },
     { value: 'POOR', label: 'Poor' },
   ],
+  statementScope: [
+    { value: 'PERSONAL', label: "Applicant’s own statements" },
+    { value: 'BUSINESS', label: 'Business bank statements' },
+    { value: 'BOTH', label: 'Both' },
+  ],
   statementActivity: [
     { value: 'REGULAR', label: 'Regular' },
     { value: 'PARTIAL', label: 'Partial' },
@@ -227,6 +233,7 @@ export const FIELD_LABELS = {
   worstDaysPastDue24Months: 'Worst days past due (last 24 months)',
   bureauStatus: 'Current CRB status',
   references: 'References',
+  statementScope: 'Statements reviewed',
   statementActivity: 'Statement activity (6 months)',
   householdComposition: 'Household composition',
   incomeStability: 'Income stability',
@@ -481,6 +488,9 @@ export function amountError(text, { integer = false } = {}) {
 /** Returns `{ [path]: message }`; empty object means the form can be sent. */
 export function validateRatiosForm(form, { productType } = {}) {
   const errors = {}
+  if (form.statementScope && !form.statementActivity) {
+    errors.statementScope = 'Choose a statement activity rating or clear the statements reviewed field.'
+  }
   const product = canonicalizeRatiosProduct(form.ratiosProduct, productType)
   const allowed = RATIOS_PILOT_PRODUCTS[productType]
   if (!product) errors.ratiosProduct = 'Choose the scoring product.'
@@ -1231,4 +1241,18 @@ export function scoringInstallment(view, prefill) {
   const figures = view?.latestResult?.result?.figures
   return figures?.installment ?? figures?.expectedInstallment ?? view?.inputs?.installment ??
     prefill?.installment ?? prefill?.inputs?.installment
+}
+
+export function advisoryScoreText(summary) {
+  if (summary?.scored === false) return 'Not scored yet'
+  if (!summary?.scored) return 'Score unavailable'
+  return [
+    'Advisory score ' + formatFraction(summary.totalScore),
+    summary.gradeLabel || summary.grade,
+    RECOMMENDATION_LABELS[summary.recommendation],
+    summary.parameterVersion != null ? `Parameters v${summary.parameterVersion}` : null,
+    summary.parameterStatus && enumLabel(summary.parameterStatus),
+    summary.evaluatedAt && formatDateTime(summary.evaluatedAt),
+    summary.stale && 'Officer inputs changed since this score',
+  ].filter(Boolean).join(' \u00b7 ')
 }

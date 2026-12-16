@@ -5,6 +5,7 @@
 import {
   ASSET_QUOTATION_PRODUCT_TYPES,
   DOCUMENT_TYPE_LABELS,
+  FILE_TO_DOCUMENT_TYPE,
   isStaffOnlyDocumentType,
 } from '../constants/lending.js'
 
@@ -16,7 +17,7 @@ export const DOCUMENT_LABELS = {
   NATIONAL_ID_BACK: 'National ID — Back side',
   PASSPORT: 'Passport',
   PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
-  EMPLOYMENT_CONFIRMATION: 'Employment confirmation',
+  EMPLOYMENT_CONFIRMATION: 'Employment contract / letter',
   BANK_OR_MOBILE_MONEY_STATEMENT: 'Bank or mobile money statements (last 6 months)',
   BANK_STATEMENT_LAST_6_MONTHS: 'Bank statements (last 6 months)',
   PROOF_OF_RESIDENCE: 'Proof of residence',
@@ -44,7 +45,7 @@ export const DOCUMENT_HINTS = {
   NATIONAL_ID_FRONT: 'Front of the national ID card.',
   NATIONAL_ID_BACK: 'Back of the national ID card.',
   PROOF_OF_INCOME: 'Recent payslip, employment letter, or business income proof.',
-  EMPLOYMENT_CONFIRMATION: 'Letter or form from the employer confirming employment.',
+  EMPLOYMENT_CONFIRMATION: 'Employment contract or letter confirming employment.',
   BANK_OR_MOBILE_MONEY_STATEMENT: 'Statements covering roughly the last six months.',
   BANK_STATEMENT_LAST_6_MONTHS: 'Statements covering the last six months.',
   PROOF_OF_RESIDENCE: 'Utility bill, lease, or local authority residence proof.',
@@ -157,7 +158,7 @@ const PICKER_LABELS = {
   NATIONAL_ID_OR_PASSPORT: 'National ID (both sides) or passport',
   PASSPORT_PHOTO: 'Passport-size photo',
   PROOF_OF_INCOME: 'Proof of income (payslip or equivalent)',
-  EMPLOYMENT_CONFIRMATION: 'Employment confirmation',
+  EMPLOYMENT_CONFIRMATION: 'Employment contract / letter',
   BANK_OR_MOBILE_MONEY_STATEMENT: 'Personal bank or mobile money statements (last 6 months)',
   PROOF_OF_RESIDENCE: 'Proof of residence',
   BUSINESS_REGISTRATION: 'Business registration certificate',
@@ -207,6 +208,28 @@ export function documentTypeOptionGroups() {
   })).filter((group) => group.options.length)
 }
 
+export function documentFieldKey(type) {
+  return Object.keys(FILE_TO_DOCUMENT_TYPE).find(key => FILE_TO_DOCUMENT_TYPE[key] === normalizeDocumentType(type))
+}
+
+// An empty API checklist is valid. A missing checklist must be retried.
+export function draftUploadKeys(draft, saved = []) {
+  const missing = draft?.missingDocuments ?? draft?.documentSummary?.missing
+  const required = draft?.requiredDocuments ?? draft?.documentSummary?.required
+  const list = Array.isArray(missing) ? missing : required
+  if (!Array.isArray(list)) return null
+  const present = new Set(typeList(saved).map(normalizeDocumentType))
+  const keys = new Set()
+  for (const item of list) {
+    const type = normalizeDocumentType(typeof item === 'string' ? item : item?.documentType || item?.type)
+    if (list !== missing && present.has(type)) continue
+    const key = documentFieldKey(type)
+    if (!key) return null
+    keys.add(key)
+  }
+  return [...keys]
+}
+
 function typeList(value) {
   return Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item : item?.documentType || item?.type)).filter(Boolean) : []
 }
@@ -218,9 +241,9 @@ function typeList(value) {
  * shows: the personal package, plus Asset quotation for asset-finance products.
  */
 export function requiredDocumentTypesFor(detail, documents = []) {
+  if (Array.isArray(detail?.requiredDocuments)) return typeList(detail.requiredDocuments).map(normalizeDocumentType)
   const uploaded = (documents || []).map((doc) => doc?.documentType || doc?.type).filter(Boolean)
   const fromApi = [
-    ...typeList(detail?.requiredDocuments),
     ...typeList(detail?.requiredDocumentTypes),
     ...typeList(detail?.documentSummary?.required),
     ...typeList(detail?.draft?.requiredDocuments),
@@ -252,7 +275,7 @@ export function documentPresenceStatus(doc) {
  * @returns {{ type: string, label: string, hint: string, status: 'verified'|'uploaded'|'rejected'|'missing', docs: object[] }[]}
  */
 export function buildDocumentChecklist(requiredTypes, documents = []) {
-  const required = (requiredTypes?.length ? requiredTypes : DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
+  const required = (requiredTypes ?? DEFAULT_REQUIRED_DOCUMENT_TYPES).map(
     normalizeDocumentType,
   )
   const byType = new Map()

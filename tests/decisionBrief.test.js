@@ -115,7 +115,7 @@ describe('decision brief boundaries (review follow-up)', () => {
 })
 
 describe('brief matches what the officer sees (browser check follow-up)', () => {
-  it('counts only applicable, answerable checklist questions', () => {
+  it('counts every server-answerable checklist question', () => {
     const items = [
       { code: 'a', section: 'GENERAL', answerable: true, currentAnswer: null },
       { code: 'b', section: 'SELF_EMPLOYED', answerable: true, currentAnswer: null },
@@ -125,8 +125,8 @@ describe('brief matches what the officer sees (browser check follow-up)', () => 
       loan: { application: { employment: { employmentStatus: 'EMPLOYED' } } },
       checklist: { items },
     })
-    assert.equal(brief.checklist.total, 1)
-    assert.match(brief.warnings.join(' '), /0 of 1 answered/)
+    assert.equal(brief.checklist.total, 2)
+    assert.match(brief.warnings.join(' '), /0 of 2 answered/)
   })
 
   it('counts every attachment in a duplicate group', () => {

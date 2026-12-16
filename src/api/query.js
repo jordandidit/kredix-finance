@@ -2,6 +2,7 @@ export function toQuery(params = {}) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
     if (value === undefined || value === null || value === '' || value === false) return
+    if (key === 'referredToCommittee' && value !== true && value !== 'true') return
     search.set(key, String(value))
   })
   const query = search.toString()
