@@ -7,12 +7,14 @@ export const STAFF_ROLE_OPTIONS = [
   { value: 'MANAGING_DIRECTOR', label: 'Managing director', who: 'Refers to committee, confirms guarantees, disburses' },
   { value: 'CREDIT_COMMITTEE', label: 'Credit committee', who: 'Records committee evidence, approves or rejects' },
   { value: 'ACCOUNTANT', label: 'Accountant', who: 'Records bank repayments with a payment proof, views all loans and their financials' },
-  { value: 'SUPPORT_AGENT', label: 'Support agent', who: 'Tier 1 support' },
-  { value: 'PLATFORM_ADMIN', label: 'Platform admin', who: 'Platform / marketplace admin' },
   { value: 'TRUST_ADMIN', label: 'Trust admin', who: 'Users, roles, staff accounts, disputes, freezes, audit' },
 ]
 
-export const STAFF_ROLE_LABELS = Object.fromEntries(STAFF_ROLE_OPTIONS.map((role) => [role.value, role.label]))
+export const STAFF_ROLE_LABELS = {
+  ...Object.fromEntries(STAFF_ROLE_OPTIONS.map((role) => [role.value, role.label])),
+  SUPPORT_AGENT: 'Support agent',
+  PLATFORM_ADMIN: 'Platform admin',
+}
 
 export const REASON_CODE_OPTIONS = [
   { value: 'NEW_HIRE', label: 'New hire' },

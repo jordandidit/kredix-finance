@@ -105,7 +105,7 @@ export default function StaffAccounts() {
       const lendingRole = ['LOAN_OFFICER', 'MANAGING_DIRECTOR', 'CREDIT_COMMITTEE', 'ACCOUNTANT'].includes(form.targetRole)
       setError(
         label === 'provision' && lendingRole && /malformed/i.test(text)
-          ? 'That role is not available on this environment yet. Use Support agent, Platform admin, or Trust admin, or ask operations to update staff accounts.'
+          ? 'That role is unavailable in this environment. Ask operations to update staff accounts.'
           : text,
       )
       return false
